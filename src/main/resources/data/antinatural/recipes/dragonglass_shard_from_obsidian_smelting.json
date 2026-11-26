@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "item": "minecraft:obsidian"
+  },
+  "result": "antinatural:dragonglass_shard",
+  "experience": 0.5,
+  "cookingtime": 200
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "stage=0": {
+      "model": "antinatural:block/weirwood_sapling"
+    },
+    "stage=1": {
+      "model": "antinatural:block/weirwood_sapling"
+    }
+  }
+}

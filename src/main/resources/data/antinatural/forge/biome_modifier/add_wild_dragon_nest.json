@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#antinatural:has_dragon_nest",
+  "features": "antinatural:wild_dragon_nest",
+  "step": "surface_structures"
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "antinatural:block/weirwood_log_top",
+    "bottom": "antinatural:block/weirwood_log_top",
+    "side": "antinatural:block/weirwood_log_side",
+    "front": "antinatural:block/weirwood_carved_log"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "antinatural:carved_weirwood_log"
+    }
+  ],
+  "result": {
+    "item": "antinatural:weirwood_planks",
+    "count": 4
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "antinatural:block/stripped_weirwood_log"
+    },
+    "axis=z": {
+      "model": "antinatural:block/stripped_weirwood_log_horizontal",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "antinatural:block/stripped_weirwood_log_horizontal",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

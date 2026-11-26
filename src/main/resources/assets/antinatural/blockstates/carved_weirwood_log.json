@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "antinatural:block/carved_weirwood_log"
+    },
+    "facing=east": {
+      "model": "antinatural:block/carved_weirwood_log",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "antinatural:block/carved_weirwood_log",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "antinatural:block/carved_weirwood_log",
+      "y": 270
+    }
+  }
+}

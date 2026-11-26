@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "antinatural:nest_block_dry",
+    "antinatural:nest_block_embers",
+    "antinatural:nest_block_burned"
+  ]
+}

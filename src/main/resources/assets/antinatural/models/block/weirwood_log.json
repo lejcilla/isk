@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "antinatural:block/weirwood_log_top",
+    "side": "antinatural:block/weirwood_log_side"
+  }
+}

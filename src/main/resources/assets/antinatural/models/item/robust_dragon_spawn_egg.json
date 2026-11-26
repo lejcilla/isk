@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "antinatural:item/robust_dragon_spawn_egg"
+  }
+}

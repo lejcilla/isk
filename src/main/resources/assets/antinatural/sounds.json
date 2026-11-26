@@ -1,0 +1,85 @@
+{
+  "direwolf.growl": {
+    "subtitle": "subtitles.antinatural.direwolf.growl",
+    "sounds": [
+      {
+        "name": "antinatural:direwolf/growl"
+      }
+    ]
+  },
+  "direwolf.howl": {
+    "subtitle": "subtitles.antinatural.direwolf.howl",
+    "sounds": [
+      {
+        "name": "antinatural:direwolf/howl",
+        "volume": 0.44,
+        "pitch": 1.0
+      }
+    ]
+  },
+  "direwolf.idle": {
+    "subtitle": "subtitles.antinatural.direwolf.idle",
+    "sounds": [
+      {
+        "name": "antinatural:direwolf/idle",
+        "volume": 0.44
+      }
+    ]
+  },
+  "direwolf.run": {
+    "subtitle": "subtitles.antinatural.direwolf.run",
+    "sounds": [
+      {
+        "name": "antinatural:direwolf/run"
+      }
+    ]
+  },
+  "direwolf.sleep": {
+    "subtitle": "subtitles.antinatural.direwolf.sleep",
+    "sounds": [
+      {
+        "name": "antinatural:direwolf/sleep"
+      }
+    ]
+  },
+  "direwolf.fast_bite": {
+    "subtitle": "subtitles.antinatural.direwolf.fast_bite",
+    "sounds": [
+      {
+        "name": "antinatural:direwolf/fast_bite"
+      }
+    ]
+  },
+  "direwolf.simple_bite": {
+    "subtitle": "subtitles.antinatural.direwolf.simple_bite",
+    "sounds": [
+      {
+        "name": "antinatural:direwolf/simple_bite"
+      }
+    ]
+  },
+  "direwolf.stomp_bite": {
+    "subtitle": "subtitles.antinatural.direwolf.stomp_bite",
+    "sounds": [
+      {
+        "name": "antinatural:direwolf/stomp_bite"
+      }
+    ]
+  },
+  "direwolf.side_bite": {
+    "subtitle": "subtitles.antinatural.direwolf.side_bite",
+    "sounds": [
+      {
+        "name": "antinatural:direwolf/side_bite"
+      }
+    ]
+  },
+  "direwolf.pounce_bite": {
+    "subtitle": "subtitles.antinatural.direwolf.pounce_bite",
+    "sounds": [
+      {
+        "name": "antinatural:direwolf/pounce_bite"
+      }
+    ]
+  }
+}
