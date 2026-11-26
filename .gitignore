@@ -10,3 +10,4 @@ run-data/
 .settings/
 bin/
 eclipse/
+dist/
