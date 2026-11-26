@@ -124,6 +124,7 @@ lang = {
     "key.antinatural.ability_primary": "Mount ability (Dracarys / Horn charge / Howl)",
     "key.antinatural.ability_secondary": "Mount ability 2 (Roar / Kick / Growl)",
     "key.antinatural.descend": "Dragon: fly down",
+    "message.antinatural.camera_distance": "Camera distance: %s blocks",
 }
 for s in ["idle", "growl", "howl", "run", "sleep", "fast_bite", "simple_bite", "stomp_bite", "side_bite", "pounce_bite"]:
     lang[f"subtitles.antinatural.direwolf.{s}"] = "Direwolf " + s.replace("_", " ")

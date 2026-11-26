@@ -29,6 +29,8 @@ public class AntiNatural {
         ModTabs.TABS.register(bus);
         ModFeatures.FEATURES.register(bus);
         bus.addListener(this::commonSetup);
+        net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
+                com.antinatural.client.CameraConfig.SPEC);
         net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
                 () -> com.antinatural.client.ClientInit::init);
     }

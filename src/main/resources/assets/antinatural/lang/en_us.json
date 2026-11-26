@@ -53,5 +53,6 @@
   "subtitles.antinatural.direwolf.simple_bite": "Direwolf simple bite",
   "subtitles.antinatural.direwolf.stomp_bite": "Direwolf stomp bite",
   "subtitles.antinatural.direwolf.side_bite": "Direwolf side bite",
-  "subtitles.antinatural.direwolf.pounce_bite": "Direwolf pounce bite"
+  "subtitles.antinatural.direwolf.pounce_bite": "Direwolf pounce bite",
+  "message.antinatural.camera_distance": "Camera distance: %s blocks"
 }

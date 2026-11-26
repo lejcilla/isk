@@ -39,6 +39,10 @@ Keys can be changed under *Controls → AntiNaturaL Mounts*. The skill items
 (Dracarys, Horn Charge, Kick, Gallop, ...) also work when used while riding.
 Fly in the direction you look by holding forward.
 
+**Camera:** in third person (F5) the camera is pulled back automatically for big mounts.
+Scroll the mouse wheel while riding in third person to zoom in/out (2–64 blocks); the distance is saved
+per mount type in `config/antinatural-client.toml` (`-1` = automatic).
+
 ## Differences from the Bedrock pre-release
 
 * Bedrock swapped your hotbar for skill items while riding; here abilities are keybinds and the skill items are normal items.
