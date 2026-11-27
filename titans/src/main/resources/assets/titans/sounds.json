@@ -1,0 +1,66 @@
+{
+  "dragon_roar": {
+    "category": "hostile",
+    "subtitle": "subtitles.titans.dragon_roar",
+    "sounds": [
+      {
+        "name": "titans:adult_roar_0",
+        "volume": 1.0
+      },
+      {
+        "name": "titans:adult_roar_1",
+        "volume": 1.0
+      },
+      {
+        "name": "titans:adult_roar_2",
+        "volume": 1.0
+      }
+    ]
+  },
+  "dragon_idle": {
+    "category": "hostile",
+    "subtitle": "subtitles.titans.dragon_idle",
+    "sounds": [
+      {
+        "name": "titans:adult_idle_0",
+        "volume": 1.0
+      },
+      {
+        "name": "titans:adult_idle_1",
+        "volume": 1.0
+      },
+      {
+        "name": "titans:adult_idle_2",
+        "volume": 1.0
+      }
+    ]
+  },
+  "dragon_hurt": {
+    "category": "hostile",
+    "subtitle": "subtitles.titans.dragon_hurt",
+    "sounds": [
+      {
+        "name": "titans:adult_hurt_0",
+        "volume": 1.0
+      },
+      {
+        "name": "titans:adult_hurt_1",
+        "volume": 1.0
+      },
+      {
+        "name": "titans:adult_hurt_2",
+        "volume": 1.0
+      }
+    ]
+  },
+  "dragon_death": {
+    "category": "hostile",
+    "subtitle": "subtitles.titans.dragon_death",
+    "sounds": [
+      {
+        "name": "titans:adult_die_0",
+        "volume": 1.0
+      }
+    ]
+  }
+}

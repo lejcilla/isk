@@ -1,0 +1,13 @@
+{
+  "entity.titans.black_dragon": "Black Dragon",
+  "item.titans.black_dragon_spawn_egg": "Black Dragon Spawn Egg",
+  "key.categories.titans": "Titans",
+  "key.titans.breath": "Dragon: fire breath",
+  "key.titans.roar": "Dragon: roar",
+  "key.titans.descend": "Dragon: fly down",
+  "message.titans.camera_distance": "Camera distance: %s blocks",
+  "subtitles.titans.dragon_roar": "Dragon roars",
+  "subtitles.titans.dragon_idle": "Dragon growls",
+  "subtitles.titans.dragon_hurt": "Dragon hurts",
+  "subtitles.titans.dragon_death": "Dragon dies"
+}
