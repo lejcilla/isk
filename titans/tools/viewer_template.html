@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Titans Dragon Preview</title>
+<style>
+  :root {
+    --bg: #eceef1; --panel: #ffffff; --ink: #1d2025; --muted: #5d6470; --line: #d3d7de; --accent: #3b5bdb;
+    --stage-top: #f6f7f9; --stage-bottom: #c9cdd4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15171b; --panel: #1f2228; --ink: #e8eaee; --muted: #9aa1ad; --line: #343842; --accent: #8ea8ff;
+      --stage-top: #2a2e36; --stage-bottom: #111317;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15171b; --panel: #1f2228; --ink: #e8eaee; --muted: #9aa1ad; --line: #343842; --accent: #8ea8ff;
+    --stage-top: #2a2e36; --stage-bottom: #111317;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+  header { padding: 12px 16px 8px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  #stage { position: relative; flex: 1; min-height: 320px; margin: 0 16px; border-radius: 10px; overflow: hidden;
+           background: linear-gradient(var(--stage-top), var(--stage-bottom)); border: 1px solid var(--line); touch-action: none; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px 14px; }
+  .bar label { color: var(--muted); font-size: 12px; }
+  select, button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  .views { display: flex; gap: 4px; flex-wrap: wrap; }
+  #time { flex: 1; min-width: 140px; accent-color: var(--accent); }
+  .hint { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Titans: black dragon</h1>
+  <p id="sub">Ice and Fire body, AntiNaturaL animations. Drag to rotate, scroll or pinch to zoom.</p>
+</header>
+<div id="stage"><div class="hint">drag: rotate · wheel/pinch: zoom</div></div>
+<div class="bar">
+  <label for="anim">Animation</label>
+  <select id="anim"></select>
+  <button id="play" class="on">Pause</button>
+  <input id="time" type="range" min="0" max="1000" value="0" aria-label="Animation time">
+  <div class="views">
+    <button data-view="34">3/4</button>
+    <button data-view="side">Side</button>
+    <button data-view="front">Front</button>
+    <button data-view="top">Top</button>
+    <button data-view="head">Head</button>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const GEO = /*GEO*/null;
+const ANIMS = /*ANIMS*/null;
+const TEX = /*TEX*/null;
+const EYES = /*EYES*/null;
+const DEFAULT_ANIM = /*DEFAULT*/"standing";
+
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 1, 4000);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x555560, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-60, 120, -80);
+scene.add(sun);
+
+const desc = GEO.description;
+const TW = desc.texture_width, TH = desc.texture_height;
+
+function loadTex(uri) {
+  const t = new THREE.TextureLoader().load(uri, () => { needsRender = true; });
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const mat = new THREE.MeshLambertMaterial({map: loadTex(TEX), alphaTest: 0.1, side: THREE.DoubleSide});
+const eyeMat = EYES ? new THREE.MeshBasicMaterial({map: loadTex(EYES), transparent: true, blending: THREE.AdditiveBlending,
+  depthWrite: false, side: THREE.DoubleSide}) : null;
+
+// file-space face -> uv entry: GeckoLib puts "east" on -X and "west" on +X
+function boxFaces(c) {
+  const [u, v] = c.uv, w = Math.floor(c.size[0]), h = Math.floor(c.size[1]), d = Math.floor(c.size[2]);
+  return {
+    east: {uv: [u, v + d], uv_size: [d, h]}, west: {uv: [u + d + w, v + d], uv_size: [d, h]},
+    north: {uv: [u + d, v + d], uv_size: [w, h]}, south: {uv: [u + 2 * d + w, v + d], uv_size: [w, h]},
+    up: {uv: [u + d, v], uv_size: [w, d]}, down: {uv: [u + d + w, v], uv_size: [w, d]},
+  };
+}
+
+function cubeGeometry(c) {
+  let [x0, y0, z0] = c.origin, x1 = x0 + c.size[0], y1 = y0 + c.size[1], z1 = z0 + c.size[2];
+  const f = Array.isArray(c.uv) ? boxFaces(c) : c.uv;
+  if (c.mirror) [x0, x1] = [x1, x0]; // Java/Bedrock mirror: the whole UV map is flipped in X
+  // corners in uv order: [u0v0, u1v0, u0v1, u1v1] (v0 = top of the texture region)
+  const quads = [
+    ['east',  [[x0, y1, z1], [x0, y1, z0], [x0, y0, z1], [x0, y0, z0]]],
+    ['north', [[x0, y1, z0], [x1, y1, z0], [x0, y0, z0], [x1, y0, z0]]],
+    ['west',  [[x1, y1, z0], [x1, y1, z1], [x1, y0, z0], [x1, y0, z1]]],
+    ['south', [[x1, y1, z1], [x0, y1, z1], [x1, y0, z1], [x0, y0, z1]]],
+    ['up',    [[x0, y1, z1], [x1, y1, z1], [x0, y1, z0], [x1, y1, z0]]],
+    ['down',  [[x0, y0, z0], [x1, y0, z0], [x0, y0, z1], [x1, y0, z1]]],
+  ];
+  const pos = [], uvs = [], idx = [];
+  for (const [name, corners] of quads) {
+    const fu = f[name];
+    if (!fu) continue;
+    const [u, v] = fu.uv, [su, sv] = fu.uv_size;
+    const base = pos.length / 3;
+    const tc = [[u, v], [u + su, v], [u, v + sv], [u + su, v + sv]];
+    corners.forEach((p, i) => { pos.push(...p); uvs.push(tc[i][0] / TW, 1 - tc[i][1] / TH); });
+    idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+const RAD = Math.PI / 180;
+function setBedrockRot(obj, r) { obj.rotation.set(-r[0] * RAD, r[1] * RAD, -r[2] * RAD, 'ZYX'); }
+
+const root = new THREE.Group();
+root.scale.set(-1, 1, 1); // GeckoLib renders the file mirrored in X
+scene.add(root);
+const bones = {};
+for (const b of GEO.bones) {
+  const g = new THREE.Group();
+  g.userData = {pivot: b.pivot || [0, 0, 0], rest: b.rotation || [0, 0, 0], parent: b.parent};
+  bones[b.name] = g;
+  for (const c of b.cubes || []) {
+    const geo = cubeGeometry(c);
+    const holder = new THREE.Group();
+    const piv = c.pivot || g.userData.pivot;
+    holder.position.set(piv[0] - g.userData.pivot[0], piv[1] - g.userData.pivot[1], piv[2] - g.userData.pivot[2]);
+    if (c.rotation) setBedrockRot(holder, c.rotation);
+    for (const m of [mat, eyeMat]) {
+      if (!m) continue;
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.position.set(-piv[0], -piv[1], -piv[2]);
+      if (m === eyeMat) mesh.renderOrder = 2;
+      holder.add(mesh);
+    }
+    g.add(holder);
+  }
+}
+for (const b of GEO.bones) {
+  const g = bones[b.name], p = g.userData.pivot;
+  if (b.parent && bones[b.parent]) {
+    const pp = bones[b.parent].userData.pivot;
+    g.position.set(p[0] - pp[0], p[1] - pp[1], p[2] - pp[2]);
+    bones[b.parent].add(g);
+  } else { g.position.set(p[0], p[1], p[2]); root.add(g); }
+  g.userData.base = g.position.clone();
+  setBedrockRot(g, g.userData.rest);
+}
+
+// ---------- animation
+function molang(expr, t) {
+  if (typeof expr === 'number') return expr;
+  let e = String(expr).toLowerCase().replace(/q(uery)?\.anim_time/g, '(' + t + ')')
+    .replace(/(variable|v|query|q)\.[a-z_]+/g, '0').replace(/math\./g, 'M.');
+  try { return Function('M', 'return (' + e + ');')(MOL) || 0; } catch (err) { return 0; }
+}
+const MOL = {sin: a => Math.sin(a * RAD), cos: a => Math.cos(a * RAD), abs: Math.abs, sqrt: Math.sqrt, min: Math.min, max: Math.max,
+  clamp: (v, a, b) => Math.max(a, Math.min(b, v)), lerp: (a, b, f) => a + (b - a) * f, pi: Math.PI, floor: Math.floor, pow: Math.pow};
+function vec(v, t, post) {
+  if (Array.isArray(v)) return v.map(x => molang(x, t));
+  if (v && typeof v === 'object') return vec(post ? (v.post ?? v.pre) : (v.pre ?? v.post), t, post);
+  const s = molang(v, t); return [s, s, s];
+}
+function channel(ch, t) {
+  if (ch === undefined) return null;
+  if (ch && typeof ch === 'object' && !Array.isArray(ch) && !('pre' in ch) && !('post' in ch)) {
+    const keys = Object.keys(ch).sort((a, b) => a - b), ts = keys.map(Number);
+    if (t <= ts[0]) return vec(ch[keys[0]], t, false);
+    if (t >= ts[ts.length - 1]) return vec(ch[keys[keys.length - 1]], t, true);
+    let i = 0; while (ts[i + 1] < t) i++;
+    const a = vec(ch[keys[i]], t, true), b = vec(ch[keys[i + 1]], t, false);
+    const f = (t - ts[i]) / Math.max(1e-6, ts[i + 1] - ts[i]);
+    const cat = (ch[keys[i]] && ch[keys[i]].lerp_mode === 'catmullrom') || (ch[keys[i + 1]] && ch[keys[i + 1]].lerp_mode === 'catmullrom');
+    if (cat) {
+      const p0 = vec(ch[keys[Math.max(0, i - 1)]], t, true), p3 = vec(ch[keys[Math.min(keys.length - 1, i + 2)]], t, false);
+      return a.map((_, k) => 0.5 * ((2 * a[k]) + (-p0[k] + b[k]) * f + (2 * p0[k] - 5 * a[k] + 4 * b[k] - p3[k]) * f * f
+        + (-p0[k] + 3 * a[k] - 3 * b[k] + p3[k]) * f * f * f));
+    }
+    return a.map((x, k) => x + (b[k] - x) * f);
+  }
+  return vec(ch, t, true);
+}
+function applyAnim(name, t) {
+  const anim = ANIMS[name] || {bones: {}};
+  for (const [n, g] of Object.entries(bones)) {
+    const ch = anim.bones[n] || {};
+    const r = channel(ch.rotation, t), p = channel(ch.position, t), s = channel(ch.scale, t);
+    const rest = g.userData.rest;
+    setBedrockRot(g, r ? [rest[0] + r[0], rest[1] + r[1], rest[2] + r[2]] : rest);
+    const base = g.userData.base;
+    g.position.set(base.x + (p ? p[0] : 0), base.y + (p ? p[1] : 0), base.z + (p ? p[2] : 0));
+    if (s) g.scale.set(s[0], s[1], s[2]); else g.scale.set(1, 1, 1);
+  }
+}
+
+// ---------- ui
+const sel = document.getElementById('anim');
+for (const n of Object.keys(ANIMS)) {
+  const o = document.createElement('option'); o.value = n; o.textContent = n.split('.').pop().replace(/_/g, ' ');
+  sel.appendChild(o);
+}
+sel.value = Object.keys(ANIMS).find(n => n.endsWith('.' + DEFAULT_ANIM)) || Object.keys(ANIMS)[0];
+let playing = true, t0 = performance.now(), tFixed = 0, needsRender = true;
+const playBtn = document.getElementById('play'), slider = document.getElementById('time');
+function animLen() { const a = ANIMS[sel.value]; return a.animation_length || 2; }
+playBtn.onclick = () => { playing = !playing; playBtn.textContent = playing ? 'Pause' : 'Play'; playBtn.classList.toggle('on', playing);
+  if (playing) t0 = performance.now() - tFixed * 1000; };
+slider.oninput = () => { playing = false; playBtn.textContent = 'Play'; playBtn.classList.remove('on'); tFixed = slider.value / 1000 * animLen(); needsRender = true; };
+sel.onchange = () => { t0 = performance.now(); tFixed = 0; needsRender = true; };
+
+let yaw = 35, pitch = 18, dist = 190, target = new THREE.Vector3(0, 14, 0);
+const VIEWS = window.VIEWS_OVERRIDE || {"34": [35, 18, 230, [0, 14, 0]], side: [90, 4, 200, [0, 14, 4]], front: [0, 6, 230, [0, 14, 0]],
+  top: [0, 89, 220, [0, 10, 8]], head: [55, 10, 55, [0, 14, -28]]};
+function setView(v) { [yaw, pitch, dist] = VIEWS[v]; target.set(...VIEWS[v][3]); needsRender = true; }
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
+let drag = null; const pts = new Map();
+stage.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); stage.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY]; });
+stage.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()]; const other = [...pts.entries()].find(([id]) => id !== e.pointerId)[1];
+    const d0 = Math.hypot(prev[0] - other[0], prev[1] - other[1]), d1 = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (d0 > 0) dist = Math.max(20, Math.min(900, dist * d0 / d1));
+  } else { yaw -= (e.clientX - prev[0]) * 0.4; pitch = Math.max(-89, Math.min(89, pitch + (e.clientY - prev[1]) * 0.3)); }
+  needsRender = true;
+});
+['pointerup', 'pointercancel'].forEach(t => stage.addEventListener(t, e => pts.delete(e.pointerId)));
+stage.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(20, Math.min(900, dist * Math.exp(e.deltaY * 0.001))); needsRender = true; }, {passive: false});
+
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); needsRender = true; }
+new ResizeObserver(resize).observe(stage);
+window.TITAN = {setView, setAnim: (n, t) => { sel.value = n; playing = false; tFixed = t; needsRender = true; }, bones,
+  hide: (pre) => { for (const [n, g] of Object.entries(bones)) if (!g.parent || g.parent === root) {} ; for (const [n, g] of Object.entries(bones)) if (pre.some(p => n.startsWith(p))) g.visible = false; needsRender = true; },
+  look: (y, p, d, t) => { yaw = y; pitch = p; dist = d; target.set(...t); needsRender = true; }};
+
+function frame(now) {
+  const len = animLen();
+  const t = playing ? ((now - t0) / 1000) % len : tFixed;
+  if (playing) slider.value = Math.round(t / len * 1000);
+  if (playing || needsRender) {
+    applyAnim(sel.value, t);
+    const cy = Math.cos(pitch * RAD), sy = Math.sin(pitch * RAD);
+    camera.position.set(target.x + dist * cy * Math.sin(yaw * RAD), target.y + dist * sy, target.z - dist * cy * Math.cos(yaw * RAD));
+    camera.lookAt(target);
+    renderer.render(scene, camera);
+    needsRender = false;
+  }
+  requestAnimationFrame(frame);
+}
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
