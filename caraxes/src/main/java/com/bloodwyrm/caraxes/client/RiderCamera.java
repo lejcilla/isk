@@ -33,10 +33,14 @@ public final class RiderCamera {
    private static boolean wasFiring;
    /**
     * Extra height for the first-person eye while riding (blocks). The rider's eye is about 1 block above
-    * the back; lifting it a little more keeps it clear of the wing shoulders and the base of the neck
-    * when the body pitches up, while the neck and head stay in view ahead.
+    * the back. In flight the neck is held level, so a small lift keeps the eye clear of the wing shoulders
+    * with the neck and head stretched out ahead. On the ground he carries his neck raised, so the eye goes
+    * higher to look over it rather than along it. Eased between the two so take-off and landing don't jump.
     */
-   private static final double FIRST_PERSON_LIFT = 0.3;
+   private static final double FIRST_PERSON_LIFT_FLYING = 0.3;
+   private static final double FIRST_PERSON_LIFT_GROUND = 1.1;
+   private static double firstPersonLift = FIRST_PERSON_LIFT_GROUND;
+   private static long lastLiftNanos;
 
    private RiderCamera() {
    }
@@ -83,7 +87,12 @@ public final class RiderCamera {
       if (FreeCamera.isActive()) {
          FreeCamera.apply(event, dragon, distance);
       } else if (!camera.isDetached()) {
-         camera.setPosition(camera.getPosition().add(0.0, FIRST_PERSON_LIFT, 0.0));
+         long now = System.nanoTime();
+         double dt = lastLiftNanos == 0L ? 1.0 : Math.min(0.25, (double)(now - lastLiftNanos) / 1.0E9);
+         lastLiftNanos = now;
+         double target = dragon.isFlying() ? FIRST_PERSON_LIFT_FLYING : FIRST_PERSON_LIFT_GROUND;
+         firstPersonLift += (target - firstPersonLift) * (1.0 - Math.exp(-dt / 0.6));
+         camera.setPosition(camera.getPosition().add(0.0, firstPersonLift, 0.0));
       } else {
          double extra = distance - 4.0;
          if (extra > 0.0) {
