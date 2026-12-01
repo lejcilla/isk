@@ -8,11 +8,14 @@ import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Runs LocomotionRig for one rendered frame: real terrain under each foot, entity motion and yaw. */
 public final class GroundFooting {
-   private static final int SCAN_DEPTH = 9;
+   private static final int SCAN_DEPTH = 11;
 
    private GroundFooting() {
    }
@@ -37,24 +40,27 @@ public final class GroundFooting {
    }
 
    /**
-    * Top of the first solid surface under (x, z), searching down from y. Anything solid at the start is skipped
-    * (we are under a ceiling or inside the ledge), so a foot over a step finds the step's top. Plants without
-    * collision (grass, flowers) are ignored. NaN if nothing is found within reach.
+    * Top of the highest surface under (x, z) at or below y that a claw or foot can stand on: solid (leaves do not
+    * count, he crushes them) with two blocks of room above it. Solid blocks at the start are skipped (we are
+    * inside a ledge or under a ceiling), so a foot reaching over a wall finds the wall's top and one under a roof
+    * finds the floor. Plants without collision are ignored. NaN if nothing is found within reach.
     */
    static double surface(Level level, double x, double y, double z, MutableBlockPos pos) {
       int bx = Mth.floor(x);
       int bz = Mth.floor(z);
       int top = Mth.floor(y);
-      boolean open = false;
+      int open = 0;
 
       for (int by = top; by >= top - SCAN_DEPTH; by--) {
          pos.set(bx, by, bz);
-         VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
+         BlockState state = level.getBlockState(pos);
+         VoxelShape shape = state.is(BlockTags.LEAVES) ? Shapes.empty() : state.getCollisionShape(level, pos);
          if (shape.isEmpty()) {
-            open = true;
-         } else if (open) {
-            double h = (double)by + shape.max(Axis.Y);
-            return h <= y ? h : Double.NaN;
+            open++;
+         } else if (open >= 2 || open >= 1 && by == top - 1) {
+            return (double)by + shape.max(Axis.Y);
+         } else {
+            open = 0;
          }
       }
 

@@ -32,6 +32,7 @@ public final class CaraxesMod {
       modBus.addListener(this::onCreativeTabs);
       CaraxesNetwork.register();
       ModLoadingContext.get().registerConfig(Type.COMMON, CaraxesConfig.SPEC);
+      com.bloodwyrm.caraxes.dev.DevTests.init();
    }
 
    private void onAttributes(EntityAttributeCreationEvent event) {

@@ -19,7 +19,11 @@ minecraft {
             mods { "${mod_id}" { source sourceSets.main } }
         }
         client {}
-        server { args '--nogui' }
+        server {
+            args '--nogui'
+            property 'caraxes.devtests', 'true'
+            property 'caraxes.devtests.run', System.getenv('CXTESTS') ?: ''
+        }
     }
 }
 

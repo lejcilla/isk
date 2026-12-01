@@ -88,11 +88,35 @@ public class CaraxesEntity extends PathfinderMob {
    /** Client: how far each tail segment is lifted (degrees) to keep it on top of the terrain. */
    public final float[] clientTailLift = new float[5];
    public double clientTailTime = -1.0;
-   private static final float CRAWL_SPEED = 0.11F;
-   private static final float CRAWL_SPRINT_SPEED = 0.16F;
+   private static final float CRAWL_SPEED = 0.15F;
+   private static final float CRAWL_SPRINT_SPEED = 0.24F;
+   /** Walls he can scramble up (above what he simply steps onto), in blocks. */
+   public static final double MAX_CLIMB = 4.2;
+   private static final double CLIMB_RISE = 0.32;
+   /** Set by CaraxesNavigation while it plans a path, so the planner knows how high he can climb. */
+   boolean planningPath;
+   private int climbTicks;
+   private double climbTopY;
+   private int crushCooldown;
+   /** Where he is flying to on his own (no rider), or null. */
+   @Nullable
+   private Vec3 aiFlightTarget;
+   private boolean aiTakeoff;
+   private int aiFlightTicks;
+   private int aiAirBlocked;
+   /** Which way he slides round an obstacle dead ahead (kept until it clears, so he does not dither). */
+   private double sidestepDir = 1.0;
+   private int sidestepTicks;
+   private int stuckTicks;
+   private double stuckX;
+   private double stuckZ;
    public static final double PITCH_PIVOT_UP = 4.5;
    public static final double PITCH_PIVOT_FORWARD = 0.5;
    public Object clientAnimationState;
+   /** Dev tests only: walk straight ahead as if a rider held forward. */
+   public boolean debugDrive;
+   /** Dev tests only: no wandering of his own. */
+   public boolean debugNoWander;
    private int flightTicks;
    private int takeoffCooldown;
    private int tiredMessageCooldown;
@@ -125,12 +149,15 @@ public class CaraxesEntity extends PathfinderMob {
       // He climbs up to two blocks (a two-block wall or ledge) without jumping; the client hides the step-up.
       this.setMaxUpStep(2.1F);
       this.xpReward = 50;
+      this.moveControl = new CaraxesMoveControl(this);
+      this.setPathfindingMalus(net.minecraft.world.level.pathfinder.BlockPathTypes.WATER, 8.0F);
+      this.setPathfindingMalus(net.minecraft.world.level.pathfinder.BlockPathTypes.LEAVES, 4.0F);
    }
 
    public static Builder createAttributes() {
       return Mob.createMobAttributes()
          .add(Attributes.MAX_HEALTH, 400.0)
-         .add(Attributes.MOVEMENT_SPEED, 0.25)
+         .add(Attributes.MOVEMENT_SPEED, 0.35)
          .add(Attributes.FOLLOW_RANGE, 48.0)
          .add(Attributes.ARMOR, 10.0)
          .add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
@@ -140,7 +167,7 @@ public class CaraxesEntity extends PathfinderMob {
    protected void registerGoals() {
       this.goalSelector.addGoal(0, new FloatGoal(this));
       this.goalSelector.addGoal(1, new CaraxesEntity.SleepGoal(this));
-      this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.6, 0.02F));
+      this.goalSelector.addGoal(5, new DragonWanderGoal(this));
       this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 24.0F));
       this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
    }
@@ -248,14 +275,343 @@ public class CaraxesEntity extends PathfinderMob {
             this.sleepCooldown--;
          }
 
-         if (this.isPreparingTakeoff() && (++this.serverPrepTicks > TAKEOFF_PREP_TICKS + 40 || !this.isVehicle() || this.isFlying())) {
-            this.setPreparingTakeoff(false);
+         if (this.isPreparingTakeoff()) {
+            ++this.serverPrepTicks;
+            if (this.aiTakeoff) {
+               this.getNavigation().stop();
+               if (this.isVehicle() || this.isFlying()) {
+                  this.aiTakeoff = false;
+                  this.setPreparingTakeoff(false);
+               } else if (this.serverPrepTicks >= TAKEOFF_PREP_TICKS) {
+                  this.aiTakeoff = false;
+                  this.setPreparingTakeoff(false);
+                  this.setFlying(true);
+                  this.setDeltaMovement(this.getDeltaMovement().add(0.0, 0.6, 0.0));
+               }
+            } else if (this.serverPrepTicks > TAKEOFF_PREP_TICKS + 40 || !this.isVehicle() || this.isFlying()) {
+               this.setPreparingTakeoff(false);
+            }
+         }
+
+         if (this.aiFlightTarget != null && !this.isFlying() && !this.isPreparingTakeoff()) {
+            this.aiFlightTarget = null;
+         }
+
+         this.checkStuck();
+         if (--this.crushCooldown <= 0) {
+            this.crushCooldown = 2;
+            this.crushFoliage();
          }
       } else {
          this.tickTakeoffDust();
       }
 
       FireBreath.tick(this);
+   }
+
+   @Override
+   public float getStepHeight() {
+      // the path planner may route him up walls he scrambles up; real collisions only step 2 blocks
+      return this.planningPath ? (float)MAX_CLIMB : super.getStepHeight();
+   }
+
+   @Override
+   public int getMaxFallDistance() {
+      return 6;
+   }
+
+   @Override
+   protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(Level level) {
+      return new CaraxesNavigation(this, level);
+   }
+
+   /**
+    * Server: walking somewhere but not getting anywhere. After a second and a half he tries climbing whatever is
+    * in front of him even if it is narrow; after three seconds he gives up on the route and flies to where he was
+    * going if he can, otherwise drops the route so his goals choose again.
+    */
+   private void checkStuck() {
+      boolean trying = this.getNavigation().isInProgress() && !this.isVehicle() && !this.isFlying() && this.onGround();
+      double dx = this.getX() - this.stuckX;
+      double dz = this.getZ() - this.stuckZ;
+      if (!trying || dx * dx + dz * dz > 1.0) {
+         this.stuckTicks = 0;
+         this.stuckX = this.getX();
+         this.stuckZ = this.getZ();
+      } else if (++this.stuckTicks > 60) {
+         BlockPos goal = this.getNavigation().getTargetPos();
+         this.getNavigation().stop();
+         this.stuckTicks = 0;
+         if (goal != null && this.wantsToFly() && goal.distSqr(this.blockPosition()) > 64.0) {
+            this.startAiFlight(Vec3.atBottomCenterOf(goal));
+         }
+      }
+   }
+
+   /** True while he is heaving himself up a wall. */
+   public boolean isClimbing() {
+      return this.climbTicks > 0;
+   }
+
+   /** Whether he is rested enough to fly somewhere on his own. */
+   public boolean wantsToFly() {
+      return this.canTakeOff() && this.getStamina() > 55.0F && !this.isInWaterOrBubble();
+   }
+
+   /**
+    * Heads for a spot on his own: walks if there is a route (climbing included), otherwise takes off and flies
+    * there when allowed. Returns false if he can do neither.
+    */
+   public boolean goTo(Vec3 pos, double speed, boolean allowFlight) {
+      net.minecraft.world.level.pathfinder.Path path = this.getNavigation().createPath(BlockPos.containing(pos), 1);
+      if (path != null && path.canReach()) {
+         return this.getNavigation().moveTo(path, speed);
+      } else if (allowFlight && pos.distanceTo(this.position()) > 12.0 && this.wantsToFly()) {
+         this.startAiFlight(pos);
+         return this.isPreparingTakeoff();
+      } else {
+         return false;
+      }
+   }
+
+   /** Beats his wings, takes off and flies to the target on his own, landing there. */
+   public void startAiFlight(Vec3 target) {
+      if (!this.level().isClientSide
+         && this.onGround()
+         && this.canTakeOff()
+         && !this.isVehicle()
+         && !this.isFlying()
+         && !this.isPreparingTakeoff()
+         && this.level() instanceof net.minecraft.server.level.ServerLevel server
+         && server.isPositionEntityTicking(BlockPos.containing(target.x, this.getY(), target.z))
+         && server.isPositionEntityTicking(BlockPos.containing(target.x * 1.15 - this.getX() * 0.15, this.getY(), target.z * 1.15 - this.getZ() * 0.15))) {
+         this.aiFlightTarget = target;
+         this.aiFlightTicks = 0;
+         this.aiAirBlocked = 0;
+         this.getNavigation().stop();
+         this.setPreparingTakeoff(true);
+         this.aiTakeoff = true;
+      }
+   }
+
+   /**
+    * Pushes through foliage: leaves he walks or flies into are crushed (needs the mobGriefing gamerule), so a
+    * forest does not trap him. Server only.
+    */
+   private void crushFoliage() {
+      if (this.isAsleep() || !net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(this.level(), this)) {
+         return;
+      }
+
+      double mx = this.getX() - this.xo;
+      double mz = this.getZ() - this.zo;
+      boolean moving = mx * mx + mz * mz > 1.0E-4 || this.isFlying() || this.horizontalCollision || this.isPreparingTakeoff();
+      if (moving) {
+         AABB box = this.getBoundingBox().inflate(0.6, 0.3, 0.6).expandTowards(mx * 4.0, 0.0, mz * 4.0);
+         int broken = 0;
+
+         for (BlockPos pos : BlockPos.betweenClosed(
+            Mth.floor(box.minX), Mth.floor(box.minY), Mth.floor(box.minZ), Mth.floor(box.maxX), Mth.floor(box.maxY), Mth.floor(box.maxZ)
+         )) {
+            if (this.level().getBlockState(pos).is(net.minecraft.tags.BlockTags.LEAVES)) {
+               this.level().destroyBlock(pos, broken < 4, this);
+               if (++broken >= 40) {
+                  break;
+               }
+            }
+         }
+      }
+   }
+
+   /**
+    * Walls higher than his step but no more than MAX_CLIMB blocks: once he walks into one he heaves himself up it
+    * (claws on the top, the body following) instead of stopping. Runs wherever his movement is simulated, so it
+    * works ridden (client) and on his own (server).
+    */
+   private void scramble(Vec3 input) {
+      if (this.sidestepTicks > 0) {
+         this.sidestepTicks--;
+      }
+
+      if (this.climbTicks > 0) {
+         this.climbTicks--;
+         if (this.getY() < this.climbTopY + 0.05 && (this.horizontalCollision || this.climbTicks > 24)) {
+            Vec3 dm = this.getDeltaMovement();
+            this.setDeltaMovement(dm.x, Math.max(dm.y, CLIMB_RISE), dm.z);
+         } else {
+            this.climbTicks = 0;
+         }
+      } else if (this.onGround() && this.horizontalCollision && input.z > 0.01) {
+         double top = this.wallTopAhead(this.stuckTicks > 30 ? 1 : 3);
+         double h = top - this.getY();
+         if (!Double.isNaN(top) && h > (double)this.maxUpStep() && h <= MAX_CLIMB) {
+            this.climbTopY = top;
+            this.climbTicks = 30;
+            Vec3 dm = this.getDeltaMovement();
+            this.setDeltaMovement(dm.x, CLIMB_RISE, dm.z);
+         } else {
+            this.sidestep();
+         }
+      }
+   }
+
+   /**
+    * Blocked by something that only covers one side of him (a tree trunk, a corner, a boulder): slide round it
+    * towards the open side instead of pushing into it.
+    */
+   private void sidestep() {
+      float yaw = this.getYRot() * (float)(Math.PI / 180.0);
+      double fx = (double)(-Mth.sin(yaw));
+      double fz = (double)Mth.cos(yaw);
+      double lx = (double)Mth.cos(yaw);
+      double lz = (double)Mth.sin(yaw);
+      double reach = (double)this.getBbWidth() / 2.0 + 0.5;
+      int y0 = Mth.floor(this.getY() + 0.01);
+      int left = 0;
+      int right = 0;
+      BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+      for (int i = 0; i < 4; i++) {
+         double side = 0.45 + 0.45 * (double)i;
+
+         for (int dy = 1; dy <= 3; dy++) {
+            if (this.blocks(pos.set(this.getX() + fx * reach + lx * side, (double)(y0 + dy), this.getZ() + fz * reach + lz * side))) {
+               left++;
+            }
+
+            if (this.blocks(pos.set(this.getX() + fx * reach - lx * side, (double)(y0 + dy), this.getZ() + fz * reach - lz * side))) {
+               right++;
+            }
+         }
+      }
+
+      if (left + right > 0 && Math.min(left, right) <= 3) {
+         double dir;
+         if (left != right && this.sidestepTicks <= 0) {
+            dir = left < right ? 1.0 : -1.0;
+         } else {
+            // dead centre (or already committed): keep going round the same side
+            dir = this.sidestepDir;
+         }
+
+         this.sidestepDir = dir;
+         this.sidestepTicks = 10;
+         Vec3 dm = this.getDeltaMovement();
+         this.setDeltaMovement(dm.x + lx * dir * 0.09, dm.y, dm.z + lz * dir * 0.09);
+      }
+   }
+
+   /** Solid for walking purposes: leaves do not count while he can crush them. */
+   private boolean blocks(BlockPos pos) {
+      net.minecraft.world.level.block.state.BlockState state = this.level().getBlockState(pos);
+      if (state.is(net.minecraft.tags.BlockTags.LEAVES) && net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(this.level(), this)) {
+         return false;
+      }
+
+      return !state.getCollisionShape(this.level(), pos).isEmpty();
+   }
+
+   /**
+    * Top of the wall just in front of him (highest of three columns across his width), or NaN if there is no wall
+    * or no room for him on top of it.
+    */
+   private double wallTopAhead(int minColumns) {
+      float yaw = this.getYRot() * (float)(Math.PI / 180.0);
+      double fx = (double)(-Mth.sin(yaw));
+      double fz = (double)Mth.cos(yaw);
+      double lx = (double)Mth.cos(yaw);
+      double lz = (double)Mth.sin(yaw);
+      double reach = (double)this.getBbWidth() / 2.0 + 0.6;
+      int y0 = Mth.floor(this.getY() + 0.01);
+      double best = Double.NaN;
+      int walls = 0;
+      BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+      for (double side : new double[]{-1.4, -0.7, 0.0, 0.7, 1.4}) {
+         int bx = Mth.floor(this.getX() + fx * reach + lx * side);
+         int bz = Mth.floor(this.getZ() + fz * reach + lz * side);
+         int y = y0;
+         if (!this.solid(pos.set(bx, y, bz))) {
+            if (!this.solid(pos.set(bx, y + 1, bz))) {
+               continue;
+            }
+
+            y++;
+         }
+
+         while (y < y0 + 6 && this.solid(pos.set(bx, y, bz))) {
+            y++;
+         }
+
+         for (int k = 0; k < 4; k++) {
+            if (this.solid(pos.set(bx, y + k, bz))) {
+               return Double.NaN;
+            }
+         }
+
+         BlockPos below = new BlockPos(bx, y - 1, bz);
+         double top = (double)(y - 1) + this.level().getBlockState(below).getCollisionShape(this.level(), below).max(net.minecraft.core.Direction.Axis.Y);
+         best = Double.isNaN(best) ? top : Math.max(best, top);
+         walls++;
+      }
+
+      // a lone pillar or trunk is something to walk round, not climb (unless he has been stuck on it a while)
+      return walls >= minColumns ? best : Double.NaN;
+   }
+
+   private boolean solid(BlockPos pos) {
+      return this.blocks(pos);
+   }
+
+   /** Flying on his own: cruise a safe height above the terrain towards the target, then come down onto it. */
+   private Vec3 aiFlight(Vec3 target) {
+      Vec3 cur = this.getDeltaMovement();
+      double dx = target.x - this.getX();
+      double dz = target.z - this.getZ();
+      double hd = Math.sqrt(dx * dx + dz * dz);
+      float gd = FlightControl.groundDistance(this.level(), this.getX(), this.getY(), this.getZ());
+      double groundY = this.getY() - (double)gd;
+      double ux = hd > 1.0E-3 ? dx / hd : 0.0;
+      double uz = hd > 1.0E-3 ? dz / hd : 0.0;
+
+      for (double ahead : new double[]{8.0, 16.0, 26.0}) {
+         if (ahead < hd + 4.0) {
+            int ax = Mth.floor(this.getX() + ux * ahead);
+            int az = Mth.floor(this.getZ() + uz * ahead);
+            groundY = Math.max(groundY, (double)this.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, ax, az));
+         }
+      }
+
+      // blocked in the air (a trunk, a cliff face): climb over it, and give up on the target if it goes on
+      if (this.horizontalCollision) {
+         this.aiAirBlocked++;
+      } else {
+         this.aiAirBlocked = Math.max(0, this.aiAirBlocked - 2);
+      }
+
+      if (this.aiAirBlocked > 60) {
+         this.aiFlightTicks = Math.max(this.aiFlightTicks, 1201);
+      }
+
+      boolean arriving = hd < 7.0 || this.aiFlightTicks > 1200;
+      double cruise = CaraxesConfig.cruiseSpeed() * 0.6;
+      double speed = arriving ? Math.min(cruise, 0.06 + hd * 0.05) : Math.min(cruise, 0.25 + hd * 0.04);
+      double alt = arriving ? -2.0 : Mth.clamp(hd * 0.3, 6.0, 16.0);
+      double vy = Mth.clamp((groundY + alt - this.getY()) * 0.06, arriving ? -0.45 : -0.3, 0.45);
+      if (this.horizontalCollision && this.aiAirBlocked <= 60) {
+         vy = 0.35;
+      }
+      Vec3 next = FlightControl.steer(cur, new Vec3(ux * speed, vy, uz * speed), 0.1);
+      next = FlightControl.softLanding(next, gd);
+      if (hd > 1.5) {
+         float yaw = (float)(Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
+         float turn = Mth.clamp(Mth.wrapDegrees(yaw - this.getYRot()), -5.0F, 5.0F);
+         this.setYRot(this.getYRot() + turn);
+         this.yBodyRot = this.yHeadRot = this.getYRot();
+      }
+
+      this.aiFlightTicks++;
+      return next;
    }
 
    public boolean isBreathingFire() {
@@ -633,18 +989,34 @@ public class CaraxesEntity extends PathfinderMob {
    }
 
    /**
-    * Ground speed while ridden. He is a heavy animal crawling on his hind legs and wing claws: about 3.4 blocks a
-    * second, or 5 with the sprint key held (horizontal speed works out to roughly 1.56x this value per tick).
+    * Ground speed while ridden, walking on his hind legs and wing claws: about 6.6 blocks a second, or 10.5 with
+    * the sprint key held (horizontal speed works out to roughly 2.2 blocks/second per 0.05 of this value).
     */
    protected float getRiddenSpeed(Player player) {
       return RiderInput.boost ? CRAWL_SPRINT_SPEED : CRAWL_SPEED;
    }
 
    public void travel(Vec3 input) {
+      if (this.debugDrive && !this.isVehicle() && !this.isFlying()) {
+         this.getNavigation().stop();
+         this.yBodyRot = this.yHeadRot = this.getYRot();
+         this.setSpeed(CRAWL_SPEED);
+         input = new Vec3(0.0, 0.0, 1.0);
+         this.scramble(input);
+         super.travel(input);
+         return;
+      }
+
       if (!this.isFlying() || !this.isAlive()) {
+         if (this.isAlive() && this.isControlledByLocalInstance() && !this.isInWater()) {
+            this.scramble(this.isVehicle() ? input : new Vec3(0.0, 0.0, (double)this.zza));
+         }
+
          super.travel(input);
       } else if (this.isControlledByLocalInstance()) {
-         Vec3 motion = this.getControllingPassenger() instanceof Player p ? this.riderFlight(p) : this.riderlessDescent();
+         Vec3 motion = this.getControllingPassenger() instanceof Player p
+            ? this.riderFlight(p)
+            : (this.aiFlightTarget != null && !this.isExhausted() && !this.isVehicle() ? this.aiFlight(this.aiFlightTarget) : this.riderlessDescent());
          this.setDeltaMovement(motion);
          this.move(MoverType.SELF, motion);
          this.flightTicks++;

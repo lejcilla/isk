@@ -237,13 +237,13 @@ public final class LocomotionRig {
       st.speed = RigMath.approach(st.speed, speed, dt, 0.25F);
       float turn = Math.abs(f.yawRate) * (float)(Math.PI / 180.0);
       float effective = st.speed + turn * 5.0F;
-      st.stride = 3.0F + 0.22F * Math.min(6.0F, st.speed);
-      float cadence = Math.min(1.5F, effective / st.stride);
+      st.stride = 3.0F + 0.3F * Math.min(10.0F, st.speed);
+      float cadence = Math.min(1.9F, effective / st.stride);
       if (st.moving ? effective < 0.25F : effective > 0.45F) {
          st.moving = !st.moving;
       }
 
-      float duty = 0.76F - 0.025F * Math.min(4.0F, st.speed);
+      float duty = 0.76F - 0.03F * Math.min(7.0F, st.speed);
 
       // Where the animation puts each contact this frame (entity frame), before any correction.
       RigMath.entityToModel(st.base, f.yaw, 0.0F, 0.0F);
@@ -528,7 +528,8 @@ public final class LocomotionRig {
    }
 
    private static double surface(Terrain terrain, double x, double y, double z, boolean front) {
-      return terrain.surface(x, y + (front ? 3.2 : 2.6), z);
+      // high enough to find the top of a wall he can scramble up (4 blocks)
+      return terrain.surface(x, y + (front ? 5.0 : 4.6), z);
    }
 
    private static void plant(Limb l, double x, double y, double z) {
