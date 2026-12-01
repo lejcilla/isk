@@ -1,0 +1,115 @@
+package com.bloodwyrm.caraxes.config;
+
+import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec.BooleanValue;
+import net.minecraftforge.common.ForgeConfigSpec.Builder;
+import net.minecraftforge.common.ForgeConfigSpec.DoubleValue;
+
+public final class CaraxesConfig {
+   public static final ForgeConfigSpec SPEC;
+   private static final DoubleValue CRUISE_SPEED;
+   private static final DoubleValue SPRINT_SPEED;
+   private static final DoubleValue CLIMB_SPEED;
+   private static final DoubleValue MAX_DIVE_SPEED;
+   private static final DoubleValue DIVE_ACCELERATION;
+   private static final DoubleValue AGILITY;
+   private static final DoubleValue TURN_RATE;
+   private static final DoubleValue FIRE_AMOUNT;
+   private static final DoubleValue FIRE_RANGE;
+   private static final DoubleValue FIRE_DAMAGE;
+   private static final DoubleValue FIRE_BURN_AMOUNT;
+   private static final BooleanValue FIRE_BURNS_BLOCKS;
+
+   public static double fireBurnAmount() {
+      return get(FIRE_BURN_AMOUNT);
+   }
+
+   public static double fireAmount() {
+      return get(FIRE_AMOUNT);
+   }
+
+   public static double fireRange() {
+      return get(FIRE_RANGE);
+   }
+
+   public static double fireDamage() {
+      return get(FIRE_DAMAGE);
+   }
+
+   public static boolean fireBurnsBlocks() {
+      return SPEC.isLoaded() ? (Boolean)FIRE_BURNS_BLOCKS.get() : (Boolean)FIRE_BURNS_BLOCKS.getDefault();
+   }
+
+   private CaraxesConfig() {
+   }
+
+   private static double get(DoubleValue value) {
+      return SPEC.isLoaded() ? (Double)value.get() : (Double)value.getDefault();
+   }
+
+   public static double cruiseSpeed() {
+      return get(CRUISE_SPEED) / 20.0;
+   }
+
+   public static double sprintSpeed() {
+      return Math.max(get(SPRINT_SPEED), get(CRUISE_SPEED)) / 20.0;
+   }
+
+   public static double climbSpeed() {
+      return get(CLIMB_SPEED) / 20.0;
+   }
+
+   public static double maxDiveSpeed() {
+      return Math.max(get(MAX_DIVE_SPEED), get(SPRINT_SPEED)) / 20.0;
+   }
+
+   public static double diveAcceleration() {
+      return get(DIVE_ACCELERATION) / 20.0;
+   }
+
+   public static double agility() {
+      return get(AGILITY);
+   }
+
+   public static float turnRate() {
+      return (float)get(TURN_RATE);
+   }
+
+   static {
+      Builder b = new Builder();
+      b.comment("How Caraxes flies while you ride him.").push("flight");
+      CRUISE_SPEED = b.comment("Normal flying speed (holding W), in blocks per second.").defineInRange("cruiseSpeed", 34.0, 5.0, 120.0);
+      SPRINT_SPEED = b.comment("Flying speed while holding Sprint (Ctrl), in blocks per second.").defineInRange("sprintSpeed", 52.0, 5.0, 150.0);
+      CLIMB_SPEED = b.comment(
+            new String[]{
+               "Top speed when flying straight up, in blocks per second (Sprint adds 25%).",
+               "Coming out of a dive you can briefly climb faster than this using the speed you built up."
+            }
+         )
+         .defineInRange("climbSpeed", 32.0, 5.0, 120.0);
+      MAX_DIVE_SPEED = b.comment(
+            new String[]{
+               "Top speed in a steep dive, in blocks per second.", "Capped at 180 so multiplayer servers do not reject the movement as 'moved too quickly'."
+            }
+         )
+         .defineInRange("maxDiveSpeed", 130.0, 10.0, 180.0);
+      DIVE_ACCELERATION = b.comment("How quickly a dive builds speed, in blocks per second gained every tick.")
+         .defineInRange("diveAcceleration", 4.0, 0.5, 20.0);
+      AGILITY = b.comment("How sharply Caraxes changes direction (0.05 = sluggish, 1 = instant). Old versions used 0.11.")
+         .defineInRange("agility", 0.3, 0.05, 1.0);
+      TURN_RATE = b.comment("Fastest left/right turn while flying, in degrees per tick. Old versions used 4.5.").defineInRange("turnRate", 15.0, 2.0, 45.0);
+      b.pop();
+      b.push("fire");
+      FIRE_AMOUNT = b.comment("How much fire comes out (particle amount). 1 = a torrent, 2-3 = an inferno (heavier on FPS).")
+         .defineInRange("fireAmount", 1.5, 0.1, 4.0);
+      FIRE_RANGE = b.comment("How far the fire reaches, in blocks.").defineInRange("fireRange", 32.0, 8.0, 64.0);
+      FIRE_DAMAGE = b.comment("Damage per hit to anything caught in the flames (also sets them on fire).").defineInRange("fireDamage", 8.0, 0.0, 100.0);
+      FIRE_BURN_AMOUNT = b.comment(
+            "How much of the ground under the fire gets set alight. 1 = almost everything the flames touch, 0.3 = patches, 3 = total firestorm."
+         )
+         .defineInRange("fireBurnAmount", 1.0, 0.0, 4.0);
+      FIRE_BURNS_BLOCKS = b.comment("Whether the fire sets blocks on fire (also respects the mobGriefing gamerule).").define("fireBurnsBlocks", true);
+      b.pop();
+      SPEC = b.build();
+   }
+}
