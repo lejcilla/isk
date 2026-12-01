@@ -1,0 +1,13 @@
+{
+  "entity.caraxes.caraxes": "Caraxes",
+  "item.caraxes.caraxes_spawn_egg": "Caraxes Spawn Egg",
+  "key.categories.caraxes": "Caraxes",
+  "key.caraxes.descend": "Dive / fly down (riding Caraxes)",
+  "message.caraxes.tamed": "Caraxes accepts you as his rider",
+  "message.caraxes.controls": "W fly where you look (look up = climb, look down = dive)  |  Space take off / up  |  Z dive down  |  Ctrl faster  |  Hold R breathe fire (aims where you look)  |  Shift dismount  |  Mouse wheel camera  |  Raw meat restores stamina",
+  "message.caraxes.camera_distance": "Camera distance: %s blocks",
+  "message.caraxes.exhausted": "Caraxes is exhausted! He can only glide down now - land and let him rest.",
+  "message.caraxes.too_tired": "Caraxes is too tired to take off. Let him rest, or feed him raw meat.",
+  "hud.caraxes.stamina": "%s%%",
+  "key.caraxes.fire": "Breathe fire (hold, riding Caraxes)"
+}

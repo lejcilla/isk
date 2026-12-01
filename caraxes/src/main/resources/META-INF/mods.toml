@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved (personal project; see README for asset credits)"
+
+[[mods]]
+modId="caraxes"
+version="0.6.1-firebreath"
+displayName="Caraxes - The Blood Wyrm"
+authors="Caraxes Mod Project"
+description='''Caraxes, the Blood Wyrm, as a single standalone dragon. No GeckoLib or other library mods required.'''
+
+[[dependencies.caraxes]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.caraxes]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1, 1.20.2)"
+    ordering="NONE"
+    side="BOTH"
