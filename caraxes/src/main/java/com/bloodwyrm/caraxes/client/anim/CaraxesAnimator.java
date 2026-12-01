@@ -382,6 +382,7 @@ public final class CaraxesAnimator {
       }
 
       st.asleep = in.asleep;
+      st.sleep.update(now, st.rng, in.asleep);
       st.walkTime = st.walkTime + (double)(dt * Mth.clamp(st.speed / WALK_ANIM_SPEED, 0.5F, 1.6F));
       st.runPhase = st.runPhase + (double)(dt * GroundRig.runCadence(st.speed));
       if (st.runPhase > 1000.0) {
@@ -643,7 +644,7 @@ public final class CaraxesAnimator {
          GroundRig.run(model, st.runPhase, st.lastTime);
       } else if ("sleep".equals(name)) {
          this.playClip("sit", seconds, model, ctx, false);
-         GroundRig.sleep(model, st.lastTime + st.seedOffset);
+         GroundRig.sleep(model, st.sleep, st.lastTime, st.lastTime + st.seedOffset);
       } else if ("walk".equals(name) && !forced) {
          this.playClip(name, st.walkTime, model, ctx, false);
       } else {
@@ -773,6 +774,7 @@ public final class CaraxesAnimator {
       float prepAmp;
       float prepW;
       float[] wingSave = new float[0];
+      final GroundRig.SleepState sleep = new GroundRig.SleepState();
 
       public State(int seed) {
          this.rng = new Random((long)seed * 341873128712L + 132897987541L);

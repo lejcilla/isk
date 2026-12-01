@@ -127,24 +127,155 @@ final class GroundRig {
 
    // ---------------------------------------------------------------------------------------- sleep
 
-   /** Applied over the sit pose: body flat on the ground, neck curled round with the head resting on the ground. */
-   static void sleep(BedrockModel m, double time) {
-      float breath = (float)Math.sin(time * 2.0 * Math.PI / 5.5);
-      float drift = (float)Math.sin(time * 2.0 * Math.PI * 0.031);
-      pos(m, "Body3", 0.0F, -18.0F + 0.5F * breath, 0.0F);
-      set(m, "Body3", 0.0F, 0.0F, 0.0F);
-      set(m, "drogon3", -1.3F * breath, 0.0F, 0.0F);
-      set(m, "Lowerbody", 0.0F, 0.0F, 0.0F);
-      set(m, "Neck", 6.0F - 0.6F * breath, 16.0F, 0.0F);
-      set(m, "Neck2", 3.0F + 0.3F * breath, 14.0F, 0.0F);
-      set(m, "Neck4", 0.0F + 0.3F * breath, 12.0F, 0.0F);
-      set(m, "drogon2", -8.0F, 8.0F + 1.5F * drift, 6.0F);
-      set(m, "jaw", 0.0F, 0.0F, 0.0F);
-      float[] pitch = new float[]{-6.0F, -4.0F, 4.0F, 4.0F, 2.0F};
-      float[] curl = new float[]{-10.0F, -14.0F, -16.0F, -18.0F, -18.0F};
+   /** Neck joints, then tail joints, as used by the sleep poses. */
+   static final String[] SLEEP_BONES = new String[]{"Neck", "Neck3", "Neck2", "Neck4", "drogon2", "Tail", "Tail2", "Tail3", "Tail4", "Tail5"};
+   /**
+    * Sleeping positions, [pose][bone][pitch, yaw, roll] in degrees, written for curling round to his right
+    * (yaw and roll are mirrored when he curls to the left). The pitches keep the neck low with the head
+    * resting on the ground; the yaws wrap the neck back along his flank and the tail forward to meet it.
+    */
+   static final float[][][] SLEEP_POSES = new float[][][]{
+      // 0: tight curl, neck wrapped right round so the head lies tucked against his flank inside the ring of his tail
+      {{8.0F, 46.0F, 0.0F}, {3.0F, 44.0F, 0.0F}, {1.0F, 40.0F, 0.0F}, {1.0F, 36.0F, 0.0F}, {-10.0F, 26.0F, 10.0F},
+       {-6.0F, -34.0F, 0.0F}, {-4.0F, -48.0F, 0.0F}, {3.0F, -52.0F, 0.0F}, {-2.0F, -42.0F, 0.0F}, {-14.0F, -30.0F, 0.0F}},
+      // 1: curled, chin resting on the end of his tail
+      {{7.0F, 38.0F, 0.0F}, {3.0F, 36.0F, 0.0F}, {1.0F, 32.0F, 0.0F}, {0.0F, 30.0F, 0.0F}, {-10.0F, 20.0F, 12.0F},
+       {-6.0F, -30.0F, 0.0F}, {-4.0F, -44.0F, 0.0F}, {3.0F, -50.0F, 0.0F}, {-2.0F, -46.0F, 0.0F}, {-14.0F, -36.0F, 0.0F}},
+      // 2: looser, neck laid out along the ground in a gentle curve, tail still curled round
+      {{6.0F, 16.0F, 0.0F}, {2.0F, 12.0F, 0.0F}, {1.0F, 12.0F, 0.0F}, {1.0F, 10.0F, 0.0F}, {-9.0F, 8.0F, 6.0F},
+       {-6.0F, -18.0F, 0.0F}, {-4.0F, -28.0F, 0.0F}, {4.0F, -34.0F, 0.0F}, {0.0F, -34.0F, 0.0F}, {-6.0F, -28.0F, 0.0F}}
+   };
+   /** Body roll (degrees, mirrored) for each pose: he leans slightly into the curl. */
+   static final float[] SLEEP_BODY_ROLL = new float[]{-4.0F, -3.0F, -2.0F};
+   /** How far each neck joint lifts while he shifts position, so the head comes up off the ground and settles. */
+   private static final float[] SLEEP_STIR_LIFT = new float[]{-6.0F, -3.0F, -3.0F, -2.0F, 4.0F};
+   /** Wings folded in tight against his body while asleep: [shoulder, forearm, hand][x, y, z] for the right wing. */
+   static final float[][] SLEEP_WING_TUCK = new float[][]{{0.0F, 85.0F, -20.0F}, {0.0F, -60.0F, 0.0F}, {0.0F, -30.0F, 0.0F}};
+   private static final double SLEEP_SHIFT_SECONDS = 4.5;
+   private static final String[] WING_JOINTS = new String[]{"wing2", "wing4", "wing9"};
 
-      for (int i = 0; i < TAIL.length; i++) {
-         set(m, TAIL[i], pitch[i], curl[i] + (1.0F + 0.5F * (float)i) * drift, 0.0F);
+   /** Which position he sleeps in and when he shifts, twitches in a dream or flicks his tail. */
+   static final class SleepState {
+      boolean active;
+      int from;
+      int to;
+      float sideFrom = 1.0F;
+      float sideTo = 1.0F;
+      double shiftStart = -100.0;
+      double nextShift;
+      double twitchStart = -100.0;
+      double nextTwitch;
+      double flickStart = -100.0;
+      double nextFlick;
+      float flickDir = 1.0F;
+
+      void update(double now, java.util.Random rng, boolean asleep) {
+         if (!asleep) {
+            this.active = false;
+         } else {
+            if (!this.active) {
+               this.active = true;
+               this.from = this.to = rng.nextInt(2);
+               this.sideFrom = this.sideTo = rng.nextBoolean() ? 1.0F : -1.0F;
+               this.shiftStart = -100.0;
+               this.nextShift = now + 20.0 + (double)(rng.nextFloat() * 25.0F);
+               this.nextTwitch = now + 6.0 + (double)(rng.nextFloat() * 10.0F);
+               this.nextFlick = now + 3.0 + (double)(rng.nextFloat() * 5.0F);
+            }
+
+            if (now >= this.nextShift && now - this.shiftStart > SLEEP_SHIFT_SECONDS) {
+               this.from = this.to;
+               this.sideFrom = this.sideTo;
+               int next = rng.nextInt(SLEEP_POSES.length - 1);
+               this.to = next >= this.to ? next + 1 : next;
+               if (rng.nextFloat() < 0.3F) {
+                  this.sideTo = -this.sideTo;
+               }
+
+               this.shiftStart = now;
+               this.nextShift = now + 25.0 + (double)(rng.nextFloat() * 35.0F);
+            }
+
+            if (now >= this.nextTwitch) {
+               this.twitchStart = now;
+               this.nextTwitch = now + 8.0 + (double)(rng.nextFloat() * 18.0F);
+            }
+
+            if (now >= this.nextFlick) {
+               this.flickStart = now;
+               this.flickDir = rng.nextBoolean() ? 1.0F : -1.0F;
+               this.nextFlick = now + 4.0 + (double)(rng.nextFloat() * 9.0F);
+            }
+         }
+      }
+   }
+
+   /**
+    * Applied over the sit pose: lying flat, curled up with the wings folded in, breathing slowly. Blends
+    * between sleeping positions when he shifts, with small dream twitches and a lazily moving tail.
+    */
+   static void sleep(BedrockModel m, SleepState s, double now, double time) {
+      float k = smooth((float)((now - s.shiftStart) / SLEEP_SHIFT_SECONDS));
+      float stir = (float)Math.sin(Math.PI * (double)k);
+      float side = s.sideFrom + (s.sideTo - s.sideFrom) * k;
+      float[][] a = SLEEP_POSES[s.from];
+      float[][] b = SLEEP_POSES[s.to];
+      float breath = (float)Math.sin(time * 2.0 * Math.PI / 5.5);
+      float roll = SLEEP_BODY_ROLL[s.from] + (SLEEP_BODY_ROLL[s.to] - SLEEP_BODY_ROLL[s.from]) * k;
+      pos(m, "Body3", 0.0F, -18.0F + 0.5F * breath + 0.8F * stir, 0.0F);
+      set(m, "Body3", -1.5F * stir, 0.0F, side * roll + 2.0F * stir * (float)Math.sin(now * 2.1));
+      set(m, "drogon3", -1.3F * breath, 0.0F, 0.0F);
+      set(m, "Lowerbody", 0.0F, 0.0F, -0.5F * side * roll);
+      float neckDrift = noise(time, 0.021, 0.037, 0.053);
+      float tailLazy = noise(time + 31.0, 0.043, 0.067, 0.11);
+      float tailLazyLate = noise(time + 29.5, 0.043, 0.067, 0.11);
+
+      for (int i = 0; i < SLEEP_BONES.length; i++) {
+         float pitch = a[i][0] + (b[i][0] - a[i][0]) * k;
+         float yaw = (a[i][1] + (b[i][1] - a[i][1]) * k) * side;
+         float rollI = (a[i][2] + (b[i][2] - a[i][2]) * k) * side;
+         if (i < 5) {
+            pitch += SLEEP_STIR_LIFT[i] * stir + (i == 0 ? -0.6F * breath : 0.2F * breath);
+            yaw += 2.0F * neckDrift * side;
+         } else if (i >= 7) {
+            yaw += (i == 7 ? 2.5F * tailLazy : (i == 8 ? 4.0F * tailLazy : 6.0F * tailLazyLate)) * side;
+         }
+
+         set(m, SLEEP_BONES[i], pitch, yaw, rollI);
+      }
+
+      float twitch = pulse(now, s.twitchStart, 0.9, 0.15F);
+      if (twitch > 0.0F) {
+         add(m, "drogon2", 2.0F * twitch * (float)Math.sin(now * 31.0), 4.0F * twitch * (float)Math.sin(now * 23.0), 0.0F);
+         add(m, "Neck4", 0.0F, 1.5F * twitch * (float)Math.sin(now * 19.0), 0.0F);
+      }
+
+      set(m, "jaw", twitch * 4.0F * Math.max(0.0F, (float)Math.sin(now * 17.0)), 0.0F, 0.0F);
+      float flick = pulse(now, s.flickStart, 1.4, 0.2F);
+      if (flick > 0.0F) {
+         add(m, "Tail4", 0.0F, 8.0F * s.flickDir * flick, 0.0F);
+         add(m, "Tail5", 0.0F, 18.0F * s.flickDir * flick, 0.0F);
+      }
+
+      for (int w = 0; w < 2; w++) {
+         String wingSide = w == 0 ? "right" : "left";
+         float mirror = w == 0 ? 1.0F : -1.0F;
+
+         for (int j = 0; j < WING_JOINTS.length; j++) {
+            float[] t = SLEEP_WING_TUCK[j];
+            float lift = j == 0 ? 0.8F * breath + 6.0F * stir : 0.0F;
+            add(m, wingSide + WING_JOINTS[j], t[0], mirror * t[1], mirror * (t[2] + lift));
+         }
+      }
+   }
+
+   /** 0..1..0 bump starting at start, lasting duration, rising over the first rise fraction. */
+   private static float pulse(double now, double start, double duration, float rise) {
+      double x = (now - start) / duration;
+      if (x <= 0.0 || x >= 1.0) {
+         return 0.0F;
+      } else {
+         return x < (double)rise ? smooth((float)(x / (double)rise)) : 1.0F - smooth((float)((x - (double)rise) / (1.0 - (double)rise)));
       }
    }
 
