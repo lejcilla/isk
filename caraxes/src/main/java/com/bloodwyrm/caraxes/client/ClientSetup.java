@@ -33,6 +33,7 @@ public final class ClientSetup {
    public static void registerKeys(RegisterKeyMappingsEvent event) {
       event.register(CaraxesKeys.DESCEND);
       event.register(CaraxesKeys.FIRE);
+      event.register(CaraxesKeys.FREE_CAMERA);
    }
 
    @SubscribeEvent

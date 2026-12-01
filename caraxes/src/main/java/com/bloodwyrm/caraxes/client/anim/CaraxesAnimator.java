@@ -20,6 +20,20 @@ public final class CaraxesAnimator {
    public static final String AIR = "air";
    private static final float LAUNCH_TIME = 1.7F;
    private static final float TOUCHDOWN_TIME = 0.6F;
+   /** Gait switch (blocks per tick, smoothed horizontal speed) with hysteresis. */
+   private static final float RUN_ON = 0.3F;
+   private static final float RUN_OFF = 0.22F;
+   /** Walk animation was authored for about this speed; it is played faster/slower to match. */
+   private static final float WALK_ANIM_SPEED = 0.16F;
+   /** Take-off wind-up: three wing beats on the ground, lifting off on the up-stroke before the fourth. */
+   private static final double PREP_SECONDS = (double)CaraxesEntity.TAKEOFF_PREP_TICKS / 20.0;
+   private static final double PREP_START_PHASE = 0.6;
+   private static final double PREP_FREQ = (3.86 - PREP_START_PHASE) / PREP_SECONDS;
+   private static final float PREP_DOWN_FRACTION = 0.56F;
+   private static final String[] WING_BONES = new String[]{
+      "rightwing2", "rightwing4", "rightwing9", "rightwing13", "rightwing5", "rightwing1", "rightwing10",
+      "leftwing2", "leftwing4", "leftwing9", "leftwing13", "leftwing5", "leftwing1", "leftwing10"
+   };
    private final Map<String, BedrockAnimation> animations;
    private final AnimInput input = new AnimInput();
 
@@ -44,6 +58,7 @@ public final class CaraxesAnimator {
       boolean forced = !in.preview.isEmpty() && this.animations.containsKey("animation.adult_caraxes." + in.preview);
       boolean airborne = isAirborne(in);
       updateKinematics(in, st, dt);
+      updateGroundClocks(in, st, now, dt, airborne);
       if (!st.initialized) {
          st.initialized = true;
          st.airborne = airborne;
@@ -51,8 +66,14 @@ public final class CaraxesAnimator {
          st.airborne = airborne;
          if (airborne) {
             st.launchStart = now;
-            st.flapPhase = Math.floor(st.flapPhase) + 0.86;
-            st.flapAmp = 1.0F;
+            if (st.prepW > 0.2F) {
+               st.flapPhase = st.prepPhase;
+               st.flapAmp = Math.max(1.0F, st.prepAmp);
+            } else {
+               st.flapPhase = Math.floor(st.flapPhase) + 0.86;
+               st.flapAmp = 1.0F;
+            }
+
             st.flapFreq = 0.75F;
             st.gliding = false;
             st.glideW = 0.0F;
@@ -63,7 +84,7 @@ public final class CaraxesAnimator {
          st.stillTime = 0.0F;
       }
 
-      String desired = forced ? in.preview : this.chooseState(st, airborne, in.ridden, dt);
+      String desired = forced ? in.preview : this.chooseState(st, in, airborne, dt);
       if (!desired.equals(st.candidate)) {
          st.candidate = desired;
          st.candidateSince = now;
@@ -120,6 +141,20 @@ public final class CaraxesAnimator {
       this.overlay("look_at_player", now, model, ctx, air * 0.7F * noLook);
       this.overlay("look_at_playerground", now, model, ctx, ground * noLook);
       this.overlay("look_at_player_sit", now, model, ctx, sit * noLook);
+      float idleLife = 0.0F;
+
+      for (CaraxesAnimator.Layer l : st.layers.values()) {
+         if ("idle".equals(l.name)) {
+            idleLife += l.eff;
+         } else if ("sit".equals(l.name)) {
+            idleLife += 0.6F * l.eff;
+         }
+      }
+
+      GroundRig.idleLife(model, now + st.seedOffset, now * 86.0 + st.seedOffset, Math.min(1.0F, idleLife) * noLook);
+      if (st.prepW > 0.001F) {
+         applyTakeoffPrep(model, st, now);
+      }
       FireBreathPose.apply(model, in, st, now, dt);
       applyTouchdown(model, st, now);
       applyLegMembranes(model, st, air, now);
@@ -135,15 +170,22 @@ public final class CaraxesAnimator {
       }
    }
 
-   private String chooseState(CaraxesAnimator.State st, boolean airborne, boolean ridden, float dt) {
+   private String chooseState(CaraxesAnimator.State st, AnimInput in, boolean airborne, float dt) {
+      boolean ridden = in.ridden;
       if (airborne) {
          st.stillTime = 0.0F;
          return "air";
+      } else if (in.asleep) {
+         st.stillTime = 0.0F;
+         st.walking = false;
+         st.running = false;
+         return "sleep";
       } else {
          st.walking = st.walking ? st.speed > 0.006F : st.speed > 0.014F;
          if (st.walking) {
             st.stillTime = 0.0F;
-            return "walk";
+            st.running = st.running ? st.speed > RUN_OFF : st.speed > RUN_ON;
+            return st.running ? "run" : "walk";
          } else if (ridden) {
             st.stillTime = 0.0F;
             return "idle";
@@ -161,6 +203,12 @@ public final class CaraxesAnimator {
          return 0.35F;
       } else if ("air".equals(from)) {
          return 0.7F;
+      } else if ("sleep".equals(to)) {
+         return 2.2F;
+      } else if ("sleep".equals(from)) {
+         return 1.4F;
+      } else if ("run".equals(to) || "run".equals(from)) {
+         return 0.35F;
       } else if ("sit".equals(to)) {
          return 1.4F;
       } else {
@@ -311,6 +359,66 @@ public final class CaraxesAnimator {
       p.tired = tired;
       p.downFrac = 0.56F + 0.06F * tired;
       p.time = now + st.seedOffset;
+   }
+
+   private static void updateGroundClocks(AnimInput in, CaraxesAnimator.State st, double now, float dt, boolean airborne) {
+      boolean prep = in.takeoffPrep && !airborne;
+      if (prep && !st.takeoffPrep) {
+         st.prepStart = now;
+      }
+
+      st.takeoffPrep = prep;
+      st.prepW = approach(st.prepW, prep ? 1.0F : 0.0F, dt, prep ? 0.12F : 0.3F);
+      if (prep) {
+         float k = (float)((now - st.prepStart) / PREP_SECONDS);
+         st.prepPhase = PREP_START_PHASE + PREP_FREQ * (now - st.prepStart);
+         st.prepAmp = smooth(k / 0.12F) * (0.8F + 0.45F * Math.min(1.0F, k));
+      } else if (st.prepW > 0.0F) {
+         st.prepPhase = st.prepPhase + PREP_FREQ * (double)dt;
+      }
+
+      if (st.asleep && !in.asleep) {
+         st.requestBehaviour("rouse", now + 0.9);
+      }
+
+      st.asleep = in.asleep;
+      st.walkTime = st.walkTime + (double)(dt * Mth.clamp(st.speed / WALK_ANIM_SPEED, 0.5F, 1.6F));
+      st.runPhase = st.runPhase + (double)(dt * GroundRig.runCadence(st.speed));
+      if (st.runPhase > 1000.0) {
+         st.runPhase -= 1000.0;
+      }
+   }
+
+   /** Wing beats on the ground before take-off, blended over the folded ground wings, plus the body rearing up. */
+   private static void applyTakeoffPrep(BedrockModel model, CaraxesAnimator.State st, double now) {
+      float w = smooth(st.prepW);
+      float progress = (float)Mth.clamp((now - st.prepStart) / PREP_SECONDS, 0.0, 1.0);
+      int n = WING_BONES.length;
+      if (st.wingSave.length != n * 3) {
+         st.wingSave = new float[n * 3];
+      }
+
+      for (int i = 0; i < n; i++) {
+         ModelBone b = model.bone(WING_BONES[i]);
+         if (b != null) {
+            st.wingSave[i * 3] = b.rotX;
+            st.wingSave[i * 3 + 1] = b.rotY;
+            st.wingSave[i * 3 + 2] = b.rotZ;
+         }
+      }
+
+      GroundRig.prepWings(model, st.prepPhase, st.prepAmp, PREP_DOWN_FRACTION);
+
+      for (int i = 0; i < n; i++) {
+         ModelBone b = model.bone(WING_BONES[i]);
+         if (b != null) {
+            b.rotX = st.wingSave[i * 3] + (b.rotX - st.wingSave[i * 3]) * w;
+            b.rotY = st.wingSave[i * 3 + 1] + (b.rotY - st.wingSave[i * 3 + 1]) * w;
+            b.rotZ = st.wingSave[i * 3 + 2] + (b.rotZ - st.wingSave[i * 3 + 2]) * w;
+         }
+      }
+
+      GroundRig.takeoffPrep(model, w, progress, st.prepPhase, PREP_DOWN_FRACTION);
    }
 
    private static void applyLegMembranes(BedrockModel model, CaraxesAnimator.State st, float airWeight, double now) {
@@ -530,17 +638,29 @@ public final class CaraxesAnimator {
    private void play(CaraxesAnimator.State st, String name, double seconds, BedrockModel model, AnimContext ctx, boolean forced) {
       if ("air".equals(name)) {
          FlightRig.apply(model, st.air);
+      } else if ("run".equals(name)) {
+         this.playClip("walk", st.runPhase * 2.0, model, ctx, false);
+         GroundRig.run(model, st.runPhase, st.lastTime);
+      } else if ("sleep".equals(name)) {
+         this.playClip("sit", seconds, model, ctx, false);
+         GroundRig.sleep(model, st.lastTime + st.seedOffset);
+      } else if ("walk".equals(name) && !forced) {
+         this.playClip(name, st.walkTime, model, ctx, false);
       } else {
-         BedrockAnimation anim = this.animations.get("animation.adult_caraxes." + name);
-         if (anim != null) {
-            double t = Math.max(0.0, seconds);
-            if (forced && !anim.loop && !Double.isInfinite(anim.length) && anim.length > 0.0) {
-               t %= anim.length + 1.0;
-            }
+         this.playClip(name, seconds, model, ctx, forced);
+      }
+   }
 
-            ctx.animTime = anim.localTime(t);
-            anim.apply(model, ctx, 1.0F);
+   private void playClip(String name, double seconds, BedrockModel model, AnimContext ctx, boolean forced) {
+      BedrockAnimation anim = this.animations.get("animation.adult_caraxes." + name);
+      if (anim != null) {
+         double t = Math.max(0.0, seconds);
+         if (forced && !anim.loop && !Double.isInfinite(anim.length) && anim.length > 0.0) {
+            t %= anim.length + 1.0;
          }
+
+         ctx.animTime = anim.localTime(t);
+         anim.apply(model, ctx, 1.0F);
       }
    }
 
@@ -643,6 +763,16 @@ public final class CaraxesAnimator {
       float shift;
       float shiftTarget;
       String requested;
+      boolean running;
+      boolean asleep;
+      boolean takeoffPrep;
+      double walkTime;
+      double runPhase;
+      double prepStart;
+      double prepPhase;
+      float prepAmp;
+      float prepW;
+      float[] wingSave = new float[0];
 
       public State(int seed) {
          this.rng = new Random((long)seed * 341873128712L + 132897987541L);

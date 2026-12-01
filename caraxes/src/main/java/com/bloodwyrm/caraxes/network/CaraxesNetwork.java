@@ -12,8 +12,8 @@ import net.minecraftforge.network.NetworkEvent.Context;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class CaraxesNetwork {
-   private static final String VERSION = "1";
-   public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation("caraxes", "main"), () -> "1", "1"::equals, "1"::equals);
+   private static final String VERSION = "2";
+   public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation("caraxes", "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
    private CaraxesNetwork() {
    }
@@ -42,7 +42,12 @@ public final class CaraxesNetwork {
    }
 
    public static void sendFlight(CaraxesEntity dragon, boolean flying) {
-      CHANNEL.sendToServer(new CaraxesNetwork.FlightPacket(dragon.getId(), flying));
+      CHANNEL.sendToServer(new CaraxesNetwork.FlightPacket(dragon.getId(), flying ? FlightPacket.FLY : FlightPacket.LAND));
+   }
+
+   /** Rider pressed take-off on the ground: Caraxes beats his wings a few times before lifting off. */
+   public static void sendTakeoffPrep(CaraxesEntity dragon) {
+      CHANNEL.sendToServer(new CaraxesNetwork.FlightPacket(dragon.getId(), FlightPacket.PREPARE));
    }
 
    public static record FirePacket(int entityId, boolean firing) {
@@ -66,21 +71,32 @@ public final class CaraxesNetwork {
       }
    }
 
-   public static record FlightPacket(int entityId, boolean flying) {
+   public static record FlightPacket(int entityId, byte state) {
+      static final byte LAND = 0;
+      static final byte FLY = 1;
+      static final byte PREPARE = 2;
+
       static void encode(CaraxesNetwork.FlightPacket p, FriendlyByteBuf buf) {
          buf.writeVarInt(p.entityId);
-         buf.writeBoolean(p.flying);
+         buf.writeByte(p.state);
       }
 
       static CaraxesNetwork.FlightPacket decode(FriendlyByteBuf buf) {
-         return new CaraxesNetwork.FlightPacket(buf.readVarInt(), buf.readBoolean());
+         return new CaraxesNetwork.FlightPacket(buf.readVarInt(), buf.readByte());
       }
 
       static void handle(CaraxesNetwork.FlightPacket p, Supplier<Context> ctx) {
          ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player != null && player.level().getEntity(p.entityId) instanceof CaraxesEntity dragon && dragon.getControllingPassenger() == player) {
-               dragon.setFlying(p.flying);
+               if (p.state == PREPARE) {
+                  if (!dragon.isFlying() && dragon.canTakeOff()) {
+                     dragon.setPreparingTakeoff(true);
+                  }
+               } else {
+                  dragon.setPreparingTakeoff(false);
+                  dragon.setFlying(p.state == FLY);
+               }
             }
          });
          ctx.get().setPacketHandled(true);

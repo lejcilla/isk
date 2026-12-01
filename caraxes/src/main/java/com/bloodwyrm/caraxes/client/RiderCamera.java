@@ -31,6 +31,12 @@ public final class RiderCamera {
    private static boolean wasRiding;
    private static CameraType before;
    private static boolean wasFiring;
+   /**
+    * Extra height for the first-person eye while riding (blocks). The rider's eye is about 1 block above
+    * the back; lifting it a little more keeps it clear of the wing shoulders and the base of the neck
+    * when the body pitches up, while the neck and head stay in view ahead.
+    */
+   private static final double FIRST_PERSON_LIFT = 0.3;
 
    private RiderCamera() {
    }
@@ -70,7 +76,15 @@ public final class RiderCamera {
    @SubscribeEvent
    public static void onCamera(ComputeCameraAngles event) {
       Camera camera = event.getCamera();
-      if (camera.isDetached() && camera.getEntity().getVehicle() instanceof CaraxesEntity) {
+      if (!(camera.getEntity().getVehicle() instanceof CaraxesEntity dragon)) {
+         return;
+      }
+
+      if (FreeCamera.isActive()) {
+         FreeCamera.apply(event, dragon, distance);
+      } else if (!camera.isDetached()) {
+         camera.setPosition(camera.getPosition().add(0.0, FIRST_PERSON_LIFT, 0.0));
+      } else {
          double extra = distance - 4.0;
          if (extra > 0.0) {
             camera.move(0.0, extra * 0.1, 0.0);

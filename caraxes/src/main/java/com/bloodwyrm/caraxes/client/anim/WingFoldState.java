@@ -23,7 +23,7 @@ public final class WingFoldState {
 
          double dt = Math.max(0.0, Math.min(0.25, now - t[1]));
          t[1] = now;
-         if (s.airborne) {
+         if (s.airborne || s.takeoffPrep) {
             t[2] = Double.NaN;
             t[0] = Math.max(0.0, t[0] - dt / 0.4);
          } else {

@@ -31,6 +31,8 @@ public final class AnimInput {
    public String preview = "";
    public float stamina = 1.0F;
    public boolean exhausted;
+   public boolean asleep;
+   public boolean takeoffPrep;
    public int fireTicks;
    public float aimPitch;
    public float aimYaw;
@@ -58,6 +60,8 @@ public final class AnimInput {
       this.preview = e.getPreviewAnimation();
       this.stamina = e.getStamina() / 100.0F;
       this.exhausted = e.isExhausted();
+      this.asleep = e.isAsleep();
+      this.takeoffPrep = e.isPreparingTakeoff();
       this.fireTicks = e.fireTicks;
       LivingEntity rider = e.getControllingPassenger();
       if (rider != null) {

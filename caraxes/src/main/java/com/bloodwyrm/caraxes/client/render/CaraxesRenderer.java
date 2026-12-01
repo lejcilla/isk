@@ -42,6 +42,8 @@ public class CaraxesRenderer extends EntityRenderer<CaraxesEntity> {
          float folded = WingFoldState.groundWeight(entity.clientAnimationState);
          WingShape.apply(model, 1.0F - folded);
          WingFold.apply(model, folded);
+         TailGround.apply(entity, model, partialTick);
+         SeatLocator.update(entity, model, partialTick);
          pose.pushPose();
          float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
          pose.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
@@ -67,7 +69,7 @@ public class CaraxesRenderer extends EntityRenderer<CaraxesEntity> {
          int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0.0F);
          BedrockModelRenderer.render(model, pose, consumer, packedLight, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
          MouthLocator.update(entity, model, partialTick);
-         WingMembrane.render(model, pose, buffers, packedLight, overlay, (float)entity.tickCount + partialTick, entity.isFlying());
+         WingMembrane.render(model, pose, buffers, packedLight, overlay, (float)entity.tickCount + partialTick, entity.isFlying() || entity.isPreparingTakeoff());
          pose.popPose();
          super.render(entity, entityYaw, partialTick, pose, buffers, packedLight);
       }

@@ -132,7 +132,7 @@ public final class FlightRig {
       leg(m, "left", -1.0F, tuck, reach, legSwing, -drift);
    }
 
-   private static void wing(
+   static void wing(
       BedrockModel m, String side, float mirror, float sx, float sy, float sz, float ey, float ez, float wy, float wz, float close, float bankSide
    ) {
       float inner = Math.max(0.0F, bankSide);

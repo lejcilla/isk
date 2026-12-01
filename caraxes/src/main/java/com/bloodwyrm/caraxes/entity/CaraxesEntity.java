@@ -2,6 +2,7 @@ package com.bloodwyrm.caraxes.entity;
 
 import com.bloodwyrm.caraxes.config.CaraxesConfig;
 import com.bloodwyrm.caraxes.network.CaraxesNetwork;
+import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -28,6 +29,7 @@ import net.minecraft.world.entity.Entity.MoveFunction;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier.Builder;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
@@ -52,12 +54,40 @@ public class CaraxesEntity extends PathfinderMob {
    public Vec3 clientMouth;
    public int clientMouthTick;
    private static final EntityDataAccessor<Boolean> EXHAUSTED = SynchedEntityData.defineId(CaraxesEntity.class, EntityDataSerializers.BOOLEAN);
+   private static final EntityDataAccessor<Boolean> ASLEEP = SynchedEntityData.defineId(CaraxesEntity.class, EntityDataSerializers.BOOLEAN);
+   private static final EntityDataAccessor<Boolean> TAKEOFF_PREP = SynchedEntityData.defineId(CaraxesEntity.class, EntityDataSerializers.BOOLEAN);
+   /** Ticks Caraxes spends beating his wings on the ground before he lifts off. */
+   public static final int TAKEOFF_PREP_TICKS = 48;
+   /**
+    * A player closer than this to his body or his head wakes him up (sneaking players can get closer).
+    * He only falls asleep when nobody is within SLEEP_RADIUS, so someone standing just outside the wake
+    * range does not keep waking him.
+    */
+   private static final double WAKE_RADIUS = 12.0;
+   private static final double SNEAK_WAKE_RADIUS = 5.0;
+   private static final double SLEEP_RADIUS = 16.0;
+   /** Resting head position, blocks in front of the body origin. */
+   private static final double HEAD_FORWARD = 12.0;
    public static final float MAX_STAMINA = 100.0F;
    public static final float RECOVERED_STAMINA = 30.0F;
    public static final float TAKEOFF_STAMINA = 12.0F;
    public static final Set<Item> RAW_MEAT = Set.of(Items.BEEF, Items.PORKCHOP, Items.MUTTON, Items.CHICKEN, Items.RABBIT);
-   private static final double SEAT_HEIGHT = 4.35;
-   private static final double SEAT_FORWARD = 1.1;
+   /**
+    * Saddle point on top of the torso, just behind the wing shoulders (model z = +2 px, y = 42.75 px, scale 2).
+    * The ground poses lower the body by 9 px, flight keeps it at rest height. The value passed to positionRider
+    * is the back surface minus the player's sitting depth (0.27). The client replaces these with the animated
+    * back position every frame (see SeatLocator), so the rider moves with the body.
+    */
+   public static final double SEAT_FORWARD = -0.25;
+   public static final double SEAT_HEIGHT_GROUND = 3.95;
+   public static final double SEAT_HEIGHT_FLYING = 5.07;
+   public double clientSeatForward = Double.NaN;
+   public double clientSeatUp;
+   public int clientSeatTick;
+   public double clientSeatTime;
+   /** Client: how far each tail segment is lifted (degrees) to keep it on top of the terrain. */
+   public final float[] clientTailLift = new float[5];
+   public double clientTailTime = -1.0;
    private static final float WALK_SPEED = 0.32F;
    public static final double PITCH_PIVOT_UP = 4.5;
    public static final double PITCH_PIVOT_FORWARD = 0.5;
@@ -65,6 +95,10 @@ public class CaraxesEntity extends PathfinderMob {
    private int flightTicks;
    private int takeoffCooldown;
    private int tiredMessageCooldown;
+   private int prepTicks;
+   private int serverPrepTicks;
+   public int clientPrepAge;
+   private int sleepCooldown = 200;
    private double lastX;
    private double lastY;
    private double lastZ;
@@ -103,6 +137,7 @@ public class CaraxesEntity extends PathfinderMob {
 
    protected void registerGoals() {
       this.goalSelector.addGoal(0, new FloatGoal(this));
+      this.goalSelector.addGoal(1, new CaraxesEntity.SleepGoal(this));
       this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.6, 0.02F));
       this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 24.0F));
       this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
@@ -116,6 +151,66 @@ public class CaraxesEntity extends PathfinderMob {
       this.entityData.define(STAMINA, 100.0F);
       this.entityData.define(EXHAUSTED, false);
       this.entityData.define(FIRE_BREATH, false);
+      this.entityData.define(ASLEEP, false);
+      this.entityData.define(TAKEOFF_PREP, false);
+   }
+
+   public boolean isAsleep() {
+      return (Boolean)this.entityData.get(ASLEEP);
+   }
+
+   private void setAsleep(boolean value) {
+      this.entityData.set(ASLEEP, value);
+   }
+
+   /** Wakes him up and keeps him awake for a while. */
+   public void wakeUp(int stayAwakeTicks) {
+      this.sleepCooldown = Math.max(this.sleepCooldown, stayAwakeTicks);
+      if (this.isAsleep()) {
+         this.setAsleep(false);
+      }
+   }
+
+   private boolean canSleepNow() {
+      return this.sleepCooldown <= 0
+         && this.level().isNight()
+         && !this.isVehicle()
+         && !this.isFlying()
+         && !this.isPreparingTakeoff()
+         && this.onGround()
+         && !this.isInWaterOrBubble()
+         && !this.isBreathingFire()
+         && this.getTarget() == null;
+   }
+
+   private boolean isPlayerNear(double radius, double sneakRadius) {
+      float yaw = this.yBodyRot * (float) (Math.PI / 180.0);
+      double headX = this.getX() - (double)Mth.sin(yaw) * HEAD_FORWARD;
+      double headZ = this.getZ() + (double)Mth.cos(yaw) * HEAD_FORWARD;
+      return this.isPlayerNear(this.getX(), this.getZ(), radius, sneakRadius) || this.isPlayerNear(headX, headZ, radius, sneakRadius);
+   }
+
+   private boolean isPlayerNear(double x, double z, double radius, double sneakRadius) {
+      double y = this.getY() + 2.0;
+      double sneakSq = sneakRadius * sneakRadius;
+      return this.level()
+            .getNearestPlayer(
+               x, y, z, radius, e -> e instanceof Player p && !p.isSpectator() && (!p.isCrouching() || p.distanceToSqr(x, y, z) < sneakSq)
+            )
+         != null;
+   }
+
+   public boolean isPreparingTakeoff() {
+      return (Boolean)this.entityData.get(TAKEOFF_PREP);
+   }
+
+   public void setPreparingTakeoff(boolean value) {
+      this.entityData.set(TAKEOFF_PREP, value);
+      this.prepTicks = 0;
+      this.serverPrepTicks = 0;
+      if (value) {
+         this.wakeUp(400);
+      }
    }
 
    public float getStamina() {
@@ -147,6 +242,15 @@ public class CaraxesEntity extends PathfinderMob {
       this.updateAttitude();
       if (!this.level().isClientSide) {
          this.tickStamina();
+         if (this.sleepCooldown > 0) {
+            this.sleepCooldown--;
+         }
+
+         if (this.isPreparingTakeoff() && (++this.serverPrepTicks > TAKEOFF_PREP_TICKS + 40 || !this.isVehicle() || this.isFlying())) {
+            this.setPreparingTakeoff(false);
+         }
+      } else {
+         this.tickTakeoffDust();
       }
 
       FireBreath.tick(this);
@@ -219,6 +323,10 @@ public class CaraxesEntity extends PathfinderMob {
    }
 
    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+      if (!this.level().isClientSide) {
+         this.wakeUp(400);
+      }
+
       ItemStack stack = player.getItemInHand(hand);
       boolean meat = RAW_MEAT.contains(stack.getItem());
       if (meat && !this.isTame()) {
@@ -286,6 +394,37 @@ public class CaraxesEntity extends PathfinderMob {
       }
    }
 
+   public boolean hurt(DamageSource source, float amount) {
+      boolean hurt = super.hurt(source, amount);
+      if (hurt && !this.level().isClientSide) {
+         this.wakeUp(1200);
+      }
+
+      return hurt;
+   }
+
+   /** Dust blown up from the ground by the wing beats before take-off (client only, cosmetic). */
+   private void tickTakeoffDust() {
+      if (!this.isPreparingTakeoff()) {
+         this.clientPrepAge = 0;
+      } else if (++this.clientPrepAge > 8 && this.onGround()) {
+         float yaw = this.yBodyRot * (float) (Math.PI / 180.0);
+         double sx = (double)Mth.cos(yaw);
+         double sz = (double)Mth.sin(yaw);
+
+         for (int i = 0; i < 3; i++) {
+            double side = this.random.nextBoolean() ? 1.0 : -1.0;
+            double dist = 3.0 + this.random.nextDouble() * 7.0;
+            double x = this.getX() + sx * dist * side + (this.random.nextDouble() - 0.5) * 3.0;
+            double z = this.getZ() + sz * dist * side + (this.random.nextDouble() - 0.5) * 3.0;
+            this.level()
+               .addParticle(
+                  ParticleTypes.CLOUD, x, this.getY() + 0.2, z, sx * side * 0.18, 0.02 + this.random.nextDouble() * 0.04, sz * side * 0.18
+               );
+         }
+      }
+   }
+
    public boolean isFlying() {
       return (Boolean)this.entityData.get(FLYING);
    }
@@ -310,14 +449,24 @@ public class CaraxesEntity extends PathfinderMob {
    }
 
    public double getPassengersRidingOffset() {
-      return 4.35;
+      return this.isFlying() ? SEAT_HEIGHT_FLYING : SEAT_HEIGHT_GROUND;
    }
 
    protected void positionRider(Entity passenger, MoveFunction callback) {
       if (this.hasPassenger(passenger)) {
-         Vec3 seat = this.bodyPoint(1.1, 4.35, this.yBodyRot, this.flightPitch, this.flightRoll);
+         double forward = SEAT_FORWARD;
+         double up = this.getPassengersRidingOffset();
+         if (this.level().isClientSide && !Double.isNaN(this.clientSeatForward) && this.tickCount - this.clientSeatTick < 5) {
+            forward = this.clientSeatForward;
+            up = this.clientSeatUp;
+         }
+
+         Vec3 seat = this.bodyPoint(forward, up, this.yBodyRot, this.flightPitch, this.flightRoll);
          callback.accept(passenger, seat.x, seat.y + passenger.getMyRidingOffset(), seat.z);
          passenger.fallDistance = 0.0F;
+         if (passenger instanceof LivingEntity living) {
+            living.yBodyRot = this.yBodyRot;
+         }
       }
    }
 
@@ -438,11 +587,20 @@ public class CaraxesEntity extends PathfinderMob {
             this.takeoffCooldown--;
          }
 
-         if (!this.isFlying() && RiderInput.ascend && this.takeoffCooldown <= 0) {
+         if (this.isPreparingTakeoff()) {
+            if (this.isFlying()) {
+               this.setPreparingTakeoff(false);
+            } else if (++this.prepTicks >= TAKEOFF_PREP_TICKS || !this.onGround()) {
+               this.launch();
+            }
+         } else if (!this.isFlying() && RiderInput.ascend && this.takeoffCooldown <= 0) {
             if (this.canTakeOff()) {
-               this.setFlying(true);
-               this.setDeltaMovement(this.getDeltaMovement().add(0.0, 0.6, 0.0));
-               CaraxesNetwork.sendFlight(this, true);
+               if (this.onGround()) {
+                  this.setPreparingTakeoff(true);
+                  CaraxesNetwork.sendTakeoffPrep(this);
+               } else {
+                  this.launch();
+               }
             } else if (this.tiredMessageCooldown <= 0) {
                player.displayClientMessage(Component.translatable("message.caraxes.too_tired"), true);
                this.tiredMessageCooldown = 40;
@@ -451,7 +609,18 @@ public class CaraxesEntity extends PathfinderMob {
       }
    }
 
+   private void launch() {
+      this.setPreparingTakeoff(false);
+      this.setFlying(true);
+      this.setDeltaMovement(this.getDeltaMovement().add(0.0, 0.6, 0.0));
+      CaraxesNetwork.sendFlight(this, true);
+   }
+
    protected Vec3 getRiddenInput(Player player, Vec3 travel) {
+      if (this.isPreparingTakeoff()) {
+         return Vec3.ZERO;
+      }
+
       float strafe = player.xxa * 0.3F;
       float forward = player.zza;
       if (forward <= 0.0F) {
@@ -536,6 +705,48 @@ public class CaraxesEntity extends PathfinderMob {
       }
 
       this.setExhausted(tag.getBoolean("Exhausted"));
+   }
+
+   /** Sleeps on the ground at night; any player coming close (or hurting him) wakes him up. */
+   static final class SleepGoal extends Goal {
+      private final CaraxesEntity dragon;
+      private int checkTimer;
+
+      SleepGoal(CaraxesEntity dragon) {
+         this.dragon = dragon;
+         this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK, Goal.Flag.JUMP));
+      }
+
+      public boolean canUse() {
+         return this.dragon.getRandom().nextInt(reducedTickDelay(80)) == 0
+            && this.dragon.canSleepNow()
+            && !this.dragon.isPlayerNear(SLEEP_RADIUS, SLEEP_RADIUS);
+      }
+
+      public boolean canContinueToUse() {
+         if (!this.dragon.canSleepNow()) {
+            return false;
+         } else if (--this.checkTimer <= 0) {
+            this.checkTimer = 5;
+            return !this.dragon.isPlayerNear(WAKE_RADIUS, SNEAK_WAKE_RADIUS);
+         } else {
+            return true;
+         }
+      }
+
+      public void start() {
+         this.checkTimer = 0;
+         this.dragon.getNavigation().stop();
+         this.dragon.setAsleep(true);
+      }
+
+      public void stop() {
+         this.dragon.wakeUp(600);
+      }
+
+      public void tick() {
+         this.dragon.getNavigation().stop();
+      }
    }
 
    public int getMaxHeadYRot() {
