@@ -122,7 +122,8 @@ public class CaraxesEntity extends PathfinderMob {
 
    public CaraxesEntity(EntityType<? extends PathfinderMob> type, Level level) {
       super(type, level);
-      this.setMaxUpStep(1.5F);
+      // He climbs up to two blocks (a two-block wall or ledge) without jumping; the client hides the step-up.
+      this.setMaxUpStep(2.1F);
       this.xpReward = 50;
    }
 

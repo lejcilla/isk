@@ -4,7 +4,7 @@ license="All Rights Reserved (personal project; see README for asset credits)"
 
 [[mods]]
 modId="caraxes"
-version="0.7.0"
+version="0.8.0"
 displayName="Caraxes - The Blood Wyrm"
 authors="Caraxes Mod Project"
 description='''Caraxes, the Blood Wyrm, as a single standalone dragon. No GeckoLib or other library mods required.'''

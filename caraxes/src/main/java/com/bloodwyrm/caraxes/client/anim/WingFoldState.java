@@ -33,7 +33,8 @@ public final class WingFoldState {
                t[2] = now;
             }
 
-            if (now - t[2] > 0.45) {
+            double delay = s.landing.active() ? LandingRig.FOLD_DELAY : FOLD_DELAY;
+            if (now - t[2] > delay) {
                t[0] = Math.min(1.0, t[0] + dt / 1.3);
             }
          }

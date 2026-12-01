@@ -42,6 +42,7 @@ public class CaraxesRenderer extends EntityRenderer<CaraxesEntity> {
          float folded = WingFoldState.groundWeight(entity.clientAnimationState);
          WingShape.apply(model, 1.0F - folded);
          WingFold.apply(model, folded);
+         GroundFooting.apply(entity, model, partialTick);
          TailGround.apply(entity, model, partialTick);
          SeatLocator.update(entity, model, partialTick);
          pose.pushPose();

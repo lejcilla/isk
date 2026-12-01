@@ -75,11 +75,14 @@ public final class CaraxesAnimator {
             st.glideW = 0.0F;
          } else {
             st.touchdownStart = now;
+            st.landing.touchdown(now);
          }
 
          st.stillTime = 0.0F;
       }
 
+      st.landing.updateApproach(airborne, in.groundDistance, st.vy, st.speed3, dt);
+      st.landing.update(now, dt, st.walkWeight(), airborne);
       String desired = forced ? in.preview : this.chooseState(st, in, airborne, dt);
       if (!desired.equals(st.candidate)) {
          st.candidate = desired;
@@ -93,7 +96,13 @@ public final class CaraxesAnimator {
 
       String main = st.chosen;
       if (!main.equals(st.main)) {
-         st.switchTo(main, now, st.main.isEmpty() ? 0.0F : blendDuration(st.main, main, forced));
+         float blend = st.main.isEmpty() ? 0.0F : blendDuration(st.main, main, forced);
+         if ("air".equals(st.main) && st.landing.active()) {
+            // the landing sequence carries the pose across touchdown
+            blend = 0.45F;
+         }
+
+         st.switchTo(main, now, blend);
       }
 
       st.updateWeights(dt);
@@ -148,11 +157,12 @@ public final class CaraxesAnimator {
       }
 
       GroundRig.idleLife(model, now + st.seedOffset, now * 86.0 + st.seedOffset, Math.min(1.0F, idleLife) * noLook);
+      LandingRig.applyApproach(model, st.landing.approach * air, now);
       if (st.prepW > 0.001F) {
          applyTakeoffPrep(model, st, now);
       }
       FireBreathPose.apply(model, in, st, now, dt);
-      applyTouchdown(model, st, now);
+      LandingRig.applyTouchdown(model, st.landing);
       applyLegMembranes(model, st, air, now);
       if (!airborne && st.tired > 0.01F) {
          applyGroundFatigue(model, st, now);
@@ -339,10 +349,18 @@ public final class CaraxesAnimator {
          glideT = 0.3F + 0.7F * smooth((0.75F - struggle) / 0.5F);
       }
 
+      float landing = st.landing.approach;
+      if (landing > 0.3F) {
+         glideT = 0.0F;
+         st.gliding = false;
+      }
+
       float amp = 0.95F + 0.25F * climb + 0.15F * fast + 0.15F * hoverT + 0.3F * launch + 0.15F * flareT;
       float freq = 0.66F + 0.2F * climb + 0.14F * hoverT + 0.12F * fast + 0.3F * launch + 0.2F * flareT - 0.1F * sinkT;
       amp *= 1.0F - 0.3F * tired;
       freq *= 1.0F - 0.3F * tired;
+      amp += 0.3F * landing;
+      freq += 0.15F * landing;
       if (exhausted) {
          amp = 0.75F;
          freq = 0.5F;
@@ -368,10 +386,10 @@ public final class CaraxesAnimator {
       p.phase = st.flapPhase;
       p.flap = st.flapAmp;
       p.glide = st.glideW;
-      p.hover = st.hoverW;
-      p.sink = st.sinkW;
-      p.dive = st.diveW;
-      p.flare = st.flareW;
+      p.hover = Math.max(st.hoverW, 0.85F * landing);
+      p.sink = st.sinkW * (1.0F - landing);
+      p.dive = st.diveW * (1.0F - landing);
+      p.flare = Math.max(st.flareW, landing);
       p.launch = launch;
       p.nearGround = st.nearGround;
       p.bank = st.bank;
@@ -406,10 +424,6 @@ public final class CaraxesAnimator {
       st.asleep = in.asleep;
       st.sleepW = approach(st.sleepW, in.asleep ? 1.0F : 0.0F, dt, 1.2F);
       st.sleep.update(now, st.rng, in.asleep);
-      st.crawlPhase = st.crawlPhase + (double)(dt * GroundRig.crawlCadence(st.speed));
-      if (st.crawlPhase > 1000.0) {
-         st.crawlPhase -= 1000.0;
-      }
    }
 
    /** Wing beats on the ground before take-off, blended over the folded ground wings, plus the body rearing up. */
@@ -459,22 +473,6 @@ public final class CaraxesAnimator {
       FlightRig.legMembrane(model, "LegMembraneL", -1.0F, st.membraneOpen, amp * (float)Math.sin(w + 1.3));
       FlightRig.legMembrane(model, "LegMembraneL2", -1.0F, st.membraneOpen, amp * (float)Math.sin(w + 1.3));
       FlightRig.legMembrane(model, "LegMembraneL3", -1.0F, st.membraneOpen, amp * (float)Math.sin(w + 1.3));
-   }
-
-   private static void applyTouchdown(BedrockModel model, CaraxesAnimator.State st, double now) {
-      if (!(st.touchdownStart < 0.0)) {
-         float k = (float)((now - st.touchdownStart) / 0.6F);
-         if (k >= 1.0F) {
-            st.touchdownStart = -1.0;
-         } else {
-            float dip = (float)Math.sin(Math.PI * (double)k) * (1.0F - 0.35F * k);
-            ModelBone body = model.bone("Body3");
-            if (body != null) {
-               body.posY -= 7.0F * dip;
-               body.rotX = body.rotX + (float)Math.toRadians((double)(-4.0F * dip));
-            }
-         }
-      }
    }
 
    private static void applyGroundFatigue(BedrockModel model, CaraxesAnimator.State st, double now) {
@@ -665,8 +663,12 @@ public final class CaraxesAnimator {
          this.playClip("sit", seconds, model, ctx, false);
          GroundRig.sleep(model, st.sleep, st.lastTime, st.lastTime + st.seedOffset);
       } else if ("walk".equals(name) && !forced) {
-         this.playClip(name, st.crawlPhase * 2.0, model, ctx, false);
-         GroundRig.crawl(model, st.crawlPhase);
+         // limbs keep the idle stance; LocomotionRig steps them over the terrain
+         this.playClip("idle", seconds, model, ctx, false);
+         st.stance = LocomotionRig.captureStance(model, st.stance);
+         model.resetPose();
+         this.playClip(name, st.loco.phase * 2.0, model, ctx, false);
+         LocomotionRig.restoreStance(model, st.stance);
       } else {
          this.playClip(name, seconds, model, ctx, forced);
       }
@@ -786,7 +788,8 @@ public final class CaraxesAnimator {
       String requested;
       boolean asleep;
       boolean takeoffPrep;
-      double crawlPhase;
+      float[] stance = new float[0];
+      public final LocomotionRig.State loco = new LocomotionRig.State();
       double prepStart;
       double prepPhase;
       float prepAmp;
@@ -796,6 +799,12 @@ public final class CaraxesAnimator {
       double blinkStart = -10.0;
       double nextBlink = 3.0;
       final GroundRig.SleepState sleep = new GroundRig.SleepState();
+      final LandingRig.State landing = new LandingRig.State();
+
+      /** True while the landing sequence plays (the wings stay spread until it lets them fold). */
+      public boolean landingActive() {
+         return this.landing.active();
+      }
 
       public State(int seed) {
          this.rng = new Random((long)seed * 341873128712L + 132897987541L);
@@ -843,6 +852,26 @@ public final class CaraxesAnimator {
             lx.eff = 1.0F;
             this.layers.put(this.main, lx);
          }
+      }
+
+      float layerWeight(String name) {
+         CaraxesAnimator.Layer l = this.layers.get(name);
+         return l == null ? 0.0F : l.eff;
+      }
+
+      /** How much of the pose is standing on the ground (everything but flight). */
+      float groundStanceWeight() {
+         return this.airborne ? 0.0F : Math.max(0.0F, 1.0F - this.layerWeight("air"));
+      }
+
+      float walkWeight() {
+         return this.layerWeight("walk");
+      }
+
+      /** How much the wing claws (front) or hind feet may be planted right now. */
+      float limbEngage(boolean front) {
+         float e = front ? 1.0F - this.prepW : 1.0F;
+         return Math.max(0.0F, e * this.landing.engage(front));
       }
 
       public void requestBehaviour(String behaviour, double atSeconds) {
