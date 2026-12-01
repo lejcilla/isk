@@ -13,6 +13,8 @@ public final class ModelCube {
    public final float sizeY;
    public final float sizeZ;
    public final ModelCube.Quad[] quads;
+   /** Set per frame by the animator to skip drawing this cube (e.g. the eyes while asleep). */
+   public boolean hidden;
 
    ModelCube(float pivotX, float pivotY, float pivotZ, float rotX, float rotY, float rotZ, float sizeX, float sizeY, float sizeZ, ModelCube.Quad[] quads) {
       this.pivotX = pivotX;

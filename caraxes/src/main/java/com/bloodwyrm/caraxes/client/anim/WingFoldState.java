@@ -7,6 +7,8 @@ public final class WingFoldState {
    static final double FOLD_DELAY = 0.45;
    static final double FOLD_TIME = 1.3;
    static final double OPEN_TIME = 0.4;
+   /** How far the fingers open when he is asleep (0 = furled as on the ground, 1 = as in flight). */
+   static final float SLEEP_RELAX = 0.5F;
    private static final Map<Object, double[]> TRACK = new WeakHashMap<>();
 
    private WingFoldState() {
@@ -37,7 +39,8 @@ public final class WingFoldState {
          }
 
          float x = (float)t[0];
-         return x * x * (3.0F - 2.0F * x);
+         // Asleep the wings relax: the fingers open part way so the membrane lies loose instead of tightly furled.
+         return x * x * (3.0F - 2.0F * x) * (1.0F - SLEEP_RELAX * s.sleepW);
       }
 
       return 1.0F;

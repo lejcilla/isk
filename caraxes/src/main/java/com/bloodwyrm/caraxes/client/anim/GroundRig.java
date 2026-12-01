@@ -4,118 +4,101 @@ import com.bloodwyrm.caraxes.client.model.BedrockModel;
 import com.bloodwyrm.caraxes.client.model.ModelBone;
 
 /**
- * Procedural ground poses layered on top of the Bedrock animations: the running gait, sleeping,
+ * Procedural ground poses layered on top of the Bedrock animations: the crawling gait, sleeping,
  * the extra "life" on the idle pose and the crouch/rear while beating the wings before take-off.
  * Angles use the same convention as the animation JSON (degrees, x/y negated like BedrockAnimation).
  */
 final class GroundRig {
-   /** Fraction of the stride a foot is on the ground while running. */
-   static final float RUN_DUTY = 0.38F;
-   /** Ground distance one foot covers while planted (blocks); sets the cadence from the speed. */
-   static final float RUN_STANCE_BLOCKS = 3.6F;
-   private static final float HIP_FRONT = -78.0F;
-   private static final float HIP_BACK = 14.0F;
-   /**
-    * Body3 height (px) that keeps the planted foot on the ground over the stance, sampled from the
-    * model's leg chain (foot contact = idle contact height).
-    */
-   private static final float[] RUN_BODY_Y = new float[]{
-      -14.74F, -14.41F, -13.63F, -12.81F, -12.33F, -12.3F, -12.95F, -13.82F, -14.75F, -15.5F, -15.88F, -15.79F
-   };
-   private static final float RUN_LEAN = 6.0F;
    private static final String[] TAIL = new String[]{"Tail", "Tail2", "Tail3", "Tail4", "Tail5"};
    /** Wing beats before take-off: shoulder swings 10..62 degrees above horizontal, softer elbow/wrist whip. */
    private static final float PREP_SHOULDER_MID = 36.0F;
    private static final float PREP_SHOULDER_SWING = 26.0F;
    private static final float PREP_WHIP = 0.6F;
-   /** Shoulder lift of the folded wings while running (keeps the wingtips about 1 block off the ground). */
-   private static final float RUN_WING_LIFT = 14.0F;
 
    private GroundRig() {
    }
 
-   // ------------------------------------------------------------------------------------------ run
+   // ---------------------------------------------------------------------------------------- crawl
 
-   static float runCadence(float speedPerTick) {
-      float hz = speedPerTick * 20.0F * RUN_DUTY / RUN_STANCE_BLOCKS;
-      return Math.max(1.05F, Math.min(2.4F, hz));
+   /**
+    * Ground he covers per stride (blocks). The walk clip's wing-arm swing is scaled down and the hind legs are
+    * stepped so that the planted wing claws and hind feet both move back exactly as fast as the ground passes.
+    */
+   static final float CRAWL_STRIDE_BLOCKS = 6.4F;
+   /** How much of the walk clip's shoulder swing is kept (the full swing would need an 11-block stride). */
+   static final float CRAWL_WING_SWING = 0.40F;
+   /** Average shoulder rotation (radians) of the right wing over the walk clip; the swing is scaled around it. */
+   private static final float[] CRAWL_SHOULDER_MEAN = new float[]{-0.29014F, -0.14214F, 0.31718F};
+   /** Fraction of the stride a hind foot is planted; hind feet land a quarter stride before the claw on that side. */
+   static final float CRAWL_HIND_DUTY = 0.62F;
+   static final float CRAWL_HIP_FRONT = -64.0F;
+   static final float CRAWL_HIP_BACK = 6.0F;
+   /** Body3 height (px) over the stride that keeps the planted hind feet on the ground (sampled from the model). */
+   static final float[] CRAWL_BODY_Y = new float[]{
+      -9.56F, -9.68F, -9.93F, -10.26F, -10.62F, -10.84F, -10.86F, -10.76F,
+      -10.64F, -10.61F, -10.64F, -10.55F, -10.29F, -9.99F, -9.76F, -9.64F,
+      -9.64F, -9.77F, -10.00F, -10.33F, -10.67F, -10.88F, -10.89F, -10.78F,
+      -10.63F, -10.59F, -10.61F, -10.51F, -10.24F, -9.92F, -9.68F, -9.56F
+   };
+   /** Extra shoulder roll (degrees) over the stride that puts the right wing claw on the ground while planted. */
+   static final float[] CRAWL_CLAW_ROLL = new float[]{
+      -6.29F, -6.96F, -7.64F, -8.32F, -8.89F, -9.34F, -9.60F, -9.63F,
+      -9.39F, -8.85F, -8.01F, -6.97F, -5.82F, -4.61F, -3.33F, -2.11F,
+      -1.13F, -0.41F, 0.14F, 0.63F, 1.09F, 1.39F, 1.42F, 1.22F,
+      0.91F, 0.57F, 0.12F, -0.51F, -1.36F, -2.54F, -3.99F, -5.35F
+   };
+
+   static float crawlCadence(float speedPerTick) {
+      return Math.max(0.08F, Math.min(0.9F, speedPerTick * 20.0F / CRAWL_STRIDE_BLOCKS));
    }
 
-   /** Applied over the walk pose (for wings/arms) at the same phase. */
-   static void run(BedrockModel m, double phase, double time) {
+   /** Applied over the walk clip sampled at the same point of the stride (it drives wings, neck, tail and head). */
+   static void crawl(BedrockModel m, double phase) {
       float u = (float)(phase - Math.floor(phase));
       float tw = (float)(2.0 * Math.PI) * u;
-      leg(m, "right", u);
-      leg(m, "left", u + 0.5F);
-      set(m, "Body3", RUN_LEAN + 1.2F * (float)Math.cos(2.0F * tw), 2.0F * (float)Math.sin(tw), 2.5F * (float)Math.sin(tw));
-      pos(m, "Body3", 0.0F, runBodyY(u), 0.0F);
-      set(m, "drogon3", -1.5F * (float)Math.cos(2.0F * tw), -2.5F * (float)Math.sin(tw), 0.0F);
-      set(m, "Lowerbody", 0.0F, 0.0F, -2.0F * (float)Math.sin(tw));
-      float bob = 3.0F * (float)Math.cos(2.0F * tw + 0.6F);
-      float swayA = (float)Math.sin(tw - 0.8F);
-      float swayB = (float)Math.sin(tw - 1.2F);
-      set(m, "Neck", -10.0F + bob, 3.0F * swayA, 0.0F);
-      set(m, "Neck2", 4.0F - 0.4F * bob, 2.0F * swayB, 0.0F);
-      set(m, "Neck4", 6.0F, 1.5F * swayB, 0.0F);
-      set(m, "drogon2", 6.0F - 0.8F * bob, -4.5F * swayB, 0.0F);
-      set(m, "jaw", 3.0F + 2.0F * (float)Math.sin(2.0F * tw), 0.0F, 0.0F);
-      float[] pitch = new float[]{-4.0F, -2.0F, 4.0F, 3.0F, 2.0F};
-
-      for (int i = 0; i < TAIL.length; i++) {
-         float wave = 2.5F * (1.0F + 0.3F * (float)i) * (float)Math.cos(2.0F * tw - 0.8F - 0.5F * (float)i);
-         float swing = (5.0F + 2.0F * (float)i) * (float)Math.sin(tw + (float)Math.PI - 0.6F * (float)i);
-         set(m, TAIL[i], pitch[i] + wave, swing, 0.0F);
-      }
-
-      // The run crouches lower than the walk and leans forward: hold the folded wings up and slightly out
-      // for balance so they clear the ground, with a little bounce in time with the stride.
-      float wingLift = RUN_WING_LIFT + 3.0F * (float)Math.cos(2.0F * tw + 0.4F);
-      add(m, "rightwing2", 0.0F, 0.0F, wingLift);
-      add(m, "leftwing2", 0.0F, 0.0F, -wingLift);
+      wingLimb(m, "rightwing2", 1.0F, table(CRAWL_CLAW_ROLL, u));
+      wingLimb(m, "leftwing2", -1.0F, table(CRAWL_CLAW_ROLL, u + 0.5F));
+      crawlLeg(m, "right", u - 0.25F);
+      crawlLeg(m, "left", u - 0.75F);
+      // Heavy, low body: weight rolls onto the planted side, a slow pitch with each forelimb push.
+      pos(m, "Body3", 0.0F, table(CRAWL_BODY_Y, u), 0.0F);
+      set(m, "Body3", 1.5F + 1.0F * (float)Math.cos(2.0F * tw), 1.2F * (float)Math.sin(tw), 2.5F * (float)Math.sin(tw - 0.6F));
    }
 
-   private static float runBodyY(float u) {
-      int n = RUN_BODY_Y.length;
-
-      for (float off = 0.0F; off < 1.0F; off += 0.5F) {
-         float uu = u - off;
-         uu -= (float)Math.floor(uu);
-         if (uu < RUN_DUTY) {
-            float x = uu / RUN_DUTY * (float)(n - 1);
-            int i = Math.min((int)x, n - 2);
-            float fr = x - (float)i;
-            return RUN_BODY_Y[i] + (RUN_BODY_Y[i + 1] - RUN_BODY_Y[i]) * fr;
-         }
+   private static void wingLimb(BedrockModel m, String shoulder, float mirror, float roll) {
+      ModelBone b = m.bone(shoulder);
+      if (b != null) {
+         float mx = CRAWL_SHOULDER_MEAN[0];
+         float my = mirror * CRAWL_SHOULDER_MEAN[1];
+         float mz = mirror * CRAWL_SHOULDER_MEAN[2];
+         b.rotX = mx + CRAWL_WING_SWING * (b.rotX - mx);
+         b.rotY = my + CRAWL_WING_SWING * (b.rotY - my);
+         b.rotZ = mz + CRAWL_WING_SWING * (b.rotZ - mz) + mirror * (float)Math.toRadians((double)roll);
       }
-
-      float uu = u - RUN_DUTY;
-      uu -= (float)Math.floor(uu);
-      float fr = Math.min(1.0F, (uu % 0.5F) / (0.5F - RUN_DUTY));
-      return RUN_BODY_Y[n - 1] + (RUN_BODY_Y[0] - RUN_BODY_Y[n - 1]) * smooth(fr);
    }
 
-   private static void leg(BedrockModel m, String side, float u) {
+   static void crawlLeg(BedrockModel m, String side, float u) {
       u -= (float)Math.floor(u);
       float hip;
       float knee;
       float ankle;
       float foot;
-      if (u < RUN_DUTY) {
-         float s = u / RUN_DUTY;
+      if (u < CRAWL_HIND_DUTY) {
+         float s = u / CRAWL_HIND_DUTY;
          float e = 0.5F - 0.5F * (float)Math.cos(Math.PI * (double)s);
          float mid = (float)Math.sin(Math.PI * (double)s);
-         hip = HIP_FRONT + (HIP_BACK - HIP_FRONT) * e;
-         knee = 96.0F + 6.0F * mid - 40.0F * e * e;
+         hip = CRAWL_HIP_FRONT + (CRAWL_HIP_BACK - CRAWL_HIP_FRONT) * e;
+         knee = 100.0F + 4.0F * mid - 30.0F * e * e;
          ankle = -92.0F;
-         foot = 56.0F - 60.0F * e;
+         foot = 52.0F - 50.0F * e;
       } else {
-         float s = (u - RUN_DUTY) / (1.0F - RUN_DUTY);
+         float s = (u - CRAWL_HIND_DUTY) / (1.0F - CRAWL_HIND_DUTY);
          float e = smooth(s);
          float lift = (float)Math.sin(Math.PI * (double)s);
-         hip = HIP_BACK + (HIP_FRONT - HIP_BACK) * e;
-         knee = 56.0F + 40.0F * e + 48.0F * lift;
-         ankle = -92.0F - 42.0F * lift;
-         foot = -4.0F + 60.0F * e + 14.0F * lift;
+         hip = CRAWL_HIP_BACK + (CRAWL_HIP_FRONT - CRAWL_HIP_BACK) * e;
+         knee = 70.0F + 30.0F * e + 40.0F * lift;
+         ankle = -92.0F - 30.0F * lift;
+         foot = 2.0F + 50.0F * e + 12.0F * lift;
       }
 
       String base = "Leg" + side;
@@ -123,6 +106,16 @@ final class GroundRig {
       set(m, base + "2", knee, 0.0F, 0.0F);
       set(m, base + "3", ankle, 0.0F, 0.0F);
       set(m, base + "4", foot, 0.0F, 0.0F);
+   }
+
+   /** Periodic lookup with linear interpolation, u in strides. */
+   static float table(float[] t, float u) {
+      u -= (float)Math.floor(u);
+      float x = u * (float)t.length;
+      int i = (int)x % t.length;
+      int j = (i + 1) % t.length;
+      float fr = x - (float)Math.floor(x);
+      return t[i] + (t[j] - t[i]) * fr;
    }
 
    // ---------------------------------------------------------------------------------------- sleep
@@ -149,8 +142,12 @@ final class GroundRig {
    static final float[] SLEEP_BODY_ROLL = new float[]{-4.0F, -3.0F, -2.0F};
    /** How far each neck joint lifts while he shifts position, so the head comes up off the ground and settles. */
    private static final float[] SLEEP_STIR_LIFT = new float[]{-6.0F, -3.0F, -3.0F, -2.0F, 4.0F};
-   /** Wings folded in tight against his body while asleep: [shoulder, forearm, hand][x, y, z] for the right wing. */
-   static final float[][] SLEEP_WING_TUCK = new float[][]{{0.0F, 85.0F, -20.0F}, {0.0F, -60.0F, 0.0F}, {0.0F, -30.0F, 0.0F}};
+   /**
+    * Wings relaxed while asleep: let down to rest on the ground beside him, partly opened and draped back along his
+    * body, never higher than his back. [shoulder, forearm, hand][x, y, z] for the right wing (mirrored on the left);
+    * the fingers also open part way (WingFoldState).
+    */
+   static final float[][] SLEEP_WING_TUCK = new float[][]{{-20.0F, 30.0F, -15.0F}, {0.0F, -20.0F, 0.0F}, {0.0F, 0.0F, 0.0F}};
    private static final double SLEEP_SHIFT_SECONDS = 4.5;
    private static final String[] WING_JOINTS = new String[]{"wing2", "wing4", "wing9"};
 
@@ -211,7 +208,7 @@ final class GroundRig {
    }
 
    /**
-    * Applied over the sit pose: lying flat, curled up with the wings folded in, breathing slowly. Blends
+    * Applied over the sit pose: lying flat, curled up with the wings relaxed, breathing slowly. Blends
     * between sleeping positions when he shifts, with small dream twitches and a lazily moving tail.
     */
    static void sleep(BedrockModel m, SleepState s, double now, double time) {

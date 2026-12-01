@@ -88,7 +88,8 @@ public class CaraxesEntity extends PathfinderMob {
    /** Client: how far each tail segment is lifted (degrees) to keep it on top of the terrain. */
    public final float[] clientTailLift = new float[5];
    public double clientTailTime = -1.0;
-   private static final float WALK_SPEED = 0.32F;
+   private static final float CRAWL_SPEED = 0.11F;
+   private static final float CRAWL_SPRINT_SPEED = 0.16F;
    public static final double PITCH_PIVOT_UP = 4.5;
    public static final double PITCH_PIVOT_FORWARD = 0.5;
    public Object clientAnimationState;
@@ -630,8 +631,12 @@ public class CaraxesEntity extends PathfinderMob {
       return new Vec3((double)strafe, 0.0, (double)forward);
    }
 
+   /**
+    * Ground speed while ridden. He is a heavy animal crawling on his hind legs and wing claws: about 3.4 blocks a
+    * second, or 5 with the sprint key held (horizontal speed works out to roughly 1.56x this value per tick).
+    */
    protected float getRiddenSpeed(Player player) {
-      return 0.32F;
+      return RiderInput.boost ? CRAWL_SPRINT_SPEED : CRAWL_SPEED;
    }
 
    public void travel(Vec3 input) {

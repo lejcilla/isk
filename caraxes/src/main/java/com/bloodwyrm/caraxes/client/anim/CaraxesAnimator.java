@@ -2,6 +2,7 @@ package com.bloodwyrm.caraxes.client.anim;
 
 import com.bloodwyrm.caraxes.client.model.BedrockModel;
 import com.bloodwyrm.caraxes.client.model.ModelBone;
+import com.bloodwyrm.caraxes.client.model.ModelCube;
 import com.bloodwyrm.caraxes.entity.CaraxesEntity;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -20,11 +21,6 @@ public final class CaraxesAnimator {
    public static final String AIR = "air";
    private static final float LAUNCH_TIME = 1.7F;
    private static final float TOUCHDOWN_TIME = 0.6F;
-   /** Gait switch (blocks per tick, smoothed horizontal speed) with hysteresis. */
-   private static final float RUN_ON = 0.3F;
-   private static final float RUN_OFF = 0.22F;
-   /** Walk animation was authored for about this speed; it is played faster/slower to match. */
-   private static final float WALK_ANIM_SPEED = 0.16F;
    /** Take-off wind-up: three wing beats on the ground, lifting off on the up-stroke before the fourth. */
    private static final double PREP_SECONDS = (double)CaraxesEntity.TAKEOFF_PREP_TICKS / 20.0;
    private static final double PREP_START_PHASE = 0.6;
@@ -168,6 +164,36 @@ public final class CaraxesAnimator {
             b.setHiddenRecursive(true);
          }
       }
+
+      updateEyes(model, st, now);
+   }
+
+   /**
+    * Eyes are a thin painted strip on each side of the skull ("drogon" bone); hiding it shows the skin under it,
+    * which reads as a closed eye. Closed while asleep, with a short blink every few seconds when awake.
+    */
+   private static void updateEyes(BedrockModel model, CaraxesAnimator.State st, double now) {
+      ModelBone eyes = model.bone("drogon");
+      if (eyes != null) {
+         float sleeping = 0.0F;
+         CaraxesAnimator.Layer sleep = st.layers.get("sleep");
+         if (sleep != null) {
+            sleeping = sleep.eff;
+         }
+
+         if (now >= st.nextBlink) {
+            st.blinkStart = now;
+            st.nextBlink = now + 2.5 + (double)(st.rng.nextFloat() * 5.0F);
+         }
+
+         boolean closed = sleeping > 0.35F || now - st.blinkStart < 0.16;
+
+         for (ModelCube c : eyes.cubes) {
+            if (c.sizeY > 0.9F && c.sizeY < 1.0F) {
+               c.hidden = closed;
+            }
+         }
+      }
    }
 
    private String chooseState(CaraxesAnimator.State st, AnimInput in, boolean airborne, float dt) {
@@ -178,14 +204,12 @@ public final class CaraxesAnimator {
       } else if (in.asleep) {
          st.stillTime = 0.0F;
          st.walking = false;
-         st.running = false;
          return "sleep";
       } else {
          st.walking = st.walking ? st.speed > 0.006F : st.speed > 0.014F;
          if (st.walking) {
             st.stillTime = 0.0F;
-            st.running = st.running ? st.speed > RUN_OFF : st.speed > RUN_ON;
-            return st.running ? "run" : "walk";
+            return "walk";
          } else if (ridden) {
             st.stillTime = 0.0F;
             return "idle";
@@ -207,8 +231,6 @@ public final class CaraxesAnimator {
          return 2.2F;
       } else if ("sleep".equals(from)) {
          return 1.4F;
-      } else if ("run".equals(to) || "run".equals(from)) {
-         return 0.35F;
       } else if ("sit".equals(to)) {
          return 1.4F;
       } else {
@@ -382,11 +404,11 @@ public final class CaraxesAnimator {
       }
 
       st.asleep = in.asleep;
+      st.sleepW = approach(st.sleepW, in.asleep ? 1.0F : 0.0F, dt, 1.2F);
       st.sleep.update(now, st.rng, in.asleep);
-      st.walkTime = st.walkTime + (double)(dt * Mth.clamp(st.speed / WALK_ANIM_SPEED, 0.5F, 1.6F));
-      st.runPhase = st.runPhase + (double)(dt * GroundRig.runCadence(st.speed));
-      if (st.runPhase > 1000.0) {
-         st.runPhase -= 1000.0;
+      st.crawlPhase = st.crawlPhase + (double)(dt * GroundRig.crawlCadence(st.speed));
+      if (st.crawlPhase > 1000.0) {
+         st.crawlPhase -= 1000.0;
       }
    }
 
@@ -639,14 +661,12 @@ public final class CaraxesAnimator {
    private void play(CaraxesAnimator.State st, String name, double seconds, BedrockModel model, AnimContext ctx, boolean forced) {
       if ("air".equals(name)) {
          FlightRig.apply(model, st.air);
-      } else if ("run".equals(name)) {
-         this.playClip("walk", st.runPhase * 2.0, model, ctx, false);
-         GroundRig.run(model, st.runPhase, st.lastTime);
       } else if ("sleep".equals(name)) {
          this.playClip("sit", seconds, model, ctx, false);
          GroundRig.sleep(model, st.sleep, st.lastTime, st.lastTime + st.seedOffset);
       } else if ("walk".equals(name) && !forced) {
-         this.playClip(name, st.walkTime, model, ctx, false);
+         this.playClip(name, st.crawlPhase * 2.0, model, ctx, false);
+         GroundRig.crawl(model, st.crawlPhase);
       } else {
          this.playClip(name, seconds, model, ctx, forced);
       }
@@ -764,16 +784,17 @@ public final class CaraxesAnimator {
       float shift;
       float shiftTarget;
       String requested;
-      boolean running;
       boolean asleep;
       boolean takeoffPrep;
-      double walkTime;
-      double runPhase;
+      double crawlPhase;
       double prepStart;
       double prepPhase;
       float prepAmp;
       float prepW;
       float[] wingSave = new float[0];
+      float sleepW;
+      double blinkStart = -10.0;
+      double nextBlink = 3.0;
       final GroundRig.SleepState sleep = new GroundRig.SleepState();
 
       public State(int seed) {
