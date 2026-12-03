@@ -4,10 +4,10 @@ license="All Rights Reserved (personal project; see README for asset credits)"
 
 [[mods]]
 modId="caraxes"
-version="0.9.0"
-displayName="Caraxes - The Blood Wyrm"
+version="0.17.0"
+displayName="Titans of the Wild"
 authors="Caraxes Mod Project"
-description='''Caraxes, the Blood Wyrm, as a single standalone dragon. No GeckoLib or other library mods required.'''
+description='''Titans of the Wild: Caraxes the Blood Wyrm, Syrax, Drogon, Rhaegal, Viserion, Dreamfyre and Meleys the Red Queen - all animated by the mod's own Java animation system. No GeckoLib or other library mods required.'''
 
 [[dependencies.caraxes]]
     modId="forge"

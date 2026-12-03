@@ -1,0 +1,165 @@
+package com.bloodwyrm.caraxes.client;
+
+import com.bloodwyrm.caraxes.DragonSizes;
+import java.util.List;
+import net.minecraft.resources.ResourceLocation;
+import org.joml.Vector3f;
+
+public final class DragonProfile {
+    public static final DragonProfile CARAXES = new DragonProfile("caraxes", "caraxes_original", "caraxes_original", "caraxes_wing_membrane")
+        .scale(1.0F, 1.0F)
+        .shadow(2.5F)
+        .wing(128.0F, 35.75F, -34.0F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 43.0F, 29.0F, 8.5F, 41.0F, 27.0F)
+        .head(31.0F, -114.0F, 35.0F, -119.5F)
+        .seat(42.75F, 2.0F)
+        .flank(8.78F, 39.0F, 20.6F)
+        .tail(new float[][]{{34.46F, 85.1F}, {34.46F, 123.1F}, {35.2F, 167.1F}, {34.15F, 209.9F}, {35.15F, 249.7F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F)
+        .eyes(DragonProfile.Eyes.LIDS);
+    public static final DragonProfile SYRAX = new DragonProfile("syrax", "syrax", "syrax", "syrax_wing_membrane")
+        .scale(0.65F, 0.65F)
+        .shadow(1.625F)
+        .wing(128.0F, 35.75F, -31.94F, 127.0F, 35.75F, -48.0F)
+        .legs(8.0F, -0.54F, 31.0F, 17.0F, 9.0F, 31.0F, 17.0F)
+        .head(31.38F, -69.67F, 34.65F, -75.1F)
+        .seat(43.5F, -2.6F)
+        .flank(8.2F, 39.0F, 16.56F)
+        .tail(new float[][]{{34.46F, 68.1F}, {34.46F, 98.1F}, {34.46F, 141.1F}, {34.46F, 179.85F}, {35.45F, 208.9F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F)
+        .eyes(DragonProfile.Eyes.OVERLAY)
+        .tuckLegs();
+    public static final DragonProfile DROGON = drogonFamily("drogon");
+    public static final DragonProfile RHAEGAL = drogonFamily("rhaegal");
+    public static final DragonProfile VISERION = drogonFamily("viserion");
+    public static final DragonProfile DREAMFYRE = drogonFamily("dreamfyre");
+    public static final DragonProfile MELEYS = new DragonProfile("meleys", "meleys", "meleys", "meleys_wing_membrane")
+        .scale(0.5F, 0.833F)
+        .shadow(2.3F)
+        .wing(150.34F, 55.7F, -68.8F, 144.28F, 56.7F, -86.9F)
+        .legs(9.0F, 0.0F, 26.9F, 8.4F, 9.0F, 26.9F, 8.4F)
+        .head(47.1F, -166.3F, 54.46F, -172.64F)
+        .seat(67.5F, -57.84F)
+        .flank(9.8F, 63.44F, -32.9F)
+        .tail(new float[][]{{56.0F, 61.0F}, {56.0F, 139.0F}, {56.0F, 225.0F}, {56.0F, 252.5F}, {56.0F, 282.0F}}, 7.8F, 4.3F, 2.1F, 1.8F, 1.5F)
+        .eyes(DragonProfile.Eyes.OPEN_CLOSED)
+        .tuckLegs();
+    public static final List<DragonProfile> ALL = List.of(CARAXES, SYRAX, DROGON, RHAEGAL, VISERION, DREAMFYRE, MELEYS);
+    public final String name;
+    public final ResourceLocation geometry;
+    public final ResourceLocation texture;
+    public final ResourceLocation membraneTexture;
+    public float geometryScale = 1.0F;
+    public float poseScale = 1.0F;
+    public float shadowRadius = 2.5F;
+    public final Vector3f wingPalm = new Vector3f();
+    public final Vector3f wingClaw = new Vector3f();
+    public final Vector3f heelRight = new Vector3f();
+    public final Vector3f toeRight = new Vector3f();
+    public final Vector3f heelLeft = new Vector3f();
+    public final Vector3f toeLeft = new Vector3f();
+    public final Vector3f chin = new Vector3f();
+    public final Vector3f mouth = new Vector3f();
+    public final Vector3f seat = new Vector3f();
+    public final Vector3f flankRoot = new Vector3f();
+    public float[][] tailEnd = new float[0][];
+    public float[] tailRadius = new float[0];
+    public DragonProfile.Eyes eyes = DragonProfile.Eyes.LIDS;
+    public boolean tuckLegsInFlight = false;
+
+    private DragonProfile(String name, String geometry, String texture, String membrane) {
+        this.name = name;
+        this.geometry = new ResourceLocation("caraxes", "geo/" + geometry + ".geo.json");
+        this.texture = new ResourceLocation("caraxes", "textures/entity/" + texture + ".png");
+        this.membraneTexture = new ResourceLocation("caraxes", "textures/entity/" + membrane + ".png");
+    }
+
+    private static DragonProfile drogonFamily(String name) {
+        return new DragonProfile(name, name, name, name + "_wing_membrane")
+            .scale(0.5F, 0.833F)
+            .shadow(2.0F)
+            .wing(150.34F, 55.7F, -68.8F, 144.28F, 56.7F, -86.9F)
+            .legs(9.0F, 0.0F, 8.9F, -9.6F, 9.0F, 8.9F, -9.6F)
+            .head(47.2F, -143.0F, 54.8F, -146.7F)
+            .seat(67.5F, -57.84F)
+            .flank(9.8F, 63.44F, -32.9F)
+            .tail(new float[][]{{56.0F, 43.0F}, {56.0F, 121.0F}, {56.0F, 207.0F}, {56.0F, 234.5F}, {56.0F, 262.0F}}, 11.6F, 8.6F, 5.1F, 2.6F, 16.0F)
+            .eyes(DragonProfile.Eyes.OPEN_CLOSED)
+            .tuckLegs();
+    }
+
+    private DragonProfile scale(float geometry, float pose) {
+        this.geometryScale = geometry * DragonSizes.mult(this.name);
+        this.poseScale = pose * DragonSizes.mult(this.name);
+        return this;
+    }
+
+    private DragonProfile shadow(float radius) {
+        this.shadowRadius = radius * DragonSizes.mult(this.name);
+        return this;
+    }
+
+    private Vector3f s(Vector3f v, float x, float y, float z) {
+        return v.set(x * this.geometryScale, y * this.geometryScale, z * this.geometryScale);
+    }
+
+    private DragonProfile wing(float palmX, float palmY, float palmZ, float clawX, float clawY, float clawZ) {
+        this.s(this.wingPalm, palmX, palmY, palmZ);
+        this.s(this.wingClaw, clawX, clawY, clawZ);
+        return this;
+    }
+
+    private DragonProfile legs(float rightX, float y, float rightHeelZ, float rightToeZ, float leftX, float leftHeelZ, float leftToeZ) {
+        this.s(this.heelRight, rightX, y, rightHeelZ);
+        this.s(this.toeRight, rightX, y, rightToeZ);
+        this.s(this.heelLeft, -leftX, y, leftHeelZ);
+        this.s(this.toeLeft, -leftX, y, leftToeZ);
+        return this;
+    }
+
+    private DragonProfile head(float chinY, float chinZ, float mouthY, float mouthZ) {
+        this.s(this.chin, 0.0F, chinY, chinZ);
+        this.s(this.mouth, 0.0F, mouthY, mouthZ);
+        return this;
+    }
+
+    private DragonProfile seat(float y, float z) {
+        this.s(this.seat, 0.0F, y, z);
+        return this;
+    }
+
+    private DragonProfile flank(float x, float y, float z) {
+        this.s(this.flankRoot, x, y, z);
+        return this;
+    }
+
+    private DragonProfile tail(float[][] ends, float... radius) {
+        this.tailEnd = new float[ends.length][];
+
+        for (int i = 0; i < ends.length; i++) {
+            this.tailEnd[i] = new float[]{0.0F, ends[i][0] * this.geometryScale, ends[i][1] * this.geometryScale};
+        }
+
+        this.tailRadius = new float[radius.length];
+
+        for (int i = 0; i < radius.length; i++) {
+            this.tailRadius[i] = radius[i] * this.geometryScale;
+        }
+
+        return this;
+    }
+
+    private DragonProfile eyes(DragonProfile.Eyes eyes) {
+        this.eyes = eyes;
+        return this;
+    }
+
+    private DragonProfile tuckLegs() {
+        this.tuckLegsInFlight = true;
+        return this;
+    }
+
+    public static enum Eyes {
+        LIDS,
+        OVERLAY,
+        OPEN_CLOSED;
+    }
+}

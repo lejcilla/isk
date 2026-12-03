@@ -1,8 +1,10 @@
 package com.bloodwyrm.caraxes.client.render;
 
 import com.bloodwyrm.caraxes.client.CaraxesAssets;
+import com.bloodwyrm.caraxes.client.DragonProfile;
 import com.bloodwyrm.caraxes.client.anim.CaraxesAnimator;
-import com.bloodwyrm.caraxes.client.anim.WingFoldState;
+import com.bloodwyrm.caraxes.client.anim.LegTuck;
+import com.bloodwyrm.caraxes.client.anim.SleepDrape;
 import com.bloodwyrm.caraxes.client.model.BedrockModel;
 import com.bloodwyrm.caraxes.client.model.ModelBone;
 import com.bloodwyrm.caraxes.entity.CaraxesEntity;
@@ -18,65 +20,73 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 public class CaraxesRenderer extends EntityRenderer<CaraxesEntity> {
-   public static final ResourceLocation TEXTURE = new ResourceLocation("caraxes", "textures/entity/caraxes_original.png");
-   public static final float MODEL_SCALE = 2.0F;
+    public static final float MODEL_SCALE = 2.0F;
+    private final DragonProfile profile;
 
-   public CaraxesRenderer(Context context) {
-      super(context);
-      this.shadowRadius = 2.5F;
-   }
+    public CaraxesRenderer(Context context) {
+        this(context, DragonProfile.CARAXES);
+    }
 
-   public void render(CaraxesEntity entity, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
-      BedrockModel model = CaraxesAssets.model();
-      if (model != null && CaraxesAssets.animator() != null) {
-         CaraxesAssets.animator().animate(entity, model, partialTick);
+    public CaraxesRenderer(Context context, DragonProfile profile) {
+        super(context);
+        this.profile = profile;
+        this.shadowRadius = profile.shadowRadius;
+    }
 
-         for (String name : CaraxesAnimator.HIDDEN_BONES) {
-            ModelBone bone = model.bone(name);
-            if (bone != null) {
-               bone.setHiddenRecursive(true);
+    public void render(CaraxesEntity entity, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
+        BedrockModel model = CaraxesAssets.model(this.profile);
+        if (model != null && CaraxesAssets.animator() != null) {
+            CaraxesAssets.animator().animate(entity, model, partialTick);
+
+            for (String name : CaraxesAnimator.HIDDEN_BONES) {
+                ModelBone bone = model.bone(name);
+                if (bone != null) {
+                    bone.setHiddenRecursive(true);
+                }
             }
-         }
 
-         WingMembrane.hideLegacyPanels(model);
-         float folded = WingFoldState.groundWeight(entity.clientAnimationState);
-         WingShape.apply(model, 1.0F - folded);
-         WingFold.apply(model, folded);
-         GroundFooting.apply(entity, model, partialTick);
-         TailGround.apply(entity, model, partialTick);
-         SeatLocator.update(entity, model, partialTick);
-         pose.pushPose();
-         float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
-         pose.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
-         float pitch = entity.getFlightPitch(partialTick);
-         float roll = entity.getFlightRoll(partialTick);
-         if (pitch != 0.0F || roll != 0.0F) {
-            float pivotUp = 4.5F;
-            float pivotForward = 0.5F;
-            pose.translate(0.0F, pivotUp, -pivotForward);
-            pose.mulPose(Axis.XP.rotationDegrees(-pitch));
-            pose.mulPose(Axis.ZP.rotationDegrees(-roll));
-            pose.translate(0.0F, -pivotUp, pivotForward);
-         }
+            WingMembrane.hideLegacyPanels(model);
+            float folded = SleepDrape.groundWeight(entity.clientAnimationState);
+            WingShape.apply(model, 1.0F - folded);
+            SleepDrape.apply(model, folded);
+            GroundFooting.apply(entity, model, partialTick);
+            TailGround.apply(entity, model, partialTick);
+            LegTuck.apply(entity, model);
+            SeatLocator.update(entity, model, partialTick);
+            pose.pushPose();
+            float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
+            pose.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
+            float pitch = entity.getFlightPitch(partialTick);
+            float roll = entity.getFlightRoll(partialTick);
+            if (pitch != 0.0F || roll != 0.0F) {
+                float pivotUp = 4.5F;
+                float pivotForward = 0.5F;
+                pose.translate(0.0F, pivotUp, -pivotForward);
+                pose.mulPose(Axis.XP.rotationDegrees(-pitch));
+                pose.mulPose(Axis.ZP.rotationDegrees(-roll));
+                pose.translate(0.0F, -pivotUp, pivotForward);
+            }
 
-         if (entity.deathTime > 0) {
-            float f = Mth.sqrt(((float)entity.deathTime + partialTick - 1.0F) / 20.0F * 1.6F);
-            pose.mulPose(Axis.ZP.rotationDegrees(Math.min(f, 1.0F) * 90.0F));
-         }
+            if (entity.deathTime > 0) {
+                float f = Mth.sqrt(((float)entity.deathTime + partialTick - 1.0F) / 20.0F * 1.6F);
+                pose.mulPose(Axis.ZP.rotationDegrees(Math.min(f, 1.0F) * 90.0F));
+            }
 
-         pose.translate(0.0F, 0.01F, 0.0F);
-         pose.scale(2.0F, 2.0F, 2.0F);
-         VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(this.getTextureLocation(entity)));
-         int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0.0F);
-         BedrockModelRenderer.render(model, pose, consumer, packedLight, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
-         MouthLocator.update(entity, model, partialTick);
-         WingMembrane.render(model, pose, buffers, packedLight, overlay, (float)entity.tickCount + partialTick, entity.isFlying() || entity.isPreparingTakeoff());
-         pose.popPose();
-         super.render(entity, entityYaw, partialTick, pose, buffers, packedLight);
-      }
-   }
+            pose.translate(0.0F, 0.01F, 0.0F);
+            pose.scale(2.0F, 2.0F, 2.0F);
+            VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(this.getTextureLocation(entity)));
+            int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0.0F);
+            BedrockModelRenderer.render(model, pose, consumer, packedLight, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+            MouthLocator.update(entity, model, partialTick);
+            WingMembrane.render(
+                model, pose, buffers, packedLight, overlay, (float)entity.tickCount + partialTick, entity.isFlying() || entity.isPreparingTakeoff()
+            );
+            pose.popPose();
+            super.render(entity, entityYaw, partialTick, pose, buffers, packedLight);
+        }
+    }
 
-   public ResourceLocation getTextureLocation(CaraxesEntity entity) {
-      return TEXTURE;
-   }
+    public ResourceLocation getTextureLocation(CaraxesEntity entity) {
+        return this.profile.texture;
+    }
 }

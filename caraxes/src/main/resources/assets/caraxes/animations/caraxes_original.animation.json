@@ -394,35 +394,35 @@
     "Tail": {
      "rotation": [
       -12.5,
-      "(1.2*math.sin(variable.breath*0.47))+(6*variable.tail_swish*math.sin(query.life_time*160))",
+      "(1.2*math.sin(variable.breath*0.47))+(6*variable.tail_swish*math.sin(query.life_time*80))",
       0
      ]
     },
     "Tail2": {
      "rotation": [
       -10,
-      "(2.2*math.sin(variable.breath*0.47-35))+(10*variable.tail_swish*math.sin(query.life_time*160-45))",
+      "(2.2*math.sin(variable.breath*0.47-35))+(10*variable.tail_swish*math.sin(query.life_time*80-45))",
       0
      ]
     },
     "Tail3": {
      "rotation": [
       15,
-      "(3.2*math.sin(variable.breath*0.47-70))+(14*variable.tail_swish*math.sin(query.life_time*160-90))",
+      "(3.2*math.sin(variable.breath*0.47-70))+(14*variable.tail_swish*math.sin(query.life_time*80-90))",
       0
      ]
     },
     "Tail4": {
      "rotation": [
       10,
-      "(4.2*math.sin(variable.breath*0.47-105))+(18*variable.tail_swish*math.sin(query.life_time*160-135))",
+      "(4.2*math.sin(variable.breath*0.47-105))+(18*variable.tail_swish*math.sin(query.life_time*80-135))",
       0
      ]
     },
     "Tail5": {
      "rotation": [
       0,
-      "(5.2*math.sin(variable.breath*0.47-140))+(22*variable.tail_swish*math.sin(query.life_time*160-180))",
+      "(5.2*math.sin(variable.breath*0.47-140))+(22*variable.tail_swish*math.sin(query.life_time*80-180))",
       0
      ]
     },
@@ -5239,28 +5239,28 @@
     "Tail": {
      "rotation": [
       -12.5,
-      "(1.2*math.sin(variable.breath*0.47))+(4.2*variable.tail_swish*math.sin(query.life_time*160))",
+      "(1.2*math.sin(variable.breath*0.47))+(4.2*variable.tail_swish*math.sin(query.life_time*80))",
       0
      ]
     },
     "Tail2": {
      "rotation": [
       -10,
-      "(2.2*math.sin(variable.breath*0.47-35))+(7*variable.tail_swish*math.sin(query.life_time*160-45))",
+      "(2.2*math.sin(variable.breath*0.47-35))+(7*variable.tail_swish*math.sin(query.life_time*80-45))",
       0
      ]
     },
     "Tail3": {
      "rotation": [
       15,
-      "(3.2*math.sin(variable.breath*0.47-70))+(9.8*variable.tail_swish*math.sin(query.life_time*160-90))",
+      "(3.2*math.sin(variable.breath*0.47-70))+(9.8*variable.tail_swish*math.sin(query.life_time*80-90))",
       0
      ]
     },
     "Tail4": {
      "rotation": [
       10,
-      "(4.2*math.sin(variable.breath*0.47-105))+(12.6*variable.tail_swish*math.sin(query.life_time*160-135))",
+      "(4.2*math.sin(variable.breath*0.47-105))+(12.6*variable.tail_swish*math.sin(query.life_time*80-135))",
       0
      ]
     },
@@ -5314,7 +5314,7 @@
     "Tail5": {
      "rotation": [
       0,
-      "(5.2*math.sin(variable.breath*0.47-140))+(15.4*variable.tail_swish*math.sin(query.life_time*160-180))",
+      "(5.2*math.sin(variable.breath*0.47-140))+(15.4*variable.tail_swish*math.sin(query.life_time*80-180))",
       0
      ]
     },

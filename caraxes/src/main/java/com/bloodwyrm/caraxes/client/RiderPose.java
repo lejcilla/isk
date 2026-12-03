@@ -13,46 +13,46 @@ import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
 
 @EventBusSubscriber(
-   modid = "caraxes",
-   bus = Bus.FORGE,
-   value = {Dist.CLIENT}
+    modid = "caraxes",
+    bus = Bus.FORGE,
+    value = {Dist.CLIENT}
 )
 public final class RiderPose {
-   private static PoseStack pushedOn;
+    private static PoseStack pushedOn;
 
-   private RiderPose() {
-   }
+    private RiderPose() {
+    }
 
-   @SubscribeEvent(
-      priority = EventPriority.LOWEST
-   )
-   public static void onPre(Pre event) {
-      if (event.getEntity().getVehicle() instanceof CaraxesEntity dragon) {
-         float pt = event.getPartialTick();
-         float pitch = dragon.getFlightPitch(pt);
-         float roll = dragon.getFlightRoll(pt);
-         if (Math.abs(pitch) > 0.01F || Math.abs(roll) > 0.01F) {
-            float yaw = Mth.rotLerp(pt, dragon.yBodyRotO, dragon.yBodyRot);
-            PoseStack ps = event.getPoseStack();
-            ps.pushPose();
-            ps.mulPose(Axis.YP.rotationDegrees(180.0F - yaw));
-            ps.mulPose(Axis.XP.rotationDegrees(-pitch));
-            ps.mulPose(Axis.ZP.rotationDegrees(-roll));
-            ps.mulPose(Axis.YP.rotationDegrees(yaw - 180.0F));
-            pushedOn = ps;
-         }
-      }
-   }
+    @SubscribeEvent(
+        priority = EventPriority.LOWEST
+    )
+    public static void onPre(Pre event) {
+        if (event.getEntity().getVehicle() instanceof CaraxesEntity dragon) {
+            float pt = event.getPartialTick();
+            float pitch = dragon.getFlightPitch(pt);
+            float roll = dragon.getFlightRoll(pt);
+            if (Math.abs(pitch) > 0.01F || Math.abs(roll) > 0.01F) {
+                float yaw = Mth.rotLerp(pt, dragon.yBodyRotO, dragon.yBodyRot);
+                PoseStack ps = event.getPoseStack();
+                ps.pushPose();
+                ps.mulPose(Axis.YP.rotationDegrees(180.0F - yaw));
+                ps.mulPose(Axis.XP.rotationDegrees(-pitch));
+                ps.mulPose(Axis.ZP.rotationDegrees(-roll));
+                ps.mulPose(Axis.YP.rotationDegrees(yaw - 180.0F));
+                pushedOn = ps;
+            }
+        }
+    }
 
-   @SubscribeEvent(
-      priority = EventPriority.HIGHEST,
-      receiveCanceled = true
-   )
-   public static void onPost(Post event) {
-      if (pushedOn != null && pushedOn == event.getPoseStack()) {
-         pushedOn.popPose();
-      }
+    @SubscribeEvent(
+        priority = EventPriority.HIGHEST,
+        receiveCanceled = true
+    )
+    public static void onPost(Post event) {
+        if (pushedOn != null && pushedOn == event.getPoseStack()) {
+            pushedOn.popPose();
+        }
 
-      pushedOn = null;
-   }
+        pushedOn = null;
+    }
 }
