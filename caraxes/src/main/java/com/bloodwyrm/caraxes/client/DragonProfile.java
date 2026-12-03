@@ -42,7 +42,18 @@ public final class DragonProfile {
         .tail(new float[][]{{56.0F, 61.0F}, {56.0F, 139.0F}, {56.0F, 225.0F}, {56.0F, 252.5F}, {56.0F, 282.0F}}, 7.8F, 4.3F, 2.1F, 1.8F, 1.5F)
         .eyes(DragonProfile.Eyes.OPEN_CLOSED)
         .tuckLegs();
-    public static final List<DragonProfile> ALL = List.of(CARAXES, SYRAX, DROGON, RHAEGAL, VISERION, DREAMFYRE, MELEYS);
+    public static final DragonProfile VHAGAR = new DragonProfile("vhagar", "vhagar", "vhagar", "vhagar_wing_membrane")
+        .scale(1.0F, 3.7F)
+        .shadow(5.0F)
+        .wing(262.0F, 136.0F, -160.0F, 252.0F, 129.0F, -215.0F)
+        .legs(28.0F, 0.0F, 40.0F, -14.0F, 28.0F, 40.0F, -14.0F)
+        .head(66.0F, -345.0F, 80.0F, -352.0F)
+        .seat(167.0F, -118.0F)
+        .flank(24.0F, 138.0F, -52.0F)
+        .tail(new float[][]{{118.0F, 100.0F}, {106.0F, 195.0F}, {94.0F, 290.0F}, {92.0F, 352.0F}, {90.0F, 420.0F}}, 28.0F, 22.0F, 14.0F, 9.0F, 6.0F)
+        .eyes(DragonProfile.Eyes.OPEN_CLOSED)
+        .tuckLegs();
+    public static final List<DragonProfile> ALL = List.of(CARAXES, SYRAX, DROGON, RHAEGAL, VISERION, DREAMFYRE, MELEYS, VHAGAR);
     public final String name;
     public final ResourceLocation geometry;
     public final ResourceLocation texture;

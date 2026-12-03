@@ -23,10 +23,16 @@ public final class LegTuck {
     }
 
     public static void apply(CaraxesEntity var0, BedrockModel var1) {
-        if (var0 != null && var1 != null) {
+        if (var0 != null && var0.clientAnimationState instanceof CaraxesAnimator.State var4) {
+            apply(var4, var1);
+        }
+    }
+
+    public static void apply(CaraxesAnimator.State var4, BedrockModel var1) {
+        if (var4 != null && var1 != null) {
             DragonProfile var2 = var1.profile;
             if (var2 != null && var2.tuckLegsInFlight) {
-                if (var0.clientAnimationState instanceof CaraxesAnimator.State var4) {
+                {
                     float var5 = clamp01(var4.layerWeight("air"));
                     LandingRig.State var6 = var4.landing;
                     if (var6 != null) {

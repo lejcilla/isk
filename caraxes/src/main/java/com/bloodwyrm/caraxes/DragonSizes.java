@@ -27,6 +27,8 @@ public final class DragonSizes {
                     return 1.7F;
                 case "meleys":
                     return 1.6F;
+                case "vhagar":
+                    return 1.424F;
                 default:
                     return 1.0F;
             }
