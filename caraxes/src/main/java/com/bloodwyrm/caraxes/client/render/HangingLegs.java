@@ -24,6 +24,16 @@ public final class HangingLegs {
         {40.0F, 0.0F, 0.0F},
         {40.0F, 0.0F, 0.0F}
     };
+    public static final float[][] VHAGAR = new float[][]{
+        {62.0F, 4.0F, 0.0F},
+        {22.0F, 0.0F, 0.0F},
+        {30.0F, 0.0F, 0.0F},
+        {38.0F, 0.0F, 0.0F},
+        {50.0F, 0.0F, 0.0F},
+        {50.0F, 0.0F, 0.0F},
+        {50.0F, 0.0F, 0.0F},
+        {50.0F, 0.0F, 0.0F}
+    };
     private static float[][] shared;
     private static float[][] saved;
     private static boolean unavailable;

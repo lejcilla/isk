@@ -23,6 +23,7 @@ minecraft {
             args '--nogui'
             property 'caraxes.devtests', 'true'
             property 'caraxes.devtests.run', System.getenv('CXTESTS') ?: ''
+            property 'caraxes.devtests.entity', System.getenv('CXENTITY') ?: 'caraxes:caraxes'
         }
     }
 }

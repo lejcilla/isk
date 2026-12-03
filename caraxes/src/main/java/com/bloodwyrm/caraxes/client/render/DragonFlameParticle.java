@@ -11,8 +11,8 @@ import net.minecraft.util.Mth;
 
 public class DragonFlameParticle extends TextureSheetParticle {
     private final SpriteSet sprites;
-    private final float startSize;
-    private final float endSize;
+    protected float startSize;
+    protected float endSize;
     private final float spin;
 
     protected DragonFlameParticle(ClientLevel level, double x, double y, double z, double vx, double vy, double vz, SpriteSet sprites) {

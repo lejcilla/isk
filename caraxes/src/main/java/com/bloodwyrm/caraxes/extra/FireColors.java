@@ -2,6 +2,7 @@ package com.bloodwyrm.caraxes.extra;
 
 import com.bloodwyrm.caraxes.entity.CaraxesEntity;
 import com.bloodwyrm.caraxes.registry.ModParticles;
+import com.bloodwyrm.caraxes.titans.VhagarDragon;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.world.entity.EntityType;
@@ -21,6 +22,8 @@ public final class FireColors {
                     var1 = ExtraDragons.RHAEGAL_FLAME;
                 } else if (var2 == ExtraDragons.VISERION) {
                     var1 = ExtraDragons.VISERION_FLAME;
+                } else if (var2 == VhagarDragon.VHAGAR) {
+                    var1 = VhagarDragon.VHAGAR_FLAME;
                 }
             }
         }

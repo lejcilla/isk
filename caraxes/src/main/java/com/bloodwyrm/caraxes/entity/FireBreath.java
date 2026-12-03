@@ -32,6 +32,21 @@ public final class FireBreath {
     private FireBreath() {
     }
 
+    /**
+     * Per-dragon character of the flame, as multipliers on the shared config values. Vhagar's is a massive, intensely
+     * hot orange-gold torrent: it reaches much further, sweeps a far wider cone, burns hotter and sets whole areas
+     * alight.
+     */
+    public record Style(double range, double width, double damage, int burnSeconds, double rays, double burnRadius,
+                        double particles, float pitch, float volume, double push) {
+        public static final Style DEFAULT = new Style(1.0, 1.0, 1.0, 8, 1.0, 1.0, 1.0, 1.0F, 1.0F, 1.0);
+        public static final Style VHAGAR = new Style(1.8, 1.9, 1.6, 14, 3.0, 1.9, 1.9, 0.68F, 1.5F, 1.8);
+    }
+
+    public static Style style(CaraxesEntity d) {
+        return d instanceof VhagarEntity ? Style.VHAGAR : Style.DEFAULT;
+    }
+
     public static boolean flaming(CaraxesEntity d) {
         return d.fireTicks > 12;
     }
@@ -72,35 +87,38 @@ public final class FireBreath {
     private static void serverTick(CaraxesEntity d) {
         Level level = d.level();
         RandomSource rnd = d.getRandom();
+        Style st = style(d);
         if (d.fireTicks == 1) {
-            level.playSound(null, d.getX(), d.getY() + 4.0, d.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 3.0F, 0.75F + rnd.nextFloat() * 0.1F);
+            level.playSound(
+                null, d.getX(), d.getY() + 4.0, d.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 3.0F * st.volume(), (0.75F + rnd.nextFloat() * 0.1F) * st.pitch()
+            );
         }
 
         if (d.fireTicks > 12) {
             Vec3 dir = aim(d, 1.0F);
             Vec3 mouth = approxMouth(d, dir);
             if (d.fireTicks == 13) {
-                level.playSound(null, mouth.x, mouth.y, mouth.z, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 4.0F, 0.5F);
+                level.playSound(null, mouth.x, mouth.y, mouth.z, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 4.0F * st.volume(), 0.5F * st.pitch());
             }
 
             if (d.fireTicks % 4 == 0) {
                 level.playSound(
-                    null, mouth.x, mouth.y, mouth.z, SoundEvents.FIRECHARGE_USE, SoundSource.HOSTILE, 3.0F, 0.55F + rnd.nextFloat() * 0.2F
+                    null, mouth.x, mouth.y, mouth.z, SoundEvents.FIRECHARGE_USE, SoundSource.HOSTILE, 3.0F * st.volume(), (0.55F + rnd.nextFloat() * 0.2F) * st.pitch()
                 );
             }
 
             if (d.fireTicks % 9 == 0) {
                 level.playSound(
-                    null, mouth.x, mouth.y, mouth.z, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 2.5F, 0.4F + rnd.nextFloat() * 0.15F
+                    null, mouth.x, mouth.y, mouth.z, SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 2.5F * st.volume(), (0.4F + rnd.nextFloat() * 0.15F) * st.pitch()
                 );
             }
 
-            double range = CaraxesConfig.fireRange();
+            double range = CaraxesConfig.fireRange() * st.range();
             BlockHitResult wall = level.clip(new ClipContext(mouth, mouth.add(dir.scale(range)), Block.COLLIDER, Fluid.ANY, d));
             double reach = wall.getType() == Type.MISS ? range : wall.getLocation().distanceTo(mouth) + 1.5;
-            float damage = (float)CaraxesConfig.fireDamage();
+            float damage = (float)(CaraxesConfig.fireDamage() * st.damage());
             LivingEntity rider = d.getControllingPassenger();
-            AABB box = new AABB(mouth, mouth.add(dir.scale(reach))).inflate(2.0 + reach * 0.2);
+            AABB box = new AABB(mouth, mouth.add(dir.scale(reach))).inflate(2.0 + reach * 0.2 * st.width());
             DamageSource src = new DamageSource(
                 level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.IN_FIRE), d, (Entity)(rider != null ? rider : d)
             );
@@ -111,11 +129,11 @@ public final class FireBreath {
                 double along = to.dot(dir);
                 if (!(along < -1.0) && !(along > reach)) {
                     double perp = to.subtract(dir.scale(along)).length();
-                    double radius = 1.2 + Math.max(0.0, along) * 0.2 + (double)e.getBbWidth() * 0.5;
+                    double radius = (1.2 + Math.max(0.0, along) * 0.2) * st.width() + (double)e.getBbWidth() * 0.5;
                     if (!(perp > radius) && level.clip(new ClipContext(mouth, c, Block.COLLIDER, Fluid.NONE, d)).getType() != Type.BLOCK) {
-                        e.setSecondsOnFire(8);
+                        e.setSecondsOnFire(st.burnSeconds());
                         if (e.hurt(src, damage)) {
-                            e.setDeltaMovement(e.getDeltaMovement().add(dir.scale(0.15)));
+                            e.setDeltaMovement(e.getDeltaMovement().add(dir.scale(0.15 * st.push())));
                         }
                     }
                 }
@@ -123,19 +141,19 @@ public final class FireBreath {
 
             if (CaraxesConfig.fireBurnsBlocks() && ForgeEventFactory.getMobGriefingEvent(level, d)) {
                 double amount = CaraxesConfig.fireBurnAmount();
-                int rays = (int)Math.round(14.0 * amount);
+                int rays = (int)Math.round(14.0 * amount * st.rays());
 
                 for (int i = 0; i < rays; i++) {
-                    double spread = 0.13;
+                    double spread = Math.min(0.26, 0.13 * st.width());
                     Vec3 ray = dir.add(rnd.nextGaussian() * spread, rnd.nextGaussian() * spread, rnd.nextGaussian() * spread).normalize();
                     BlockHitResult hit = level.clip(new ClipContext(mouth, mouth.add(ray.scale(range + 4.0)), Block.COLLIDER, Fluid.ANY, d));
                     if (hit.getType() == Type.BLOCK) {
                         ignite(level, hit.getBlockPos().relative(hit.getDirection()), hit.getDirection());
                         double dist = hit.getLocation().distanceTo(mouth);
-                        int radius = 1 + (int)(dist * 0.08);
+                        int radius = 1 + (int)(dist * 0.08 * st.burnRadius());
                         BlockPos center = hit.getBlockPos();
 
-                        for (int j = 0; j < 4; j++) {
+                        for (int j = 0; j < (int)Math.round(4.0 * st.burnRadius()); j++) {
                             BlockPos p = center.offset(rnd.nextInt(radius * 2 + 1) - radius, 0, rnd.nextInt(radius * 2 + 1) - radius);
 
                             for (int dy = 2; dy >= -2; dy--) {
@@ -164,6 +182,7 @@ public final class FireBreath {
         Vec3 dir = aim(d, 1.0F);
         Vec3 mouth = d.clientMouth != null && d.tickCount - d.clientMouthTick <= 3 ? d.clientMouth : approxMouth(d, dir);
         Vec3 move = d.getDeltaMovement();
+        Style st = style(d);
         if (d.fireTicks <= 12) {
             if (d.fireTicks > 6) {
                 for (int i = 0; i < 3; i++) {
@@ -192,14 +211,14 @@ public final class FireBreath {
             }
         } else {
             double density = CaraxesConfig.fireAmount();
-            double range = CaraxesConfig.fireRange();
+            double range = CaraxesConfig.fireRange() * st.range();
             double ramp = Math.min(1.0, (double)(d.fireTicks - 12) / 4.0);
-            int count = (int)Math.round(60.0 * density * ramp);
+            int count = (int)Math.round(60.0 * density * ramp * st.particles());
             double speed = range / 16.0;
 
             for (int i = 0; i < count; i++) {
                 double s = speed * (0.75 + rnd.nextDouble() * 0.5);
-                double spread = 0.07 + rnd.nextDouble() * 0.06;
+                double spread = (0.07 + rnd.nextDouble() * 0.06) * st.width();
                 double vx = dir.x * s + rnd.nextGaussian() * spread * s;
                 double vy = dir.y * s + rnd.nextGaussian() * spread * s;
                 double vz = dir.z * s + rnd.nextGaussian() * spread * s;
@@ -224,11 +243,11 @@ public final class FireBreath {
                 );
             }
 
-            for (int i = 0; i < (int)(6.0 * density); i++) {
+            for (int i = 0; i < (int)(6.0 * density * st.particles()); i++) {
                 double t = rnd.nextDouble() * range * 0.8;
-                double px = mouth.x + dir.x * t + rnd.nextGaussian() * (0.5 + t * 0.12);
-                double py = mouth.y + dir.y * t + rnd.nextGaussian() * (0.5 + t * 0.12);
-                double pz = mouth.z + dir.z * t + rnd.nextGaussian() * (0.5 + t * 0.12);
+                double px = mouth.x + dir.x * t + rnd.nextGaussian() * (0.5 + t * 0.12 * st.width());
+                double py = mouth.y + dir.y * t + rnd.nextGaussian() * (0.5 + t * 0.12 * st.width());
+                double pz = mouth.z + dir.z * t + rnd.nextGaussian() * (0.5 + t * 0.12 * st.width());
                 level.addAlwaysVisibleParticle(
                     rnd.nextInt(3) == 0 ? ParticleTypes.LAVA : ParticleTypes.LARGE_SMOKE,
                     true,

@@ -5,7 +5,7 @@ import com.bloodwyrm.caraxes.entity.CaraxesEntity;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
-final class ModelSpace {
+public final class ModelSpace {
     private ModelSpace() {
     }
 
@@ -46,7 +46,7 @@ final class ModelSpace {
         m.translate(-b.pivotX / 16.0F, -b.pivotY / 16.0F, -b.pivotZ / 16.0F);
     }
 
-    static void applyChain(Matrix4f m, ModelBone bone) {
+    public static void applyChain(Matrix4f m, ModelBone bone) {
         if (bone != null) {
             applyChain(m, bone.parent);
             applyBone(m, bone);

@@ -31,16 +31,36 @@ public final class FlightControl {
         float groundDistance,
         FlightControl.FlightState state
     ) {
-        double cruise = CaraxesConfig.cruiseSpeed();
-        double sprint = CaraxesConfig.sprintSpeed();
-        double diveMax = CaraxesConfig.maxDiveSpeed();
+        return riderFlight(cur, forward, strafe, riderPitch, yawDeg, ascend, descend, boost, stamina, exhausted, groundDistance, state, 1.0, 1.0);
+    }
+
+    /** As above, with a per-dragon multiplier on flight speeds and on agility (how quickly it changes course). */
+    public static Vec3 riderFlight(
+        Vec3 cur,
+        double forward,
+        double strafe,
+        float riderPitch,
+        float yawDeg,
+        boolean ascend,
+        boolean descend,
+        boolean boost,
+        float stamina,
+        boolean exhausted,
+        float groundDistance,
+        FlightControl.FlightState state,
+        double speedScale,
+        double agilityScale
+    ) {
+        double cruise = CaraxesConfig.cruiseSpeed() * speedScale;
+        double sprint = CaraxesConfig.sprintSpeed() * speedScale;
+        double diveMax = CaraxesConfig.maxDiveSpeed() * speedScale;
         double diveAccel = CaraxesConfig.diveAcceleration();
-        double agility = CaraxesConfig.agility();
+        double agility = CaraxesConfig.agility() * agilityScale;
         float vigor = exhausted ? 0.0F : Mth.clamp(stamina / 0.25F, 0.0F, 1.0F);
         double strength = exhausted ? 0.6 : 0.8 + 0.2 * (double)vigor;
         boolean sprinting = boost && !exhausted;
         double base = (sprinting ? Mth.lerp((double)vigor, cruise + (sprint - cruise) * 0.35, sprint) : cruise) * strength;
-        double climbCap = CaraxesConfig.climbSpeed() * (sprinting ? 1.25 : 1.0) * strength;
+        double climbCap = CaraxesConfig.climbSpeed() * speedScale * (sprinting ? 1.25 : 1.0) * strength;
         boolean up = ascend && !exhausted;
         boolean hasForward = forward > 0.01;
         float yawRad = yawDeg * (float) (Math.PI / 180.0);

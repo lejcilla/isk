@@ -26,6 +26,17 @@ public class TintedFlameParticle extends DragonFlameParticle {
     public static final TintedFlameParticle.Style VISERION = new TintedFlameParticle.Style(
         new float[][]{{0.0F, 1.0F, 0.97F, 0.78F}, {0.15F, 1.0F, 0.9F, 0.55F}, {0.4F, 1.0F, 0.8F, 0.4F}, {0.7F, 1.0F, 0.66F, 0.3F}, {1.0F, 0.55F, 0.32F, 0.14F}}
     );
+    /** Vhagar: a massive white-gold core that burns out through gold and deep orange into dark embers. */
+    public static final TintedFlameParticle.Style VHAGAR = new TintedFlameParticle.Style(
+        new float[][]{
+            {0.0F, 1.0F, 0.97F, 0.8F},
+            {0.1F, 1.0F, 0.86F, 0.4F},
+            {0.3F, 1.0F, 0.64F, 0.13F},
+            {0.55F, 0.98F, 0.42F, 0.06F},
+            {0.8F, 0.62F, 0.19F, 0.04F},
+            {1.0F, 0.2F, 0.08F, 0.04F}
+        }
+    );
     private final float[][] ramp;
     private final float brightness;
 

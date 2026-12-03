@@ -95,8 +95,9 @@ public final class FlightRig {
         close = Math.min(close, 1.0F);
         wing(m, "right", 1.0F, sx, sy, sz, ey, ez, wy, wz, close, p.bank);
         wing(m, "left", -1.0F, sx, sy, sz, ey, ez, wy, wz, close, -p.bank);
-        float bodyPitch = -26.0F * p.hover - 22.0F * p.flare - 16.0F * p.launch - 6.0F * p.sink + 2.5F * F * stroke(ph - 0.2, d);
-        float heave = -(4.0F + 3.0F * p.hover + 2.0F * p.launch) * F * stroke(ph - 0.1, d);
+        float rock = 1.0F + 0.35F * (p.heave - 1.0F);
+        float bodyPitch = -26.0F * p.hover - 22.0F * p.flare - 16.0F * p.launch - 6.0F * p.sink + 2.5F * rock * F * stroke(ph - 0.2, d);
+        float heave = -(4.0F + 3.0F * p.hover + 2.0F * p.launch) * F * stroke(ph - 0.1, d) * p.heave;
         float sway = (float)Math.sin(t * 2.0 * Math.PI * 0.21);
         rot(m, "Body3", bodyPitch, 1.2F * sway * (1.0F - p.dive), -8.0F * p.bank * (1.0F - 0.5F * p.hover));
         pos(m, "Body3", 0.0F, heave, 0.0F);
@@ -105,10 +106,18 @@ public final class FlightRig {
         float bob = 2.3F * F * stroke(ph - 0.1, d);
         float straight = 1.0F - p.dive;
         double w = t * 2.0 * Math.PI * 0.21;
-        rot(m, "Neck", -5.0F * straight + 0.25F * headComp - bob + 7.0F * p.tired, 2.5F * (float)Math.sin(w) * straight + 9.0F * p.bank, 0.0F);
-        rot(m, "Neck2", 2.0F * straight + 0.15F * headComp + 3.0F * p.tired, 2.5F * (float)Math.sin(w - 0.9) * straight + 7.0F * p.bank, 0.0F);
-        rot(m, "Neck4", 3.0F * straight + 0.1F * headComp + 2.0F * p.tired, 2.0F * (float)Math.sin(w - 1.8) * straight + 5.0F * p.bank, 0.0F);
-        rot(m, "drogon2", 4.0F * straight + 0.2F * headComp + bob + 4.0F * p.tired, -3.5F * (float)Math.sin(w - 1.8) * straight + 4.0F * p.bank, 14.0F * p.bank);
+        float sag = p.neckSag;
+        float lag1 = -F * stroke(ph - 0.3, d);
+        float lag2 = -F * stroke(ph - 0.4, d);
+        float lag3 = -F * stroke(ph - 0.5, d);
+        rot(m, "Neck", -5.0F * straight + 0.25F * headComp - bob + 7.0F * p.tired + sag * (5.0F + 4.5F * lag1),
+            2.5F * (float)Math.sin(w) * straight + 9.0F * p.bank, 0.0F);
+        rot(m, "Neck2", 2.0F * straight + 0.15F * headComp + 3.0F * p.tired + sag * (3.0F + 3.5F * lag2),
+            2.5F * (float)Math.sin(w - 0.9) * straight + 7.0F * p.bank, 0.0F);
+        rot(m, "Neck4", 3.0F * straight + 0.1F * headComp + 2.0F * p.tired + sag * (-1.5F + 2.5F * lag3),
+            2.0F * (float)Math.sin(w - 1.8) * straight + 5.0F * p.bank, 0.0F);
+        rot(m, "drogon2", 4.0F * straight + 0.2F * headComp + bob + 4.0F * p.tired - sag * (6.0F + 6.0F * lag3),
+            -3.5F * (float)Math.sin(w - 1.8) * straight + 4.0F * p.bank, 14.0F * p.bank);
         float pant = 0.5F + 0.5F * (float)Math.sin(t * 2.0 * Math.PI * 1.4);
         rot(m, "jaw", p.tired * (5.0F + 7.0F * pant), 0.0F, 0.0F);
         double wt = t * 2.0 * Math.PI * 0.14;
@@ -197,6 +206,8 @@ public final class FlightRig {
     }
 
     public static final class Params {
+        public float heave = 1.0F;
+        public float neckSag = 0.0F;
         public double phase;
         public float flap;
         public float glide;

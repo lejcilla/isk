@@ -767,7 +767,7 @@ public class CaraxesEntity extends PathfinderMob {
 
     protected void positionRider(Entity passenger, MoveFunction callback) {
         if (this.hasPassenger(passenger)) {
-            double forward = -0.25;
+            double forward = DragonSizes.seatForward(this);
             double up = this.getPassengersRidingOffset();
             if (this.level().isClientSide && !Double.isNaN(this.clientSeatForward) && this.tickCount - this.clientSeatTick < 5) {
                 forward = this.clientSeatForward;
@@ -890,8 +890,9 @@ public class CaraxesEntity extends PathfinderMob {
     protected void tickRidden(Player player, Vec3 input) {
         super.tickRidden(player, input);
         float turn = Mth.wrapDegrees(player.getYRot() - this.getYRot());
-        float maxTurn = CaraxesConfig.turnRate();
-        float yaw = this.getYRot() + (this.isFlying() ? Mth.clamp(turn * 0.35F, -maxTurn, maxTurn) : Mth.clamp(turn, -8.0F, 8.0F));
+        float maxTurn = CaraxesConfig.turnRate() * this.turnRateScale();
+        float groundTurn = 8.0F * this.turnRateScale();
+        float yaw = this.getYRot() + (this.isFlying() ? Mth.clamp(turn * 0.35F, -maxTurn, maxTurn) : Mth.clamp(turn, -groundTurn, groundTurn));
         float headPitch = this.isFlying() ? Mth.clamp((player.getXRot() - this.flightPitch) * 0.5F, -40.0F, 40.0F) : player.getXRot() * 0.5F;
         this.setRot(yaw, headPitch);
         this.yRotO = this.yBodyRot = this.yHeadRot = this.getYRot();
@@ -944,7 +945,24 @@ public class CaraxesEntity extends PathfinderMob {
     }
 
     protected float getRiddenSpeed(Player player) {
-        return RiderInput.boost ? 0.24F : 0.075F;
+        return (RiderInput.boost ? 0.24F : 0.075F) * this.walkSpeedScale();
+    }
+
+    /** Per-dragon tuning hooks: 1 for the standard dragons. */
+    protected float walkSpeedScale() {
+        return 1.0F;
+    }
+
+    protected double flightSpeedScale() {
+        return 1.0;
+    }
+
+    protected double agilityScale() {
+        return 1.0;
+    }
+
+    protected float turnRateScale() {
+        return 1.0F;
     }
 
     public void travel(Vec3 input) {
@@ -994,7 +1012,9 @@ public class CaraxesEntity extends PathfinderMob {
             this.getStamina() / 100.0F,
             this.isExhausted(),
             FlightControl.groundDistance(this.level(), this.getX(), this.getY(), this.getZ()),
-            this.flightState
+            this.flightState,
+            this.flightSpeedScale(),
+            this.agilityScale()
         );
     }
 

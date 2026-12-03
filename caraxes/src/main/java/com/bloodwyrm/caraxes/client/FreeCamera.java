@@ -119,7 +119,7 @@ public final class FreeCamera {
             }
 
             float pt = (float)event.getPartialTick();
-            Vec3 center = dragon.getPosition(pt).add(0.0, 4.5, 0.0);
+            Vec3 center = dragon.getPosition(pt).add(0.0, 4.5 * (1.0 + 2.0 * (RiderCamera.scale(dragon) - 1.0)), 0.0);
             Vec3 look = Vec3.directionFromRotation(orbitPitch, orbitYaw);
             Vec3 eye = center.subtract(look.scale(distance));
             HitResult hit = dragon.level().clip(new ClipContext(center, eye, Block.VISUAL, Fluid.NONE, player));

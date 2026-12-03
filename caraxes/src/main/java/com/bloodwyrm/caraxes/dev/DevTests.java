@@ -157,7 +157,10 @@ public final class DevTests {
             case "flat":
         }
 
-        CaraxesEntity dragon = (CaraxesEntity)((EntityType)ModEntities.CARAXES.get()).create(level);
+        // -Dcaraxes.devtests.entity=caraxes:vhagar runs the courses with another dragon type
+        EntityType<?> type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES
+            .getValue(new net.minecraft.resources.ResourceLocation(System.getProperty("caraxes.devtests.entity", "caraxes:caraxes")));
+        CaraxesEntity dragon = (CaraxesEntity)(type != null && type != EntityType.PIG ? type : (EntityType)ModEntities.CARAXES.get()).create(level);
         dragon.moveTo((double)ox + 0.5, (double)level.getHeight(Types.MOTION_BLOCKING, ox, oz), (double)oz + 0.5, 0.0F, 0.0F);
         dragon.setYBodyRot(0.0F);
         dragon.setYHeadRot(0.0F);
@@ -173,7 +176,7 @@ public final class DevTests {
         r.prevY = r.startY;
         r.last = dragon.position();
         RUNS.add(r);
-        CaraxesMod.LOGGER.info("CXTEST start {} at {} goal {}", new Object[]{r.name, dragon.position(), goal});
+        CaraxesMod.LOGGER.info("CXTEST start {} ({}) at {} goal {}", new Object[]{r.name, EntityType.getKey(dragon.getType()), dragon.position(), goal});
         return 1;
     }
 

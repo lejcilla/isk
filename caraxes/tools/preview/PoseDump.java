@@ -2,11 +2,15 @@ import com.bloodwyrm.caraxes.client.DragonProfile;
 import com.bloodwyrm.caraxes.client.anim.AnimInput;
 import com.bloodwyrm.caraxes.client.anim.BedrockAnimation;
 import com.bloodwyrm.caraxes.client.anim.CaraxesAnimator;
+import com.bloodwyrm.caraxes.client.anim.LegTuck;
 import com.bloodwyrm.caraxes.client.anim.SleepDrape;
 import com.bloodwyrm.caraxes.client.model.BedrockModel;
 import com.bloodwyrm.caraxes.client.model.BedrockModelLoader;
 import com.bloodwyrm.caraxes.client.model.ModelBone;
 import com.bloodwyrm.caraxes.client.render.BedrockModelRenderer;
+import com.bloodwyrm.caraxes.client.render.HangingLegs;
+import com.bloodwyrm.caraxes.client.render.ModelSpace;
+import com.bloodwyrm.caraxes.client.render.VhagarWings;
 import com.bloodwyrm.caraxes.client.render.WingMembrane;
 import com.bloodwyrm.caraxes.client.render.WingShape;
 import com.google.gson.JsonObject;
@@ -64,9 +68,9 @@ public final class PoseDump {
         CaraxesAnimator animator = new CaraxesAnimator(anims);
         CaraxesAnimator.State st = new CaraxesAnimator.State(7);
         AnimInput in = new AnimInput();
-        boolean air = state.equals("air") || state.equals("glide") || state.equals("hover");
-        double vx = state.equals("walk") ? 0.12 : (state.equals("air") ? 0.9 : (state.equals("glide") ? 1.3 : 0.0));
-        double vy = state.equals("glide") ? -0.2 : 0.0;
+        boolean air = state.equals("air") || state.equals("glide") || state.equals("hover") || state.equals("climb");
+        double vx = state.equals("walk") ? 0.12 : (state.equals("air") || state.equals("climb") ? 0.9 : (state.equals("glide") ? 1.3 : 0.0));
+        double vy = state.equals("glide") ? -0.2 : (state.equals("climb") ? 0.25 : 0.0);
         if (!state.equals("rest")) {
             int ticks = (int) Math.round(seconds * 20.0);
             for (int t = 0; t <= ticks; t++) {
@@ -95,6 +99,19 @@ public final class PoseDump {
         float folded = state.equals("rest") ? 0.0F : SleepDrape.groundWeight(st);
         WingShape.apply(model, 1.0F - folded);
         SleepDrape.apply(model, folded);
+        boolean vh = profile.name.equals("vhagar");
+        if (vh) {
+            HangingLegs.begin(HangingLegs.VHAGAR);
+            VhagarWings.begin();
+        }
+        LegTuck.apply(st, model);
+        ModelBone torso = model.bone("drogon3");
+        if (torso != null) {
+            org.joml.Matrix4f sm = new org.joml.Matrix4f().scale(2.0F);
+            ModelSpace.applyChain(sm, torso);
+            org.joml.Vector3f seat = sm.transformPosition(new org.joml.Vector3f(profile.seat.x / 16.0F, profile.seat.y / 16.0F, profile.seat.z / 16.0F));
+            System.out.println(String.format(Locale.ROOT, "seat %.3f %.3f %.3f", seat.x, seat.y, seat.z));
+        }
 
         Rec rec = new Rec();
         PoseStack pose = new PoseStack();
@@ -102,6 +119,10 @@ public final class PoseDump {
         BedrockModelRenderer.render(model, pose, rec, 0, 0, 1, 1, 1, 1);
         rec.cur = "membrane";
         WingMembrane.emit(model, pose, rec, 0, 0, (float) (seconds * 20.0), air);
+        if (vh) {
+            HangingLegs.end();
+            VhagarWings.end();
+        }
 
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(Path.of(args[4])))) {
             w.print("{\"state\":\"" + st.describe().replace("\"", "'") + "\",\"quads\":[");

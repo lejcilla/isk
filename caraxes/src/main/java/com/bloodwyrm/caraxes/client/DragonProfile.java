@@ -43,16 +43,18 @@ public final class DragonProfile {
         .eyes(DragonProfile.Eyes.OPEN_CLOSED)
         .tuckLegs();
     public static final DragonProfile VHAGAR = new DragonProfile("vhagar", "vhagar", "vhagar", "vhagar_wing_membrane")
-        .scale(1.0F, 3.7F)
+        .scale(1.0F, 2.6F)
         .shadow(5.0F)
         .wing(262.0F, 136.0F, -160.0F, 252.0F, 129.0F, -215.0F)
         .legs(28.0F, 0.0F, 40.0F, -14.0F, 28.0F, 40.0F, -14.0F)
         .head(66.0F, -345.0F, 80.0F, -352.0F)
-        .seat(167.0F, -118.0F)
+        .seat(162.2F, -118.0F)
         .flank(24.0F, 138.0F, -52.0F)
         .tail(new float[][]{{118.0F, 100.0F}, {106.0F, 195.0F}, {94.0F, 290.0F}, {92.0F, 352.0F}, {90.0F, 420.0F}}, 28.0F, 22.0F, 14.0F, 9.0F, 6.0F)
         .eyes(DragonProfile.Eyes.OPEN_CLOSED)
-        .tuckLegs();
+        .tuckLegs()
+        .flight(0.6F, 1.12F, 1.6F, 1.0F)
+        .rig(com.bloodwyrm.caraxes.client.anim.VhagarRig::apply);
     public static final List<DragonProfile> ALL = List.of(CARAXES, SYRAX, DROGON, RHAEGAL, VISERION, DREAMFYRE, MELEYS, VHAGAR);
     public final String name;
     public final ResourceLocation geometry;
@@ -75,6 +77,16 @@ public final class DragonProfile {
     public float[] tailRadius = new float[0];
     public DragonProfile.Eyes eyes = DragonProfile.Eyes.LIDS;
     public boolean tuckLegsInFlight = false;
+    /** Wingbeat frequency multiplier (below 1 = slower, heavier beats). */
+    public float flapRate = 1.0F;
+    /** Wingbeat amplitude multiplier. */
+    public float flapPower = 1.0F;
+    /** How far the body rises and falls with each wingbeat. */
+    public float heave = 1.0F;
+    /** Old, heavy neck: extra droop and follow-through in flight. */
+    public float neckSag = 0.0F;
+    /** Optional per-dragon pose pass run after the shared animator. */
+    public DragonProfile.ExtraRig extraRig;
 
     private DragonProfile(String name, String geometry, String texture, String membrane) {
         this.name = name;
@@ -166,6 +178,24 @@ public final class DragonProfile {
     private DragonProfile tuckLegs() {
         this.tuckLegsInFlight = true;
         return this;
+    }
+
+    private DragonProfile flight(float rate, float power, float heave, float neckSag) {
+        this.flapRate = rate;
+        this.flapPower = power;
+        this.heave = heave;
+        this.neckSag = neckSag;
+        return this;
+    }
+
+    private DragonProfile rig(DragonProfile.ExtraRig rig) {
+        this.extraRig = rig;
+        return this;
+    }
+
+    @FunctionalInterface
+    public interface ExtraRig {
+        void apply(com.bloodwyrm.caraxes.client.model.BedrockModel model, com.bloodwyrm.caraxes.client.anim.CaraxesAnimator.State state, double now);
     }
 
     public static enum Eyes {

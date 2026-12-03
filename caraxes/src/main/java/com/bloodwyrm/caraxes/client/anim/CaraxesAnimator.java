@@ -1,5 +1,6 @@
 package com.bloodwyrm.caraxes.client.anim;
 
+import com.bloodwyrm.caraxes.client.DragonProfile;
 import com.bloodwyrm.caraxes.client.model.BedrockModel;
 import com.bloodwyrm.caraxes.client.model.ModelBone;
 import com.bloodwyrm.caraxes.client.model.ModelCube;
@@ -116,7 +117,7 @@ public final class CaraxesAnimator {
         }
 
         st.updateWeights(dt);
-        this.updateAir(in, st, now, dt);
+        this.updateAir(in, st, now, dt, model.profile);
         this.updateIdleLife(st, now, dt);
         AnimContext ctx = new AnimContext();
         fillQueries(in, ctx);
@@ -178,6 +179,10 @@ public final class CaraxesAnimator {
         applyLegMembranes(model, st, air, now);
         if (!airborne && st.tired > 0.01F) {
             applyGroundFatigue(model, st, now);
+        }
+
+        if (model.profile != null && model.profile.extraRig != null) {
+            model.profile.extraRig.apply(model, st, now);
         }
 
         for (String name : HIDDEN_BONES) {
@@ -337,7 +342,7 @@ public final class CaraxesAnimator {
         st.tired = approach(st.tired, tiredTarget, dt, 1.2F);
     }
 
-    private void updateAir(AnimInput in, CaraxesAnimator.State st, double now, float dt) {
+    private void updateAir(AnimInput in, CaraxesAnimator.State st, double now, float dt, DragonProfile profile) {
         FlightRig.Params p = st.air;
         float h = st.speed3;
         float vy = st.vy;
@@ -404,6 +409,11 @@ public final class CaraxesAnimator {
             freq = 0.5F;
         }
 
+        if (profile != null) {
+            freq *= profile.flapRate;
+            amp *= profile.flapPower;
+        }
+
         amp *= 1.0F - tired * 0.15F * (0.5F + 0.5F * (float)Math.sin(now * 2.3 + st.seedOffset));
         float flapTarget = amp * (1.0F - glideT) * (1.0F - 0.85F * diveT);
         st.flapAmp = approach(st.flapAmp, flapTarget, dt, flapTarget > st.flapAmp ? 0.25F : 0.45F);
@@ -436,6 +446,8 @@ public final class CaraxesAnimator {
         p.pitchTail = st.pitchTail;
         p.tired = tired;
         p.downFrac = 0.56F + 0.06F * tired;
+        p.heave = profile == null ? 1.0F : profile.heave;
+        p.neckSag = profile == null ? 0.0F : profile.neckSag;
         p.time = now + st.seedOffset;
     }
 

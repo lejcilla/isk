@@ -20,7 +20,7 @@ sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(_
 from geomath import Geo, affine, b_vec, box_corners, euler_from, j_rot, j_vec, rebake
 
 TEX = 2048
-DENSITY = 2.0      # texels per model unit
+DENSITY = 2.6      # texels per model unit (shrunk automatically until the atlas fits)
 PAD = 2
 
 

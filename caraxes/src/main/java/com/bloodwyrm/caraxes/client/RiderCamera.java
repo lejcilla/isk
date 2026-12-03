@@ -1,6 +1,7 @@
 package com.bloodwyrm.caraxes.client;
 
 import com.bloodwyrm.caraxes.entity.CaraxesEntity;
+import com.bloodwyrm.caraxes.entity.VhagarEntity;
 import com.bloodwyrm.caraxes.entity.RiderInput;
 import com.bloodwyrm.caraxes.network.CaraxesNetwork;
 import net.minecraft.client.Camera;
@@ -76,8 +77,9 @@ public final class RiderCamera {
     public static void onCamera(ComputeCameraAngles event) {
         Camera camera = event.getCamera();
         if (camera.getEntity().getVehicle() instanceof CaraxesEntity dragon) {
+            double scaled = distance * scale(dragon);
             if (FreeCamera.isActive()) {
-                FreeCamera.apply(event, dragon, distance);
+                FreeCamera.apply(event, dragon, scaled);
             } else if (!camera.isDetached()) {
                 long now = System.nanoTime();
                 double dt = lastLiftNanos == 0L ? 1.0 : Math.min(0.25, (double)(now - lastLiftNanos) / 1.0E9);
@@ -86,13 +88,18 @@ public final class RiderCamera {
                 firstPersonLift = firstPersonLift + (target - firstPersonLift) * (1.0 - Math.exp(-dt / 0.6));
                 camera.setPosition(camera.getPosition().add(0.0, firstPersonLift, 0.0));
             } else {
-                double extra = distance - 4.0;
+                double extra = scaled - 4.0;
                 if (extra > 0.0) {
                     camera.move(0.0, extra * 0.1, 0.0);
                     camera.move(-camera.getMaxZoom(extra), 0.0, 0.0);
                 }
             }
         }
+    }
+
+    /** Camera distances are scaled up for the giants so the view starts clear of their body and wings. */
+    public static double scale(CaraxesEntity dragon) {
+        return dragon instanceof VhagarEntity ? 2.3 : 1.0;
     }
 
     @SubscribeEvent

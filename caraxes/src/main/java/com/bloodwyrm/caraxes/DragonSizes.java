@@ -2,6 +2,7 @@ package com.bloodwyrm.caraxes;
 
 import com.bloodwyrm.caraxes.extra.ExtraDragons;
 import com.bloodwyrm.caraxes.titans.MeleysDragon;
+import com.bloodwyrm.caraxes.titans.VhagarDragon;
 import net.minecraft.world.entity.Entity;
 
 public final class DragonSizes {
@@ -48,6 +49,8 @@ public final class DragonSizes {
                     return 1.35F;
                 case "meleys":
                     return 1.34F;
+                case "vhagar":
+                    return 1.9F;
                 default:
                     return 1.0F;
             }
@@ -81,6 +84,8 @@ public final class DragonSizes {
                     return 1.36;
                 case "meleys":
                     return 1.28;
+                case "vhagar":
+                    return 6.2;
                 default:
                     return 1.0;
             }
@@ -106,6 +111,8 @@ public final class DragonSizes {
                     return 1.04;
                 case "meleys":
                     return 1.16;
+                case "vhagar":
+                    return 4.2;
                 default:
                     return 1.0;
             }
@@ -131,10 +138,21 @@ public final class DragonSizes {
                     return 1.33;
                 case "meleys":
                     return 1.24;
+                case "vhagar":
+                    return 3.0;
                 default:
                     return 1.0;
             }
         }
+    }
+
+    /** How far forward of the entity origin the rider sits, before the client has measured it on the model. */
+    public static double seatForward(String var0) {
+        return "vhagar".equals(var0) ? 21.0 : -0.25;
+    }
+
+    public static double seatForward(Entity var0) {
+        return seatForward(nameOf(var0));
     }
 
     public static String nameOf(Object var0) {
@@ -151,7 +169,11 @@ public final class DragonSizes {
         } else if (var0 == ExtraDragons.DREAMFYRE) {
             return "dreamfyre";
         } else {
-            return var0 == MeleysDragon.MELEYS ? "meleys" : "caraxes";
+            if (var0 == MeleysDragon.MELEYS) {
+                return "meleys";
+            }
+
+            return var0 == VhagarDragon.VHAGAR ? "vhagar" : "caraxes";
         }
     }
 
