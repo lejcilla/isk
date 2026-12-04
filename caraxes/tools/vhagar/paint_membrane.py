@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Paint Vhagar's wing membrane, traced from the concept art: old, scarred and torn.
+"""Paint Vhagar's wing membrane, traced from the concept art: old and weathered, whole by default.
 
 The mod maps the membrane texture as a top-down projection of the wing's rest pose, so the texture is painted as a
 map of the spread left wing. Dusty grey-brown skin over the arm and the inner wing, dark olive along the bones, and
 between the fingers the leather warms from a deep brown at the knuckle through rust to a muted tan trailing edge
-(the show's colours: old, dark and weathered), with radial fibres and veins. Holes with scarred rims, healed patches, slits and a ragged trailing edge are cut into
-the alpha (the membrane renders with alpha cutout).
+(the show's colours: old, dark and weathered), with radial fibres and veins.
 
-usage: paint_membrane.py <rest dump.json> <layout.json> <geometry scale> <out.png>
+The default wing is whole: no holes and a clean trailing edge. --damaged paints a torn wing instead (for a broken-wing
+illness): holes with scarred rims, healed patches, tears and a ragged trailing edge, cut into the alpha (the membrane
+renders with alpha cutout).
+
+usage: paint_membrane.py <rest dump.json> <layout.json> <geometry scale> <out.png> [--damaged]
 """
 import json
 import math
@@ -62,6 +65,7 @@ def main():
     layout = json.load(open(sys.argv[2]))
     gs = float(sys.argv[3])
     out = sys.argv[4]
+    damaged = '--damaged' in sys.argv[5:]
     quads = [q for q in dump['quads'] if q['t'] == 'membrane']
     V = np.array([[v[:5] for v in q['v']] for q in quads], float)
     P = V.reshape(-1, 5)
@@ -174,11 +178,33 @@ def main():
     # pale flecks
     fl = vnoise(np.c_[px * 0.35, pz * 0.9, np.zeros(n)], 505)
     col = mix(col, np.array([150, 136, 110.0]), 0.4 * smooth(0.95, 0.98, fl))
-    # pale ragged rim along the trailing edge
+    # pale rim along the trailing edge
     rim = smooth(4.5, 1.0, dtrail) * (dtrail > -1)
     col = mix(col, np.array([142, 124, 96.0]) * (0.9 + 0.2 * fib[:, None]), 0.5 * rim)
 
     alpha = np.ones(n)
+    if damaged:
+        wing = dict(n=n, px=px, pz=pz, p2=p2, fib=fib, dtrail=dtrail, cov=cov, uv=(a, b, c, d), to_b=to_b, yaws=yaws,
+                    tips=T, fingers=FINGERS, knuckle=KNUCKLE, elbow=ELBOW, hip=HIP)
+        col, alpha = damage(col, alpha, wing)
+    else:
+        print('whole wing')
+
+    img = np.zeros((TEX, TEX, 4), np.uint8)
+    rgb = np.clip(col, 0, 255).astype(np.uint8)
+    img[m, :3] = rgb
+    img[m, 3] = (alpha * 255).astype(np.uint8)
+    # everything outside: membrane colour, transparent
+    img[~m, :3] = np.array([110, 90, 68], np.uint8)
+    Image.fromarray(img).save(out)
+    print('wrote', out, 'coverage px', int(cov.sum()))
+
+
+def damage(col, alpha, wing):
+    """A torn wing: ragged trailing edge, open holes with scarred rims, healed patches and tears."""
+    n, px, pz, p2, fib, dtrail, cov = (wing[k] for k in ('n', 'px', 'pz', 'p2', 'fib', 'dtrail', 'cov'))
+    (a, b, c, d), to_b, yaws, T = wing['uv'], wing['to_b'], wing['yaws'], wing['tips']
+    FINGERS, KNUCKLE, ELBOW, HIP = wing['fingers'], wing['knuckle'], wing['elbow'], wing['hip']
     # ragged trailing edge
     rag = vnoise(np.c_[px * 0.6, pz * 0.6, np.zeros(n)], 506) * 0.65 + vnoise(np.c_[px * 2.1, pz * 2.1, np.zeros(n)], 507) * 0.35
     alpha = np.where(dtrail < rag * 3.2, 0.0, alpha)
@@ -244,15 +270,7 @@ def main():
             alpha = np.where(ds < wid, 0.0, alpha)
             col = mix(col, col * np.array([0.62, 0.5, 0.45]), 0.65 * smooth(wid + 2.5, wid, ds))
     print('holes', nhole, 'tears', len(tears))
-
-    img = np.zeros((TEX, TEX, 4), np.uint8)
-    rgb = np.clip(col, 0, 255).astype(np.uint8)
-    img[m, :3] = rgb
-    img[m, 3] = (alpha * 255).astype(np.uint8)
-    # everything outside: membrane colour, transparent
-    img[~m, :3] = np.array([110, 90, 68], np.uint8)
-    Image.fromarray(img).save(out)
-    print('wrote', out, 'coverage px', int(cov.sum()))
+    return col, alpha
 
 
 if __name__ == '__main__':

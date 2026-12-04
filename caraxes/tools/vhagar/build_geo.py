@@ -23,6 +23,14 @@ TEX = 2048
 DENSITY = 2.6      # texels per model unit (shrunk automatically until the atlas fits)
 PAD = 2
 KEEL_TRIM = 18      # model units taken off the bottom of the chest keel
+NECK_STRETCH = 24   # model units added to the middle of the neck (Neck2); everything in front of it moves forward
+# where the source texture paints each eye on the outer face of its snout side box (Head cubes 4 and 12): rows 3..5
+# down from the top of the box and 25..28 units back from its front. The eye plates stand EYE_T proud of the face.
+EYE_BOXES = (4, 12)
+EYE_ROWS = (3, 5)
+EYE_FRONT = (25, 28)
+EYE_T = 0.12
+JAW_FLUSH = (4, 9)  # Lowerjaw side boxes trimmed flush with the upper jaw's side boxes
 
 
 class Builder:
@@ -139,6 +147,13 @@ def build(src_path):
     B.bone('jaw', 'drogon2', [0, 86, -306])
     for i in range(10):
         B.src_cube('jaw', 'Lowerjaw', i)
+    # the lower jaw's two side boxes stood a unit proud of the upper jaw's side boxes above them, and the top of that
+    # step showed as a thin line along the side of the shut mouth: take the unit off their outer sides so they are flush
+    for i in JAW_FLUSH:
+        c = B.bones['jaw']['cubes'][i]
+        if c['origin'][0] + c['size'][0] / 2.0 < 0:
+            c['origin'] = [c['origin'][0] + 1.0] + c['origin'][1:]
+        c['size'] = [c['size'][0] - 1.0] + c['size'][1:]
 
     # saggy throat skin: separate bones so VhagarRig can let them swing
     B.bone('dewlap1', 'Neck', [0, 80, -228])
@@ -152,14 +167,22 @@ def build(src_path):
     B.src_cube('dewlap3', 'Neck', 1, 'dewlap')
     B.cube('dewlap3', {'origin': [-5, 43, -294], 'size': [10, 7, 22]}, 'dewlap')
 
-    # eyes (open / closed pairs) set flush on the side of the skull, under the brow plates
+    # eyes (open / closed pairs): small pixel eyes, 3 x 2 texels of the source art, laid as thin plates over the
+    # spot where the source texture paints its eye on the outer face of each snout side box (Head 4 and 12, the
+    # ones turned 10 degrees outwards). Each plate turns with its box, so it lies flat on it.
     B.bone('open_eyes', 'drogon2', [0, 92, -326])
     B.bone('closed_eyes', 'drogon2', [0, 92, -326])
-    for side in (1, -1):
-        ex = side_surface(B, 'drogon2', side, 92.5, -327.5)
+    for ci in EYE_BOXES:
+        box = B.bones['drogon2']['cubes'][ci]
+        o, s = box['origin'], box['size']
+        outer_x = o[0] - EYE_T if o[0] + s[0] / 2 < 0 else o[0] + s[0]
         for bone_name, tag in (('open_eyes', 'eye'), ('closed_eyes', 'eyelid')):
-            x0 = ex + 0.08 if side == 1 else -ex - 0.08 - 0.5
-            B.cube(bone_name, {'origin': [x0, 90.0, -331.5], 'size': [0.5, 5.0, 8.0]}, tag)
+            c = {'origin': [round(outer_x, 5), round(o[1] + s[1] - EYE_ROWS[1], 5), round(o[2] + EYE_FRONT[0], 5)],
+                 'size': [EYE_T, EYE_ROWS[1] - EYE_ROWS[0], EYE_FRONT[1] - EYE_FRONT[0]],
+                 'pivot': box['pivot']}
+            if 'rotation' in box:
+                c['rotation'] = box['rotation']
+            B.cube(bone_name, c, tag)
 
     # silver cheek spines swept back along the cheek, like Syrax's (both sides)
     B.bone('cheek_spines', 'drogon2', [0, 92, -312])
@@ -319,7 +342,94 @@ def build(src_path):
     ridge('Tail3', 200, 288, 7, 5, 3.8, 3.4, 2.8)
     ridge('Tail4', 296, 345, 4, 3.5, 3, 2.6, 2.2)
     ridge('Tail5', 356, 388, 3, 2.6, 2, 2.0, 1.6)
+    stretch_neck(B, NECK_STRETCH)
     return B
+
+
+def stretch_neck(B, delta):
+    """Lengthen the neck as the Queen of Dragons model holds it: the head and everything in front of the middle
+    segment (Neck2) move straight forward by delta (the head keeps its height and angle), and the segment's main cube
+    grows and turns a little flatter to reach it; its dorsal spikes and the throat fold under it are carried along."""
+    if delta <= 0:
+        return
+    seg = B.bones['Neck2']['cubes'][0]
+    R0 = cube_matrix(seg)[:3, :3]
+    M = cube_matrix(seg)
+    o, sz = seg['origin'], seg['size']
+    cx, cy = -(o[0] + sz[0] / 2.0), o[1] + sz[1] / 2.0
+    back = (M @ np.array([cx, cy, o[2] + sz[2], 1.0]))[:3]
+    front = (M @ np.array([cx, cy, o[2], 1.0]))[:3]
+    L = float(np.linalg.norm(front - back))
+    move = np.array([0.0, 0.0, -delta])                # java space: -z is forward
+    front2 = front + move
+    L2 = float(np.linalg.norm(front2 - back))
+    want = (front2 - back) / L2
+    # the pitch that points the segment's local -z at its new front
+    ths = np.linspace(-45.0, 45.0, 90001)
+    errs = [np.linalg.norm(j_rot([t, 0.0, 0.0]) @ np.array([0.0, 0.0, -1.0]) - want) for t in ths[::100]]
+    t0 = ths[::100][int(np.argmin(errs))]
+    fine = np.linspace(t0 - 0.2, t0 + 0.2, 4001)
+    th = float(fine[int(np.argmin([np.linalg.norm(j_rot([t, 0.0, 0.0]) @ np.array([0.0, 0.0, -1.0]) - want) for t in fine]))])
+    R1 = j_rot([th, 0.0, 0.0])
+
+    def warp(pj):
+        pj = np.asarray(pj, float)
+        q = R0.T @ (pj - back)
+        t = -q[2] / L
+        if t <= 0.0:
+            return pj
+        if t >= 1.0:
+            return pj + move
+        q = np.array([q[0], q[1], q[2] * L2 / L])
+        return back + R1 @ q
+
+    def bwarp(pb):
+        w = warp(j_vec(pb))
+        return np.array([-w[0], w[1], w[2]])
+
+    moved = ['Neck2', 'dewlap2']
+    for n in B.order:
+        p = B.bones[n].get('parent')
+        while p and p != 'Neck2':
+            p = B.bones[p].get('parent')
+        if p == 'Neck2' and n not in moved:
+            moved.append(n)
+    for n in moved:
+        b = B.bones[n]
+        if n not in ('Neck2', 'dewlap2'):
+            # in front of the segment: the whole part moves rigidly
+            mb = np.array([-move[0], move[1], move[2]])
+            b['pivot'] = [round(float(v), 4) for v in np.asarray(b['pivot'], float) + mb]
+            for c in b['cubes']:
+                c['origin'] = [round(float(v), 5) for v in np.asarray(c['origin'], float) + mb]
+                if c.get('pivot'):
+                    c['pivot'] = [round(float(v), 5) for v in np.asarray(c['pivot'], float) + mb]
+            continue
+        b['pivot'] = [round(float(v), 4) for v in bwarp(b['pivot'])]
+        for ci, c in enumerate(b['cubes']):
+            co, cs = c['origin'], c['size']
+            if n == 'Neck2' and ci == 0:
+                bb = b_vec(back)
+                c['pivot'] = [round(float(v), 5) for v in bb]
+                c['origin'] = [co[0], round(float(bb[1]) - cs[1] / 2.0, 5), round(float(bb[2]) - L2, 5)]
+                c['size'] = [cs[0], cs[1], round(L2, 5)]
+                c['rotation'] = [round(th, 5), 0.0, 0.0]
+            elif n == 'dewlap2' and not c.get('rotation'):
+                xc, yc = co[0] + cs[0] / 2.0, co[1] + cs[1] / 2.0
+                z0 = bwarp([xc, yc, co[2]])[2]
+                z1 = bwarp([xc, yc, co[2] + cs[2]])[2]
+                dy = bwarp([xc, yc, co[2] + cs[2] / 2.0])[1] - yc
+                c['origin'] = [co[0], round(co[1] + dy, 5), round(float(z0), 5)]
+                c['size'] = [cs[0], cs[1], round(float(z1 - z0), 5)]
+            else:
+                ctr = (cube_matrix(c) @ np.r_[box_corners(c).mean(axis=0), 1.0])[:3]
+                d = warp(ctr) - ctr
+                db = np.array([-d[0], d[1], d[2]])
+                c['origin'] = [round(float(v), 5) for v in np.asarray(co, float) + db]
+                if c.get('pivot'):
+                    c['pivot'] = [round(float(v), 5) for v in np.asarray(c['pivot'], float) + db]
+    print('neck +%g: head moves %g forward; Neck2 %.1f -> %.1f long, pitch %.2f; bones moved: %s'
+          % (delta, delta, L, L2, th, ' '.join(moved)))
 
 
 def surface_top(B, bone, x, z):

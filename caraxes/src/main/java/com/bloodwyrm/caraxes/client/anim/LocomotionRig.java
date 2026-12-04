@@ -400,7 +400,10 @@ public final class LocomotionRig {
                 RigMath.entityToModel(st.root, f.yaw, 0.0F, 0.0F);
                 RigMath.applyChain(st.root, neck);
                 Vector3f root = st.root.transformPosition(neck.pivotX / 16.0F, neck.pivotY / 16.0F, neck.pivotZ / 16.0F, new Vector3f());
-                double ground = terrain.surface(f.x + (double)chin.x, f.y + (double)Math.max(chin.y, root.y) + 1.0, f.z + (double)chin.z);
+                // the scan looks 11 blocks down from its start: on a dragon as tall as Vhagar the neck root is higher
+                // than that above the ground, so start at most 9 blocks above the chin
+                double top = Math.min((double)Math.max(chin.y, root.y) + 1.0, (double)chin.y + 9.0);
+                double ground = terrain.surface(f.x + (double)chin.x, f.y + top, f.z + (double)chin.z);
                 if (Double.isNaN(ground)) {
                     return;
                 }

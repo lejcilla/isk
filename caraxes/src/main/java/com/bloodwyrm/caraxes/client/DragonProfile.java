@@ -48,7 +48,7 @@ public final class DragonProfile {
         .shadow(5.0F)
         .wing(262.0F, 130.0F, -160.0F, 252.0F, 125.0F, -216.0F)
         .legs(28.0F, 0.0F, 40.0F, -14.0F, 28.0F, 40.0F, -14.0F)
-        .head(66.0F, -345.0F, 80.0F, -352.0F)
+        .head(52.0F, -360.0F, 80.0F, -376.0F)   // chin: front-bottom corner of the deep lower-jaw box, her lowest point
         .seat(162.2F, -118.0F)
         .flank(24.0F, 138.0F, -52.0F)
         .tail(new float[][]{{118.0F, 100.0F}, {106.0F, 195.0F}, {94.0F, 290.0F}, {92.0F, 352.0F}, {90.0F, 420.0F}}, 28.0F, 22.0F, 14.0F, 9.0F, 6.0F)

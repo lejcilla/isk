@@ -8,6 +8,8 @@ eyes, horn claws and the ivory cheek spines. The head has no scales: weathered h
 bony brows, nostrils, deep eye sockets, heavy lips and scars; the crests behind the brows are cut into horn spikes and
 the teeth are cut out of their planes (alpha), so they show as real fangs.
 
+The head and lower jaw are painted over afterwards with the Queen of Dragons face (port_face.py).
+
 usage: paint_body.py <rest dump.json> <layout.json> <geometry scale> <out.png>
 """
 import json
@@ -16,6 +18,9 @@ import sys
 
 import numpy as np
 from PIL import Image
+
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+from build_geo import NECK_STRETCH  # noqa: E402
 
 TEX = 2048
 
@@ -185,6 +190,8 @@ def gather(dump, layout, gs):
     return P, N, np.concatenate(FU), np.concatenate(FV), np.concatenate(PX), np.concatenate(PY), np.concatenate(RID)
 
 
+AHEAD_OF_NECK2 = ['Neck4', 'drogon2', 'jaw', 'dewlap3', 'open_eyes', 'closed_eyes', 'cheek_spines']
+
 TRUNK = {'drogon3', 'Neck', 'Neck3', 'Neck2', 'Neck4', 'drogon2', 'jaw', 'Lowerbody', 'Tail', 'Tail2', 'Tail3', 'Tail4',
          'Tail5', 'dewlap1', 'dewlap2', 'dewlap3'}
 
@@ -202,6 +209,9 @@ def main():
     tag = np.array([rects[k]['tag'] for k in range(len(rects))])[RID]
     cube = np.array([rects[k]['cube'] for k in range(len(rects))])[RID]
     face = np.array([rects[k]['face'] for k in range(len(rects))])[RID]
+    # the neck was lengthened after this painter was tuned (build_geo.NECK_STRETCH moves everything in front of the
+    # middle neck segment straight forward): paint those parts where they used to be, so their features still land
+    P[np.isin(bone, AHEAD_OF_NECK2), 2] += NECK_STRETCH
     x, y, z = P[:, 0], P[:, 1], P[:, 2]
     ax = np.abs(x)
     trunk = np.isin(bone, list(TRUNK))

@@ -11,6 +11,7 @@ import com.bloodwyrm.caraxes.client.model.ModelBone;
  * behind each heavy wingbeat in flight, sways with her steps and breathing on the ground.
  */
 public final class VhagarRig {
+    private static final float SLEEP_NECK_LIFT = 6.0F;   // degrees
     private static final String[] DEWLAPS = new String[]{"dewlap1", "dewlap2", "dewlap3"};
     private static final String[][] CHAINS = new String[][]{
         {"Body3", "drogon3", "Neck"},
@@ -38,6 +39,9 @@ public final class VhagarRig {
         addRot(m, "Neck", 1.2F * breathe * ground * awake, sway * ground * awake, 0.0F);
         addRot(m, "Neck2", 0.8F * breathe * ground * awake, 0.7F * sway * ground * awake, 0.0F);
         addRot(m, "Neck4", -0.6F * breathe * ground * awake, 0.4F * sway * ground * awake, 0.0F);
+        // the shared sleep pose lays her long neck so low that her deep lower jaw sank into the ground: lift the
+        // middle of the neck a little while she sleeps, so the jaw rests on the ground instead
+        addRot(m, "Neck2", -SLEEP_NECK_LIFT * sleep, 0.0F, 0.0F);
 
         for (int i = 0; i < DEWLAPS.length; i++) {
             ModelBone dew = m.bone(DEWLAPS[i]);
