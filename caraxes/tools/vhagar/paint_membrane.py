@@ -2,9 +2,9 @@
 """Paint Vhagar's wing membrane, traced from the concept art: old, scarred and torn.
 
 The mod maps the membrane texture as a top-down projection of the wing's rest pose, so the texture is painted as a
-map of the spread left wing. Khaki-olive skin over the arm and the inner wing, green along the bones, and between the
-fingers the membrane deepens from dark maroon at the knuckle through salmon-orange to a pale peach trailing edge,
-with radial fibres and veins. Holes with scarred rims, healed patches, slits and a ragged trailing edge are cut into
+map of the spread left wing. Dusty grey-brown skin over the arm and the inner wing, dark olive along the bones, and
+between the fingers the leather warms from a deep brown at the knuckle through rust to a muted tan trailing edge
+(the show's colours: old, dark and weathered), with radial fibres and veins. Holes with scarred rims, healed patches, slits and a ragged trailing edge are cut into
 the alpha (the membrane renders with alpha cutout).
 
 usage: paint_membrane.py <rest dump.json> <layout.json> <geometry scale> <out.png>
@@ -143,18 +143,18 @@ def main():
 
     # ---- colour ----
     warp = fbm(p3 / 30.0, 3, 501) - 0.5
-    khaki = ramp([(0.0, (124, 118, 76)), (0.35, (148, 134, 90)), (0.7, (170, 152, 106)), (1.0, (184, 164, 116))],
+    khaki = ramp([(0.0, (82, 74, 56)), (0.35, (100, 90, 68)), (0.7, (118, 104, 80)), (1.0, (130, 114, 88))],
                  np.clip(dbone / 40.0 + 0.3 * warp, 0, 1))
-    hot = ramp([(0.0, (78, 30, 22)), (0.18, (118, 42, 28)), (0.45, (186, 88, 50)), (0.72, (214, 132, 80)),
-                (0.9, (222, 170, 112)), (1.0, (226, 190, 136))], np.clip(span + 0.12 * warp, 0, 1))
+    hot = ramp([(0.0, (50, 32, 26)), (0.18, (68, 40, 30)), (0.45, (98, 62, 42)), (0.72, (122, 86, 60)),
+                (0.9, (138, 106, 78)), (1.0, (146, 118, 90))], np.clip(span + 0.12 * warp, 0, 1))
     # between the fingers the membrane glows warm; the leading panel and the inner wing stay khaki
-    warmth = np.where(inner, 0.1, np.where(ang > yaws[1], 0.38, 0.95))
+    warmth = np.where(inner, 0.1, np.where(ang > yaws[1], 0.35, 0.85))
     warmth = warmth * smooth(4.0, 22.0, dbone)
     col = mix(khaki, hot, np.clip(warmth + 0.15 * warp, 0, 1))
     # green along the bones
-    col = mix(col, np.array([70, 86, 50.0]), 0.8 * smooth(5.5, 1.5, dbone))
+    col = mix(col, np.array([52, 52, 38.0]), 0.8 * smooth(5.5, 1.5, dbone))
     # the finger panels darken to a deep red along the bones and toward the knuckle (concept art)
-    col = mix(col, np.array([92, 34, 24.0]), 0.45 * np.where(inner | (ang > yaws[1]), 0.0, 1.0)
+    col = mix(col, np.array([56, 36, 28.0]), 0.45 * np.where(inner | (ang > yaws[1]), 0.0, 1.0)
               * smooth(16.0, 5.0, dbone) * smooth(0.9, 0.3, span))
     # radial fibres from the knuckle (and from the arm in the inner wing) + mottling
     fore = (KNUCKLE - ELBOW) / np.linalg.norm(KNUCKLE - ELBOW)
@@ -173,10 +173,10 @@ def main():
     col = mix(col, col * np.array([0.7, 0.58, 0.55]), 0.35 * vein)
     # pale flecks
     fl = vnoise(np.c_[px * 0.35, pz * 0.9, np.zeros(n)], 505)
-    col = mix(col, np.array([222, 206, 170.0]), 0.6 * smooth(0.95, 0.98, fl))
+    col = mix(col, np.array([150, 136, 110.0]), 0.4 * smooth(0.95, 0.98, fl))
     # pale ragged rim along the trailing edge
     rim = smooth(4.5, 1.0, dtrail) * (dtrail > -1)
-    col = mix(col, np.array([214, 190, 146.0]) * (0.9 + 0.2 * fib[:, None]), 0.65 * rim)
+    col = mix(col, np.array([142, 124, 96.0]) * (0.9 + 0.2 * fib[:, None]), 0.5 * rim)
 
     alpha = np.ones(n)
     # ragged trailing edge
@@ -208,7 +208,7 @@ def main():
         col = mix(col, col * np.array([0.5, 0.33, 0.28]), 0.8 * scar)
         if healed:
             patch = smooth(wob, wob * 0.55, dh)
-            col = mix(col, np.array([104, 50, 38.0]) * (0.8 + 0.4 * fib[:, None]), 0.85 * patch)
+            col = mix(col, np.array([68, 46, 36.0]) * (0.8 + 0.4 * fib[:, None]), 0.85 * patch)
         else:
             alpha = np.where(dh < wob, 0.0, alpha)
             nhole += 1
@@ -250,7 +250,7 @@ def main():
     img[m, :3] = rgb
     img[m, 3] = (alpha * 255).astype(np.uint8)
     # everything outside: membrane colour, transparent
-    img[~m, :3] = np.array([150, 120, 90], np.uint8)
+    img[~m, :3] = np.array([110, 90, 68], np.uint8)
     Image.fromarray(img).save(out)
     print('wrote', out, 'coverage px', int(cov.sum()))
 

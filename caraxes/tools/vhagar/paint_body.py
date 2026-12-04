@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Paint Vhagar's body texture (an original design) from the model's own rest pose.
+"""Paint Vhagar's body texture (an original design in the show's colours) from the model's own rest pose.
 
 Every texel of the per-face UV atlas is mapped back to its 3D rest position with a PoseDump of the real renderer, so
 all patterns are painted in 3D and run continuously across cube faces: osteoderm plates along the back, pebbly scales
 on the flanks, transverse scutes on the belly, deep wrinkles in the loose throat skin, old scars, the teeth, the
-eyes, horn claws and the silver cheek spines.
+eyes, horn claws and the ivory cheek spines. The face gets bony ridges, nodules, nostrils, deep eye sockets, labial
+scales, skin folds and scars.
 
 usage: paint_body.py <rest dump.json> <layout.json> <geometry scale> <out.png>
 """
@@ -218,20 +219,23 @@ def main():
     warp = fbm(P / 22.0, 3, 5) - 0.5
     dors = np.clip(dors + 0.16 * warp, 0, 1)
 
-    # ---- base colours: deep moss back, olive flanks, aged khaki to pale cream belly ----
-    base = ramp([(0.0, (196, 182, 144)), (0.2, (180, 164, 122)), (0.36, (142, 132, 90)), (0.5, (104, 106, 64)),
-                 (0.64, (78, 88, 50)), (0.8, (58, 70, 40)), (1.0, (42, 52, 31))], dors)
-    # broad mottling: dark green-brown blotches and bronze-warm patches of age
+    # ---- base colours (the show's Vhagar): near-black grey-olive along the spine, dark olive-bronze flanks, a
+    # dusty khaki-taupe underside; nothing bright, nothing saturated ----
+    base = ramp([(0.0, (136, 130, 110)), (0.18, (124, 118, 96)), (0.33, (104, 102, 78)), (0.48, (84, 86, 62)),
+                 (0.62, (68, 74, 53)), (0.78, (54, 61, 45)), (1.0, (42, 48, 38))], dors)
+    # broad mottling: dark brown-olive blotches, faint moss-green patches and bronze patches of age
     blot = fbm(P / 26.0 + 3.1, 4, 11)
     dark = smooth(0.55, 0.72, blot) * smooth(0.35, 0.6, dors)
-    base = mix(base, base * np.array([0.62, 0.66, 0.6]), dark)
+    base = mix(base, base * np.array([0.7, 0.68, 0.64]), dark)
+    moss = smooth(0.6, 0.78, fbm(P / 18.0 + 1.9, 3, 31)) * smooth(0.4, 0.7, dors)
+    base = mix(base, base * np.array([0.92, 1.08, 0.86]), 0.5 * moss)
     warm = smooth(0.58, 0.8, fbm(P / 40.0 + 7.7, 3, 23))
-    base = mix(base, base * np.array([1.1, 0.98, 0.82]), 0.45 * warm)
+    base = mix(base, base * np.array([1.14, 1.0, 0.8]), 0.5 * warm)
 
     # ---- scales: three Voronoi layers blended by region ----
     size_big = 6.5
     w_big = smooth(0.62, 0.85, dors) * (trunk & ~is_head & ~is_dew) * np.clip(1.0 - (z - 200) / 140.0, 0, 1)
-    w_small = np.clip(is_head * 1.0 + is_wing * 0.8 + np.char.startswith(bone, 'cheek') + is_leg * 0.45
+    w_small = np.clip(is_head * 0.6 + is_wing * 0.8 + np.char.startswith(bone, 'cheek') + is_leg * 0.45
                       + is_tail * np.clip((z - 250) / 120.0, 0, 1), 0, 1)
     w_med = np.clip(1.0 - w_big - w_small, 0, 1)
     crease = np.zeros(n)
@@ -254,18 +258,19 @@ def main():
     crease = mix(crease, scute, belly)
     cell = np.where(belly > 0.5, hashf(np.floor((z + 0.6 * np.sin(x / 7.0)) / 4.6), np.floor(x / 7.0), np.full(n, 9)), cell)
 
-    col = base * (0.9 + 0.2 * cell)[:, None]
-    # every scale is slightly domed; the big dorsal plates catch the light along a keel; crevices go dark
-    col = col * (0.84 + 0.24 * inner * (1 - belly))[:, None]
+    # the scales stay quiet (colour first): a little variation per scale, faint crevices; only the big osteoderm
+    # plates along the back read clearly
+    col = base * (0.94 + 0.12 * cell)[:, None]
+    col = col * (0.9 + 0.14 * inner * (1 - belly))[:, None]
     plate = w_big * inner
-    col = mix(col, col * np.array([1.25, 1.28, 1.15]), 0.5 * plate)
-    col = mix(col, col * 0.5, 0.7 * crease)
+    col = mix(col, col * np.array([1.2, 1.2, 1.1]), 0.45 * plate)
+    col = mix(col, col * 0.6, (0.25 + 0.35 * w_big + 0.15 * belly) * crease)
 
     # ---- pale spots in a loose row along the side of neck and back (and on the head plates) ----
     f1s, _, cids = voronoi(P / 9.0, 404, 0.7)
     spot_zone = (smooth(0.55, 0.68, dors) * smooth(0.95, 0.8, dors) * trunk) + is_head * smooth(0.45, 0.7, dors)
     spot = (cids < 0.33) * (1.0 - smooth(0.1, 0.17, f1s)) * np.clip(spot_zone, 0, 1)
-    col = mix(col, np.array([188, 176, 120.0]) * (0.9 + 0.2 * cids[:, None]), 0.8 * spot)
+    col = mix(col, np.array([118, 108, 82.0]) * (0.9 + 0.2 * cids[:, None]), 0.35 * spot)
 
     # ---- wrinkles: rings around the neck, sagging folds in the throat skin, creases at the joints ----
     wn = fbm(P / 9.0, 3, 55)
@@ -296,7 +301,7 @@ def main():
         core = smooth(wv, wv * 0.3, d)
         rim = smooth(wv * 2.2, wv, d) * (1 - core)
         col = mix(col, col * 0.7, 0.6 * rim)
-        col = mix(col, np.array([170, 148, 122.0]) * (0.9 + 0.15 * vnoise(P / 1.5, 78))[:, None], 0.85 * core)
+        col = mix(col, np.array([140, 128, 108.0]) * (0.9 + 0.15 * vnoise(P / 1.5, 78))[:, None], 0.8 * core)
     # an old raking wound across her left shoulder: three long healed gashes (x is down-weighted so the strokes
     # follow the curve of the flank)
     W3 = np.array([0.3, 1.0, 1.0])
@@ -308,7 +313,7 @@ def main():
         core = smooth(wv, wv * 0.3, d) * on
         rim = smooth(wv * 2.4, wv, d) * (1 - core) * on
         col = mix(col, col * 0.68, 0.6 * rim)
-        col = mix(col, np.array([150, 136, 108.0]) * (0.9 + 0.15 * vnoise(P / 1.5, 82 + k))[:, None], 0.8 * core)
+        col = mix(col, np.array([132, 120, 98.0]) * (0.9 + 0.15 * vnoise(P / 1.5, 82 + k))[:, None], 0.8 * core)
 
     # ---- fine grime / weathering ----
     grime = vnoise(P * 1.3, 88) * 0.5 + vnoise(P * 2.9, 89) * 0.5
@@ -317,22 +322,137 @@ def main():
     dirt = smooth(30, 2, y) * (is_leg | (tag == 'claw'))
     col = mix(col, np.array([70, 60, 46.0]), 0.5 * dirt)
 
-    # ---- head details ----
+    # ---- face: a craggy, heavily lined old head (the show's Vhagar as the reference, not a copy) ----
     head = bone == 'drogon2'
     jaw = bone == 'jaw'
-    lip = (head | jaw) * (np.abs(N[:, 1]) < 0.6) * smooth(1.6, 0.4, np.abs(y - 76.5)) * (z < -306)
-    col = mix(col, np.array([34, 28, 22.0]), 0.85 * lip)
+    F = head | jaw | (bone == 'Neck4')
+    fi = np.nonzero(F)[0]
+    fp = P[fi]
+    fn = N[fi]
+    fh = head[fi]
+    fj = jaw[fi]
+    fc = cube[fi]
+    fx, fy, fz = fp[:, 0], fp[:, 1], fp[:, 2]
+    dl = fy - 76.5                     # height above the lip line
+    side = np.abs(fn[:, 0]) > 0.3
+    fcol = col[fi]
+
+    # a darker mask over the top of the head and the snout; warm bronze over the cheeks
+    mask = smooth(10.0, 24.0, dl) * (fz < -296)
+    fcol = mix(fcol, fcol * np.array([0.88, 0.88, 0.86]), 0.5 * mask)
+    cheek = (fh | fj) * smooth(0.3, 0.8, np.abs(fn[:, 0])) * smooth(1.0, 8.0, dl) * smooth(24.0, 14.0, dl)
+    fcol = mix(fcol, fcol * np.array([1.14, 1.0, 0.8]), 0.35 * cheek)
+
+    # cracked-leather lines all over the face
+    rn = np.abs(fbm(fp / 3.5 * np.array([1.0, 1.6, 0.6]), 3, 570) - 0.5)
+    fcol = mix(fcol, fcol * 0.6, 0.5 * (fh | fj) * smooth(0.035, 0.0, rn))
+
+    # two bony ridges along the top of the snout, from the nostrils back to the brows, with a groove beside each
+    topf = fh & (fn[:, 1] > 0.4) & (fz < -312)
     for sx in (-1, 1):
-        dn = np.linalg.norm((P - np.array([sx * 3.6, 103.0, -350.0])) * np.array([1.0, 0.6, 0.55]), axis=1)
-        col = mix(col, np.array([18, 15, 12.0]), (head * (N[:, 1] > 0.3) * smooth(1.6, 0.9, dn)))
-        de = np.linalg.norm((P - np.array([sx * 14.0, 92.5, -327.5])) * np.array([0.5, 1.0, 0.8]), axis=1)
-        col = mix(col, col * 0.55, 0.6 * head * smooth(7.0, 3.0, de))
-    brow = head & np.isin(cube, [8, 9, 10, 11])
-    col = np.where(brow[:, None], col * np.array([0.82, 0.84, 0.8]), col)
+        dr = np.abs(fx - sx * (4.2 + 0.06 * (fz + 355.0)))
+        ridge = topf * smooth(1.5, 0.4, dr)
+        groove = topf * smooth(3.2, 1.8, dr) * (1.0 - smooth(1.5, 0.4, dr))
+        fcol = mix(fcol, fcol * np.array([1.3, 1.28, 1.18]), 0.55 * ridge)
+        fcol = mix(fcol, fcol * 0.6, 0.55 * groove)
+
+    # bony nodules (osteoderm knobs) over the skull, the brows, the horn plates and the jaw plates
+    kz = fh * smooth(0.35, 0.7, fn[:, 1]) * (fz < -300) + fh * np.isin(fc, [8, 9, 10, 11]) + fj * np.isin(fc, [7, 8])
+    kz = np.clip(kz, 0, 1) * (tag[fi] == 'skin')
+    km = kz > 0.01
+    if km.any():
+        f1n, _, cidn = voronoi(fp[km] / 2.3, 515, 0.8)
+        knob = np.zeros(len(fi))
+        rim = np.zeros(len(fi))
+        knob[km] = (cidn < 0.55) * smooth(0.6, 0.2, f1n)
+        rim[km] = (cidn < 0.55) * smooth(0.45, 0.62, f1n) * smooth(0.85, 0.66, f1n)
+        fcol = mix(fcol, fcol * 0.6, 0.7 * kz * rim)
+        fcol = mix(fcol, mix(fcol * 1.3, np.array([140, 130, 104.0]), 0.25), 0.6 * kz * knob)
+
+    # nostrils: slanted slits on top of the snout tip, dark inside, with a raised rim
+    ca, sa = math.cos(math.radians(25.0)), math.sin(math.radians(25.0))
+    for sx in (-1, 1):
+        r = fp - np.array([sx * 3.4, 102.6, -351.5])
+        u = r[:, 0] * ca - sx * r[:, 2] * sa
+        w = sx * r[:, 0] * sa + r[:, 2] * ca
+        dn = np.sqrt((u / 1.15) ** 2 + (w / 2.4) ** 2 + (r[:, 1] / 1.5) ** 2)
+        on = fh & (fn[:, 1] > 0.3)
+        inner_n = on * smooth(1.0, 0.72, dn)
+        rim_n = on * smooth(1.8, 1.15, dn) * (1.0 - inner_n)
+        fcol = mix(fcol, fcol * 1.35, 0.7 * rim_n)
+        fcol = mix(fcol, np.array([14, 11, 9.0]), 0.95 * inner_n)
+
+    # deep eye sockets under heavy brows, with folds of skin ringing the eye and creases running back from it
+    for sx in (-1, 1):
+        rel = fp - np.array([sx * 14.0, 92.5, -327.5])
+        de = np.sqrt((rel[:, 0] * 0.5) ** 2 + rel[:, 1] ** 2 + (rel[:, 2] * 0.75) ** 2)
+        socket = fh * smooth(8.5, 3.2, de)
+        fcol = mix(fcol, fcol * 0.5, 0.65 * socket)
+        ang = np.arctan2(rel[:, 1], rel[:, 2])
+        rays = 0.5 + 0.5 * np.sin(ang * 11.0 + 2.5 * fbm(fp / 4.0, 2, 520 + sx))
+        rings = 0.5 + 0.5 * np.sin(de * 1.7 + 1.5 * fbm(fp / 5.0, 2, 523))
+        zone = (fh | fj) * smooth(3.8, 6.0, de) * smooth(16.0, 8.0, de)
+        lines = np.maximum(smooth(0.8, 0.97, rays) * smooth(-2.0, 4.0, rel[:, 2]), smooth(0.86, 0.98, rings))
+        fcol = mix(fcol, fcol * 0.55, 0.6 * zone * lines)
+    brow = fh & np.isin(fc, [8, 11])
+    fcol = np.where((brow & (fn[:, 1] < -0.3))[:, None], fcol * 0.4, fcol)
+    fcol = mix(fcol, fcol * np.array([1.25, 1.22, 1.12]), 0.5 * (brow & (fn[:, 1] > 0.3)))
+    # the horn plates behind the eyes: dark horn, worn paler along the top
+    horn = fh & np.isin(fc, [9, 10])
+    hr = np.clip((fy - 86.0) / 28.0, 0, 1)
+    hc = mix(fcol * 0.8, np.array([118, 108, 84.0]) * (0.85 + 0.3 * vnoise(fp * 0.7, 530))[:, None], 0.45 * smooth(0.55, 1.0, hr))
+    fcol = np.where(horn[:, None], hc, fcol)
+
+    # lips: a row of labial scales along each jaw, then the dark lip line between them
+    lipf = (fh | fj) & (np.abs(fn[:, 1]) < 0.6) & (fz < -304)
+    upper = lipf & fh & (dl > 0) & (dl < 4.2)
+    lower = lipf & fj & (dl < 0) & (dl > -4.6)
+    zc = (fz + 0.4 * np.sign(fx)) / 2.6
+    seam = smooth(0.4, 0.5, np.abs(zc % 1.0 - 0.5))
+    lab = np.array([108, 98, 78.0]) * (0.88 + 0.2 * hashf(np.floor(zc), np.sign(fx), np.full(len(fi), 7)))[:, None]
+    lab = mix(lab, fcol, 0.35)
+    fcol = np.where((upper | lower)[:, None], mix(lab, fcol * 0.45, seam), fcol)
+    fcol = np.where(((upper & (dl > 3.6)) | (lower & (dl < -4.0)))[:, None], fcol * 0.6, fcol)
+    lip = (fh | fj) * (np.abs(fn[:, 1]) < 0.6) * smooth(1.0, 0.3, np.abs(dl)) * (fz < -304)
+    fcol = mix(fcol, np.array([26, 20, 16.0]), 0.9 * lip)
+
+    # folds of loose skin fanning back from the corner of the mouth
+    for sx in (-1, 1):
+        rc = fp - np.array([sx * 14.0, 76.5, -306.0])
+        dc = np.sqrt(rc[:, 1] ** 2 + rc[:, 2] ** 2)
+        fold = 0.5 + 0.5 * np.sin(dc * 1.3 + 1.2 * fbm(fp / 5.0, 2, 540))
+        zone = (sx * fn[:, 0] > 0.3) * smooth(3.0, 6.0, dc) * smooth(18.0, 9.0, dc) * smooth(-4.0, 2.0, rc[:, 2])
+        fcol = mix(fcol, fcol * 0.5, 0.75 * zone * smooth(0.8, 0.96, fold))
+
+    # pleated skin under the jaw and down the throat pouch
+    under = fj & ((fn[:, 1] < -0.4) | (fc == 3))
+    pleat = 0.5 + 0.5 * np.sin(fz / 2.4 + 0.7 * np.sin(fx / 3.0) + 1.3 * fbm(fp / 6.0, 2, 550))
+    fcol = mix(fcol, fcol * 0.55, 0.6 * under * smooth(0.78, 0.95, pleat))
+    fcol = mix(fcol, fcol * 1.1, 0.3 * under * smooth(0.4, 0.1, pleat))
+
+    # faint dark bands running back from behind the eyes down the side of the head
+    bz = ((fh & ((fc == 1) | (np.isin(fc, [4, 12]) & (fz > -330)))) | (bone[fi] == 'Neck4')) & side
+    sv = (fy - 0.32 * (fz + 330.0)) / 4.5 + 0.8 * fbm(fp / 10.0, 2, 560)
+    band = smooth(0.75, 0.92, 0.5 + 0.5 * np.sin(sv * math.pi)) * smooth(0.42, 0.65, fbm(fp / 7.0, 2, 561))
+    fcol = mix(fcol, fcol * 0.65, 0.5 * bz * band)
+
+    # old battle scars across the face
+    for a, b, wdt in (((7.0, 102.6, -348.0), (-3.0, 102.6, -326.0), 0.9), ((-6.8, 100.0, -344.0), (-7.4, 86.0, -333.0), 0.7),
+                      ((15.5, 104.0, -324.0), (16.6, 92.0, -312.0), 0.8), ((-14.6, 71.0, -346.0), (-15.2, 82.0, -330.0), 0.7)):
+        d, t = seg_dist(fp, a, b)
+        wv = wdt * (0.6 + 0.8 * np.sin(math.pi * t)) * (0.85 + 0.3 * vnoise(fp / 3.0, 580))
+        core = smooth(wv, wv * 0.3, d) * (fh | fj)
+        srim = smooth(wv * 2.2, wv, d) * (1.0 - core) * (fh | fj)
+        fcol = mix(fcol, fcol * 0.65, 0.6 * srim)
+        fcol = mix(fcol, np.array([138, 126, 106.0]), 0.75 * core)
+    col[fi] = fcol
     # palate and mouth floor (seen when she opens her jaws)
-    mouth_in = (head & (N[:, 1] < -0.6) & (z < -300)) | (jaw & (N[:, 1] > 0.6))
+    # (the angled side cubes of the snout show a sliver of their underside: that stays a dark gum line)
+    sliver = (head & np.isin(cube, [4, 12]) & (N[:, 1] < -0.6)) | (jaw & np.isin(cube, [4, 9]) & (N[:, 1] > 0.6))
+    col = np.where(sliver[:, None], np.array([30, 24, 19.0]), col)
+    mouth_in = (head & np.isin(cube, [0, 2]) & (N[:, 1] < -0.6) & (z < -300)) | (jaw & np.isin(cube, [0, 1]) & (N[:, 1] > 0.6))
     gum_side = np.zeros(n, bool)
-    mcol = np.array([96, 40, 38.0]) * (0.75 + 0.35 * vnoise(P / 2.0, 91))[:, None]
+    mcol = np.array([80, 40, 36.0]) * (0.75 + 0.35 * vnoise(P / 2.0, 91))[:, None]
     ridges = 0.5 + 0.5 * np.sin(2 * math.pi * z / 3.0)
     mcol = mix(mcol, mcol * 0.7, 0.5 * ridges * head)
     col = np.where((mouth_in | gum_side)[:, None], mcol, col)
@@ -365,8 +485,8 @@ def main():
         u = (z + 327.5) / 3.7
         v = (y - 92.5) / 2.35
         r = np.sqrt(u * u + v * v)
-        iris = np.array([236, 172, 46.0]) * (0.75 + 0.45 * vnoise(np.c_[np.arctan2(v, u) * 6, r * 3, z * 0], 95))[:, None]
-        iris = mix(iris, np.array([120, 60, 14.0]), smooth(0.5, 1.0, r))
+        iris = np.array([222, 180, 52.0]) * (0.75 + 0.45 * vnoise(np.c_[np.arctan2(v, u) * 6, r * 3, z * 0], 95))[:, None]
+        iris = mix(iris, np.array([96, 82, 20.0]), smooth(0.45, 1.0, r))
         pupil = smooth(0.32, 0.18, np.abs(u) / np.maximum(0.05, 1.0 - v * v) ** 0.5) * (r < 1.0)
         ecol = mix(iris, np.array([8, 6, 4.0]), pupil)
         ecol = mix(ecol, np.array([30, 24, 16.0]), smooth(0.92, 1.08, r))
@@ -377,12 +497,12 @@ def main():
         v = (y - 92.5) / 2.5
         col = np.where(lid[:, None], mix(col, col * 0.45, smooth(0.25, 0.0, np.abs(v + 0.1))), col)
 
-    # ---- silver cheek spines ----
+    # ---- ivory cheek spines (the tag keeps its old name) ----
     silver = tag == 'silver'
     if silver.any():
         t = np.clip((z + 318.0) / 30.0, 0, 1)
         streak = vnoise(np.c_[x * 2.2, y * 2.2, z * 0.25], 97)
-        sc = ramp([(0.0, (92, 98, 104)), (0.35, (150, 157, 164)), (0.8, (196, 202, 208)), (1.0, (222, 226, 230))], t)
+        sc = ramp([(0.0, (70, 62, 48)), (0.35, (138, 126, 100)), (0.8, (190, 180, 150)), (1.0, (210, 202, 176))], t)
         sc = sc * (0.86 + 0.22 * streak)[:, None]
         sc = sc * (0.82 + 0.3 * np.clip(N[:, 1] * 0.5 + 0.5, 0, 1))[:, None]
         col = np.where(silver[:, None], sc, col)
@@ -396,9 +516,9 @@ def main():
         cc = mix(cc, np.array([104, 92, 72.0]), 0.35 * smooth(0.6, 1.0, hstreak))
         col = np.where(claw[:, None], cc, col)
     if spike.any():
-        sp = np.array([56, 52, 38.0]) * (0.8 + 0.4 * hstreak)[:, None]
+        sp = np.array([46, 42, 33.0]) * (0.8 + 0.4 * hstreak)[:, None]
         rel = np.clip((y - (top[zb] - 4.0)) / 10.0, 0, 1)
-        sp = mix(sp, np.array([128, 116, 86.0]), 0.7 * rel)
+        sp = mix(sp, np.array([150, 138, 108.0]), 0.7 * rel)
         col = np.where(spike[:, None], sp, col)
 
     # ---- write the atlas, bleeding colour into the padding ----
