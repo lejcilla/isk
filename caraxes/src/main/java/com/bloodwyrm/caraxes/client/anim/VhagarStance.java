@@ -48,7 +48,10 @@ final class VhagarStance {
         // sitting she lies on her belly: the planter lets go of the feet, so keep them on the ground here
         float sit = clamp01(st.layerWeight("sit"));
         float hind = s * Math.max(st.limbEngage(false), sit);
-        float front = s * Math.max(st.limbEngage(true), sit);
+        // the wing-arms only reach down while the wings are folded (standing, walking, sitting); the forced landing
+        // animation spreads them, and pulling a spread wing down would bury the fingers
+        float folded = clamp01(st.layerWeight("idle") + st.layerWeight("walk") + sit);
+        float front = s * Math.max(st.limbEngage(true), sit) * folded;
 
         // hind legs: back to her own standing leg, then down onto the ground
         for (String side : SIDES) {
