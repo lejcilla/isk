@@ -30,7 +30,7 @@ import java.util.Map;
  * Offline pose dump for the preview renderer: runs the mod's own animator, wing shape and wing membrane code on a
  * dragon profile and writes every emitted quad (model space, blocks) with its UVs as JSON.
  *
- * usage: PoseDump <resources dir> <profile> <state> <seconds> <out.json>
+ * usage: PoseDump <resources dir> <profile> <state> <seconds> <out.json>  (-Djaw=degrees opens the mouth)
  *   state: rest | idle | walk | air | glide | hover | sleep | fire
  */
 public final class PoseDump {
@@ -105,6 +105,10 @@ public final class PoseDump {
             VhagarWings.begin();
         }
         LegTuck.apply(st, model);
+        if (System.getProperty("jaw") != null) {
+            ModelBone jawBone = model.bone("jaw");
+            if (jawBone != null) jawBone.rotX += (float) Math.toRadians(Double.parseDouble(System.getProperty("jaw")));
+        }
         ModelBone torso = model.bone("drogon3");
         if (torso != null) {
             org.joml.Matrix4f sm = new org.joml.Matrix4f().scale(2.0F);
