@@ -68,6 +68,8 @@ public final class VhagarRig {
             float stretch = 1.0F + 0.035F * Math.max(0.0F, swingAir / 9.0F) * flap;
             dew.scaleY = stretch;
         }
+
+        VhagarStance.apply(m, st);
     }
 
     private static void addRot(BedrockModel m, String name, float x, float y, float z) {

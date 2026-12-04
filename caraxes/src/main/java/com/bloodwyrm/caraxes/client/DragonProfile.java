@@ -46,7 +46,7 @@ public final class DragonProfile {
     public static final DragonProfile VHAGAR = new DragonProfile("vhagar", "vhagar", "vhagar", "vhagar_wing_membrane")
         .scale(1.0F, 2.6F)
         .shadow(5.0F)
-        .wing(262.0F, 136.0F, -160.0F, 252.0F, 129.0F, -215.0F)
+        .wing(262.0F, 130.0F, -160.0F, 252.0F, 125.0F, -216.0F)
         .legs(28.0F, 0.0F, 40.0F, -14.0F, 28.0F, 40.0F, -14.0F)
         .head(66.0F, -345.0F, 80.0F, -352.0F)
         .seat(162.2F, -118.0F)
