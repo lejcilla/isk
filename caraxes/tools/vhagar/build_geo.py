@@ -22,6 +22,7 @@ from geomath import Geo, affine, b_vec, box_corners, euler_from, j_rot, j_vec, r
 TEX = 2048
 DENSITY = 2.6      # texels per model unit (shrunk automatically until the atlas fits)
 PAD = 2
+KEEL_TRIM = 18      # model units taken off the bottom of the chest keel
 
 
 class Builder:
@@ -117,7 +118,11 @@ def build(src_path):
     B.bone('Body3', None, [0, 125, -85])
     B.bone('drogon3', 'Body3', [0, 135, -110])
     B.src_cube('drogon3', 'Body', 0)
-    B.src_cube('drogon3', 'Body', 1)
+    keel = B.src_cube('drogon3', 'Body', 1)
+    # the chest keel hung down almost to the grass when she walks: take KEEL_TRIM units off its bottom (it turns
+    # about its own pivot, so the top stays where it was)
+    keel['origin'] = [keel['origin'][0], round(keel['origin'][1] + KEEL_TRIM, 5), keel['origin'][2]]
+    keel['size'] = [keel['size'][0], keel['size'][1] - KEEL_TRIM, keel['size'][2]]
 
     # ---- neck and head -------------------------------------------------------------------------------------
     B.bone('Neck', 'drogon3', [0, 140, -160])
