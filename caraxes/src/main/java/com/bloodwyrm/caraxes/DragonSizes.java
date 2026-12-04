@@ -1,6 +1,8 @@
 package com.bloodwyrm.caraxes;
 
 import com.bloodwyrm.caraxes.extra.ExtraDragons;
+import com.bloodwyrm.caraxes.hotd.HotdDragon;
+import com.bloodwyrm.caraxes.hotd.HotdDragons;
 import com.bloodwyrm.caraxes.titans.MeleysDragon;
 import com.bloodwyrm.caraxes.titans.VhagarDragon;
 import net.minecraft.world.entity.Entity;
@@ -52,7 +54,8 @@ public final class DragonSizes {
                 case "vhagar":
                     return 1.9F;
                 default:
-                    return 1.0F;
+                    HotdDragon hotd = HotdDragons.get(var0);
+                    return hotd != null ? hotd.hitbox() : 1.0F;
             }
         }
     }
@@ -87,7 +90,8 @@ public final class DragonSizes {
                 case "vhagar":
                     return 6.2;
                 default:
-                    return 1.0;
+                    HotdDragon hotd = HotdDragons.get(var0);
+                    return hotd != null ? hotd.seat() : 1.0;
             }
         }
     }
@@ -114,7 +118,8 @@ public final class DragonSizes {
                 case "vhagar":
                     return 4.2;
                 default:
-                    return 1.0;
+                    HotdDragon hotd = HotdDragons.get(var0);
+                    return hotd != null ? hotd.mouthForward() : 1.0;
             }
         }
     }
@@ -141,7 +146,8 @@ public final class DragonSizes {
                 case "vhagar":
                     return 3.0;
                 default:
-                    return 1.0;
+                    HotdDragon hotd = HotdDragons.get(var0);
+                    return hotd != null ? hotd.mouthUp() : 1.0;
             }
         }
     }
@@ -173,7 +179,12 @@ public final class DragonSizes {
                 return "meleys";
             }
 
-            return var0 == VhagarDragon.VHAGAR ? "vhagar" : "caraxes";
+            if (var0 == VhagarDragon.VHAGAR) {
+                return "vhagar";
+            }
+
+            String hotd = HotdDragons.nameOf(var0);
+            return hotd != null ? hotd : "caraxes";
         }
     }
 

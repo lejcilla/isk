@@ -4,10 +4,10 @@ license="All Rights Reserved (personal project; see README for asset credits)"
 
 [[mods]]
 modId="caraxes"
-version="0.18.0"
+version="0.19.0"
 displayName="Titans of the Wild"
 authors="Caraxes Mod Project"
-description='''Titans of the Wild: Caraxes the Blood Wyrm, Syrax, Drogon, Rhaegal, Viserion, Dreamfyre, Meleys the Red Queen and Vhagar, the oldest and largest of them all - all animated by the mod's own Java animation system. No GeckoLib or other library mods required.'''
+description='''Titans of the Wild: Caraxes the Blood Wyrm, Syrax, Drogon, Rhaegal, Viserion, Dreamfyre, Meleys the Red Queen and Vhagar, the oldest and largest of them all - plus the House of the Dragon dragons Arrax, Seasmoke, Vermax, Sunfyre, Moondancer, Tessarion, Vermithor, Silverwing, Sheepstealer, Grey Ghost, the Cannibal, Tyraxes, Morning, Stormcloud, Shrykos and Morghul, and the Conquest dragons Balerion and Meraxes (models and skins from Fire & Steel Dragons) - all animated by the mod's own Java animation system. No GeckoLib or other library mods required.'''
 
 [[dependencies.caraxes]]
     modId="forge"

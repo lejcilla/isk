@@ -2,6 +2,7 @@ package com.bloodwyrm.caraxes.client;
 
 import com.bloodwyrm.caraxes.DragonSizes;
 import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Vector3f;
 
@@ -55,7 +56,139 @@ public final class DragonProfile {
         .tuckLegs()
         .flight(0.6F, 1.12F, 1.6F, 1.0F)
         .rig(com.bloodwyrm.caraxes.client.anim.VhagarRig::apply);
-    public static final List<DragonProfile> ALL = List.of(CARAXES, SYRAX, DROGON, RHAEGAL, VISERION, DREAMFYRE, MELEYS, VHAGAR);
+    public static final DragonProfile ARRAX = hotd("arrax", 0.7F, 1.69F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(31.85F, -76.34F, 35.12F, -81.79F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile SEASMOKE = hotd("seasmoke", 1.05F, 2.6F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -72.67F, 33.65F, -78.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile VERMAX = hotd("vermax", 0.78F, 1.95F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(31.85F, -76.34F, 35.12F, -81.79F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile SUNFYRE = hotd("sunfyre", 1.04F, 2.6F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(29.78F, -76.84F, 35.12F, -82.29F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile MOONDANCER = hotd("moondancer", 0.63F, 1.56F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -72.67F, 33.65F, -78.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile TESSARION = hotd("tessarion", 0.9F, 2.21F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -70.67F, 33.65F, -76.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile VERMITHOR = hotd("vermithor", 2.12F, 5.2F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -70.67F, 33.65F, -76.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile SILVERWING = hotd("silverwing", 1.79F, 4.42F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -72.67F, 33.65F, -78.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile SHEEPSTEALER = hotd("sheepstealer", 1.15F, 2.86F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(29.72F, -74.34F, 35.12F, -79.79F)
+        .seat(43.6F, -4.82F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile GREY_GHOST = hotd("grey_ghost", 0.99F, 2.47F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(29.72F, -74.34F, 35.12F, -79.79F)
+        .seat(43.6F, -4.82F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile CANNIBAL = hotd("cannibal", 1.89F, 4.68F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -72.67F, 33.65F, -78.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile TYRAXES = hotd("tyraxes", 0.69F, 1.69F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -71.67F, 33.65F, -77.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile MORNING = hotd("morning", 0.48F, 1.17F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -70.67F, 33.65F, -76.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile STORMCLOUD = hotd("stormcloud", 0.58F, 1.43F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -70.67F, 33.65F, -76.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile SHRYKOS = hotd("shrykos", 0.64F, 1.56F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -70.67F, 33.65F, -76.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile MORGHUL = hotd("morghul", 0.63F, 1.56F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -72.67F, 33.65F, -78.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile BALERION = hotd("balerion", 4.21F, 10.4F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(28.38F, -72.67F, 33.65F, -78.12F)
+        .seat(43.4F, 1.06F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    public static final DragonProfile MERAXES = hotd("meraxes", 2.05F, 4.88F)
+        .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
+        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
+        .head(29.38F, -70.67F, 34.15F, -76.12F)
+        .seat(43.6F, -4.82F)
+        .flank(8.2F, 39.0F, 15.6F)
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    /** House of the Dragon and Conquest dragons (models and skins from Fire & Steel Dragons, 0.19.0). */
+    public static final List<DragonProfile> HOTD = List.of(
+        ARRAX, SEASMOKE, VERMAX, SUNFYRE, MOONDANCER, TESSARION, VERMITHOR, SILVERWING, SHEEPSTEALER, GREY_GHOST, CANNIBAL, TYRAXES, MORNING,
+        STORMCLOUD, SHRYKOS, MORGHUL, BALERION, MERAXES
+    );
+    public static final List<DragonProfile> ALL = Stream.concat(Stream.of(CARAXES, SYRAX, DROGON, RHAEGAL, VISERION, DREAMFYRE, MELEYS, VHAGAR), HOTD.stream())
+        .toList();
     public final String name;
     public final ResourceLocation geometry;
     public final ResourceLocation texture;
@@ -107,6 +240,21 @@ public final class DragonProfile {
             .tail(new float[][]{{56.0F, 43.0F}, {56.0F, 121.0F}, {56.0F, 207.0F}, {56.0F, 234.5F}, {56.0F, 262.0F}}, 11.6F, 8.6F, 5.1F, 2.6F, 16.0F)
             .eyes(DragonProfile.Eyes.OPEN_CLOSED)
             .tuckLegs();
+    }
+
+    /** A Fire & Steel dragon on the shared Caraxes skeleton (0.19.0). */
+    private static DragonProfile hotd(String name, float scale, float shadow) {
+        return new DragonProfile(name, name, name, name + "_wing_membrane").scale(scale, scale).shadow(shadow).eyes(DragonProfile.Eyes.LIDS).tuckLegs();
+    }
+
+    public static DragonProfile byName(String name) {
+        for (DragonProfile p : ALL) {
+            if (p.name.equals(name)) {
+                return p;
+            }
+        }
+
+        return null;
     }
 
     private DragonProfile scale(float geometry, float pose) {
