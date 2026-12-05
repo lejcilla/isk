@@ -11,3 +11,4 @@ run-data/
 bin/
 eclipse/
 dist/
+__pycache__/
