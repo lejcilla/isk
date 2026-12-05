@@ -1,11 +1,15 @@
 package com.bloodwyrm.caraxes.extra;
 
 import com.bloodwyrm.caraxes.entity.CaraxesEntity;
+import com.bloodwyrm.caraxes.hotd.HotdDragons;
 import com.bloodwyrm.caraxes.registry.ModParticles;
 import com.bloodwyrm.caraxes.titans.VhagarDragon;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.world.entity.EntityType;
+import org.joml.Vector3f;
 
 public final class FireColors {
     private FireColors() {
@@ -24,10 +28,27 @@ public final class FireColors {
                     var1 = ExtraDragons.VISERION_FLAME;
                 } else if (var2 == VhagarDragon.VHAGAR) {
                     var1 = VhagarDragon.VHAGAR_FLAME;
+                } else if (HotdDragons.isCannibal(var2) && HotdDragons.CANNIBAL_FLAME != null) {
+                    var1 = HotdDragons.CANNIBAL_FLAME;
                 }
             }
         }
 
         return (ParticleOptions)(var1 != null ? var1 : (ParticleOptions)ModParticles.DRAGON_FLAME.get());
+    }
+
+    /** Bright green-white sparks for the Cannibal's mouth (they drift on the air like the vanilla flame). */
+    private static final DustParticleOptions CANNIBAL_SPARK = new DustParticleOptions(new Vector3f(0.55F, 1.0F, 0.45F), 1.4F);
+    /** Glowing green embers thrown out of the Cannibal's fire, in place of the orange lava sparks. */
+    private static final DustParticleOptions CANNIBAL_EMBER = new DustParticleOptions(new Vector3f(0.18F, 0.95F, 0.2F), 2.2F);
+
+    /** Small flame at the mouth before and during the breath. */
+    public static ParticleOptions spark(CaraxesEntity d) {
+        return d != null && HotdDragons.isCannibal(d.getType()) ? CANNIBAL_SPARK : ParticleTypes.FLAME;
+    }
+
+    /** Embers thrown out along the fire. */
+    public static ParticleOptions ember(CaraxesEntity d) {
+        return d != null && HotdDragons.isCannibal(d.getType()) ? CANNIBAL_EMBER : ParticleTypes.LAVA;
     }
 }

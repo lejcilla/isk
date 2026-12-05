@@ -2,6 +2,7 @@ package com.bloodwyrm.caraxes.client;
 
 import com.bloodwyrm.caraxes.DragonSizes;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Vector3f;
@@ -126,13 +127,17 @@ public final class DragonProfile {
         .seat(43.6F, -4.82F)
         .flank(8.2F, 39.0F, 15.6F)
         .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
-    public static final DragonProfile CANNIBAL = hotd("cannibal", 1.89F, 4.68F)
+    /** Coal-black, older and bigger than Vermithor, second only to Vhagar: about 100 blocks from snout to tail. */
+    public static final DragonProfile CANNIBAL = hotd("cannibal", 2.5F, 6.2F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
         .head(28.38F, -72.67F, 33.65F, -78.12F)
         .seat(43.4F, 1.06F)
         .flank(8.2F, 39.0F, 15.6F)
-        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F)
+        // blinks (the eye shell over the head is the only cube of 'drogon'); eyes and throat glow green in the dark
+        .eyes(DragonProfile.Eyes.OVERLAY)
+        .glow("cannibal_glow", "drogon", "tongue", "tongue2");
     public static final DragonProfile TYRAXES = hotd("tyraxes", 0.69F, 1.69F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
@@ -209,6 +214,9 @@ public final class DragonProfile {
     public float[][] tailEnd = new float[0][];
     public float[] tailRadius = new float[0];
     public DragonProfile.Eyes eyes = DragonProfile.Eyes.LIDS;
+    /** Optional emissive texture drawn full-bright over {@link #glowBones} (same UV layout as {@link #texture}). */
+    public ResourceLocation glowTexture;
+    public Set<String> glowBones = Set.of();
     public boolean tuckLegsInFlight = false;
     /** Wingbeat frequency multiplier (below 1 = slower, heavier beats). */
     public float flapRate = 1.0F;
@@ -320,6 +328,12 @@ public final class DragonProfile {
 
     private DragonProfile eyes(DragonProfile.Eyes eyes) {
         this.eyes = eyes;
+        return this;
+    }
+
+    private DragonProfile glow(String texture, String... bones) {
+        this.glowTexture = new ResourceLocation("caraxes", "textures/entity/" + texture + ".png");
+        this.glowBones = Set.of(bones);
         return this;
     }
 

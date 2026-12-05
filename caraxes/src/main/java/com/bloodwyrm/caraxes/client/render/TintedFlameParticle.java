@@ -37,6 +37,20 @@ public class TintedFlameParticle extends DragonFlameParticle {
             {1.0F, 0.2F, 0.08F, 0.04F}
         }
     );
+    /**
+     * The Cannibal: a white-green core that burns out through vivid emerald and poison green into black-green smoke.
+     * Each entry: age (0..1), red, green, blue.
+     */
+    public static final TintedFlameParticle.Style CANNIBAL = new TintedFlameParticle.Style(
+        new float[][]{
+            {0.0F, 0.86F, 1.0F, 0.74F},
+            {0.1F, 0.52F, 1.0F, 0.36F},
+            {0.3F, 0.2F, 0.96F, 0.16F},
+            {0.55F, 0.08F, 0.72F, 0.1F},
+            {0.8F, 0.04F, 0.36F, 0.06F},
+            {1.0F, 0.03F, 0.12F, 0.04F}
+        }
+    );
     private final float[][] ramp;
     private final float brightness;
 

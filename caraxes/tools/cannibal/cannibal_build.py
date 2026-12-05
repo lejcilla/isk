@@ -1,0 +1,1055 @@
+#!/usr/bin/env python3
+"""Rebuild the Cannibal (caraxes:cannibal): his horns after the reference art, a heavier demon skull, a mane of
+spikes down the neck, a fanged grin, a coal-black repaint, glowing green eyes.
+
+usage: cannibal_build.py <orig.geo.json> <orig.png> <orig_membrane.png> <out_dir> [<map.json>]
+
+writes into <out_dir>: cannibal.geo.json, cannibal.png (2048 x 2048), cannibal_wing_membrane.png, cannibal_glow.png
+
+The geometry keeps texture_width/height 1024. The texture is stored at twice that size (2048 x 2048): the game
+maps UVs as a fraction of texture_width, so every old box keeps its look (each old texel becomes 2 x 2 pixels)
+and the new boxes get per-face UVs at up to 6 pixels per model unit, in half-texel steps. That is the detail on
+the horns: growth rings, grooves and wear along each horn, painted pixel by pixel from where it sits.
+
+Model space: Bedrock units, front = -z, up = +y. None of the head and neck bones are rotated in the rest pose, so
+every coordinate here is plain model space. The dragon's left side is +x; everything is built on the left side
+and mirrored.
+
+What it does
+  * removes the old horns, fins and the flat crest planes of the head (drogon2 cubes 0-16, 21-28), the flat
+    spike planes on the neck (Neck, Neck2, Neck4, neckfins1-3)
+  * adds bone to the skull (head bone drogon2): a back-of-skull crown, cheek and jaw-hinge masses, a heavy brow
+    ridge over a deep-set eye
+  * horns, measured on the side view (reference image 4, see refmap.py) with the spread taken from the front view
+    (reference image 1):
+      B  the great horns: grow from the back of the skull, sweep back over the neck, the tip hooks upward
+      K1 the cheek horns: grow from the cheek behind the eye, curve down and hook forward, a thick C
+      K2 the jaw horns: grow behind the jaw hinge, run straight back along the neck, tip lifts
+      K3 small horns under the cheek horns, pointing down and back
+      C  the chin tusks: twin horns on the front of the lower jaw, pointing forward and down (they move with it)
+      W  a dark horn over each eye, pointing back
+    Every horn is a smooth spline cut into short segments; each segment is three boxes turned 0, 30 and 60
+    degrees about the horn's axis (a twelve-sided star in section), all rotations exact (x, y, z)
+  * spikes: brow spikes; a mohawk crest traced blade by blade from reference image 4 on a bony keel along the top
+    of the head (pale and leaning forward over the snout, tall dark blades up to ~9 units behind the eyes); a mane
+    of three rows down the neck (tall middle row); a beard under the jaw and throat; pale frill spikes behind the
+    jaw. Crest and mane spikes are flat blades (broad from the side, thin from the front)
+  * fangs: a row of upper fangs hanging over the lower jaw and lower fangs rising outside the upper jaw
+  * repaints the body coal-black (fine scales in 3D, a little lighter on the belly plates), the membranes
+    black-charcoal, the claws dark with pale points, the eye a toxic green with a slit pupil; writes a glow
+    texture (eyes and the throat's green fire-glow) for the renderer's emissive pass
+"""
+import json
+import math
+import sys
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, __file__.rsplit('/', 1)[0])
+import georender as gr  # noqa: E402
+import refmap  # noqa: E402
+
+RES = 2                 # texture pixels per geo texel (1024 -> 2048)
+TEX = 1024 * RES
+
+# old cubes to drop: (bone, cube indices)
+DROP = {
+    'drogon2': set(range(0, 17)) | set(range(21, 29)),
+    'Neck': {0, 1, 2, 3}, 'Neck2': {1, 2, 3, 4}, 'Neck4': {0, 1, 2, 3},
+    'neckfins1': {0, 1}, 'neckfins2': {0, 1}, 'neckfins3': {0, 1, 2},
+}
+
+EYE = (3.55, 38.5, -67.5)   # left eye centre on the eye box (bone 'drogon', x = +-3.55)
+EYE_R = 0.95                # eye radius (model units)
+
+
+# ======================================================================== geometry helpers
+
+def rx(a):
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+
+
+def ry(a):
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+
+
+def rz(a):
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+
+
+def bed_matrix(r):
+    """Bedrock euler (deg) -> matrix acting on Bedrock-space points (as the game applies it)."""
+    x, y, z = (math.radians(v) for v in r)
+    return rz(-z) @ ry(y) @ rx(-x)
+
+
+def bed_euler(M):
+    """Bedrock euler (deg) whose matrix is M (inverse of bed_matrix)."""
+    b = math.asin(max(-1.0, min(1.0, -M[2, 0])))
+    if abs(M[2, 0]) < 0.99999:
+        a = math.atan2(M[2, 1], M[2, 2])
+        c = math.atan2(M[1, 0], M[0, 0])
+    else:
+        a = math.atan2(-M[1, 2], M[1, 1])
+        c = 0.0
+    return [-math.degrees(a), math.degrees(b), -math.degrees(c)]
+
+
+def obox(centre, axes, size, paint):
+    """Oriented box: centre, axes (3x3, columns = the box's x, y, z directions), size (x, y, z)."""
+    c = np.asarray(centre, float)
+    M = np.asarray(axes, float)
+    e = bed_euler(M)
+    assert np.allclose(bed_matrix(e), M, atol=1e-6), 'euler round trip'
+    return {
+        'origin': [round(c[i] - size[i] / 2, 4) for i in range(3)],
+        'size': [round(max(s, 0.01), 4) for s in size],
+        'pivot': [round(v, 4) for v in c],
+        'rotation': [round(v, 4) for v in e],
+        '_paint': paint,
+    }
+
+
+def frame_from(d, up=(0, 1, 0)):
+    """Orthonormal frame (n, b, d): d the axis, n as close to 'up' as possible."""
+    d = np.asarray(d, float)
+    d = d / np.linalg.norm(d)
+    u = np.asarray(up, float)
+    n = u - d * (u @ d)
+    if np.linalg.norm(n) < 1e-6:
+        n = np.array([1.0, 0, 0]) - d * d[0]
+    n /= np.linalg.norm(n)
+    b = np.cross(d, n)
+    return n, b, d
+
+
+def catmull(P, n_out):
+    """Centripetal Catmull-Rom through points P (k,3), resampled by arc length to n_out points."""
+    P = np.asarray(P, float)
+    ext = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
+    dense = []
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1:i + 3]
+        t0 = 0.0
+        t1 = t0 + np.linalg.norm(p1 - p0) ** 0.5 + 1e-9
+        t2 = t1 + np.linalg.norm(p2 - p1) ** 0.5 + 1e-9
+        t3 = t2 + np.linalg.norm(p3 - p2) ** 0.5 + 1e-9
+        for t in np.linspace(t1, t2, 24, endpoint=False):
+            a1 = (t1 - t) / (t1 - t0) * p0 + (t - t0) / (t1 - t0) * p1
+            a2 = (t2 - t) / (t2 - t1) * p1 + (t - t1) / (t2 - t1) * p2
+            a3 = (t3 - t) / (t3 - t2) * p2 + (t - t2) / (t3 - t2) * p3
+            b1 = (t2 - t) / (t2 - t0) * a1 + (t - t0) / (t2 - t0) * a2
+            b2 = (t3 - t) / (t3 - t1) * a2 + (t - t1) / (t3 - t1) * a3
+            dense.append((t2 - t) / (t2 - t1) * b1 + (t - t1) / (t2 - t1) * b2)
+    dense.append(P[-1])
+    dense = np.array(dense)
+    seg = np.linalg.norm(np.diff(dense, axis=0), axis=1)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    want = np.linspace(0, s[-1], n_out)
+    out = np.stack([np.interp(want, s, dense[:, k]) for k in range(3)], 1)
+    return out, s[-1]
+
+
+# ======================================================================== horns
+
+def ref_pts(pts, dz=0.0, dy=0.0):
+    """Picture px -> model (z, y) with an optional shift."""
+    out = []
+    for px, py in pts:
+        z, y = refmap.ref2model(px, py)
+        out.append((z + dz, y + dy))
+    return out
+
+
+def lerp_profile(prof, s):
+    """prof: list of (s, value) with s in 0..1; smooth-step interpolation at s."""
+    s = float(np.clip(s, 0, 1))
+    for (s0, v0), (s1, v1) in zip(prof, prof[1:]):
+        if s <= s1:
+            f = (s - s0) / max(s1 - s0, 1e-9)
+            f = f * f * (3 - 2 * f)
+            return v0 + (v1 - v0) * f
+    return prof[-1][1]
+
+
+# Horn table. pts: centre line on the side-view picture (px, root first); x: lateral position (model units, left
+# side) along the horn as (fraction, x); w: thickness in picture px at each point; bone; ramp; rolls; rho: pixels
+# per model unit on the texture; dz/dy: shift (model units) after mapping; seg: target segment length.
+HORNS = [
+    dict(name='B', bone='drogon2', ramp='horn', rolls=(0, 30, 60), rho=6, seg=0.8, flare=1.0,
+         pts=[(650, 352), (700, 347), (750, 347), (800, 353), (850, 363), (893, 374), (922, 371),
+              (944, 355), (958, 330), (963, 302)],
+         w=[58, 55, 51, 47, 43, 39, 35, 29, 20, 5],
+         x=[(0.0, 2.55), (0.25, 4.6), (0.6, 7.0), (1.0, 8.6)], dz=-0.6),
+    dict(name='K1', bone='drogon2', ramp='horn', rolls=(0, 30, 60), rho=6, seg=0.7, flare=1.0,
+         pts=[(668, 500), (673, 534), (663, 568), (641, 600), (613, 628), (583, 652), (556, 675),
+              (537, 695), (527, 711)],
+         w=[74, 74, 71, 67, 61, 53, 43, 30, 9],
+         x=[(0.0, 4.75), (0.45, 5.7), (1.0, 5.15)]),
+    dict(name='K2', bone='drogon2', ramp='horn', rolls=(0, 30, 60), rho=6, seg=0.75, flare=1.0,
+         pts=[(694, 600), (730, 602), (770, 605), (810, 610), (845, 612), (868, 609), (881, 604)],
+         w=[48, 46, 42, 36, 28, 18, 5],
+         x=[(0.0, 4.55), (0.5, 6.0), (1.0, 7.1)]),
+    dict(name='K3', bone='drogon2', ramp='horn', rolls=(0, 45), rho=5, seg=0.6, flare=0.8,
+         pts=[(616, 704), (634, 715), (652, 726), (668, 735)],
+         w=[26, 21, 14, 4],
+         x=[(0.0, 4.2), (1.0, 5.2)], dy=1.2, dz=0.8),
+    # chin tusks ride on the lower jaw; the picture's lip line sits lower than the model's, hence dy
+    dict(name='C', bone='jaw', ramp='horn', rolls=(0, 30, 60), rho=6, seg=0.6, flare=0.9,
+         pts=[(244, 610), (229, 632), (213, 656), (197, 682), (179, 706), (161, 727)],
+         w=[50, 48, 43, 36, 25, 6],
+         x=[(0.0, 1.25), (1.0, 2.05)], dy=-2.15, dz=0.9),
+    # dark horn over the eye
+    dict(name='W', bone='drogon2', ramp='dark', rolls=(0, 45), rho=5, seg=0.6, flare=0.8,
+         pts=[(598, 424), (628, 409), (658, 394), (690, 379)],
+         w=[24, 19, 12, 3],
+         x=[(0.0, 3.55), (1.0, 4.7)], dy=-0.35, dz=-0.8),
+]
+
+# Spikes: (bone, root (x, y, z) left side, direction (dx, dy, dz) unnormalised, length, root width, ramp, curve)
+# curve: how far the tip bends back (degrees) relative to the root direction.
+SPIKES = []
+
+
+def add_spike_row(bone, pts, length, width, lean, splay, ramp, curve=18.0, mirror=True, x=0.0, blade=0.0):
+    """pts: list of (y, z) on the bone's top/bottom; lean: degrees from vertical toward the tail (+) / snout (-)."""
+    for (y, z), L, W, ln in zip(pts, length, width, lean):
+        a = math.radians(ln)
+        sp = math.radians(splay)
+        d = (math.sin(sp) * math.cos(a), math.cos(sp) * math.cos(a), math.sin(a))
+        SPIKES.append(dict(bone=bone, root=(x, y, z), dir=d, length=L, w=W, ramp=ramp, curve=curve,
+                           mirror=mirror and abs(x) > 1e-6, blade=blade))
+
+
+def crest_top(z):
+    """Top of the head's keel (see skull_boxes) at z, for rooting the crest spikes."""
+    if z < -73.2:
+        return 39.55
+    if z < -67.8:
+        return 41.4
+    return 42.3
+
+
+def add_spike_traced(bone, base_px, tip_px, w, x, ramp, curve=12.0, splay=0.0, sink=0.45, blade=0.6):
+    """A spike traced on picture 4: root on the keel under the picture's base point, tip at the picture's tip."""
+    zb, _ = refmap.ref2model(*base_px)
+    zt, yt = refmap.ref2model(*tip_px)
+    yb = crest_top(zb) - sink
+    d = np.array([0.0, yt - yb, zt - zb])
+    L = float(np.linalg.norm(d))
+    d /= L
+    sp = math.radians(splay)
+    d = np.array([math.sin(sp) * math.hypot(d[1], 0.0), math.cos(sp) * d[1], d[2]])
+    SPIKES.append(dict(bone=bone, root=(x, yb, zb), dir=tuple(d), length=L, w=w, ramp=ramp, curve=curve,
+                       mirror=abs(x) > 1e-6, blade=blade))
+
+
+def build_spike_table():
+    SPIKES.clear()
+    # --- head crest, traced spike by spike from picture 4: a mohawk of tall dark blades rising off a bony keel
+    # behind the brow (tips up to ~9 units over the skull), pale shorter blades on the snout leaning forward.
+    # Middle row on the keel's ridge, the in-between blades on the keel's flanks (mirrored, splayed out).
+    for base, tip, w, xx, ramp in (
+            ((302, 452), (262, 428), 0.62, 0.95, 'pale'),     # snout: forward-pointing
+            ((306, 448), (276, 358), 0.74, 0.0, 'pale'),
+            ((336, 440), (332, 368), 0.68, 1.15, 'pale'),
+            ((365, 425), (352, 327), 0.86, 0.0, 'spike'),     # behind the brow: tall, leaning back more and more
+            ((405, 416), (405, 300), 0.82, 1.3, 'spike'),
+            ((430, 405), (422, 267), 0.98, 0.0, 'spike'),
+            ((452, 396), (442, 240), 0.94, 1.35, 'spike'),
+            ((476, 386), (470, 215), 1.08, 0.0, 'spike'),
+            ((500, 376), (500, 190), 1.02, 1.4, 'spike'),
+            ((530, 366), (535, 185), 1.14, 0.0, 'spike'),
+            ((570, 356), (600, 200), 1.08, 1.45, 'spike')):
+        add_spike_traced('drogon2', base, tip, w * 1.35, xx, ramp, curve=12, splay=14 if xx > 0.5 else 0)
+    # --- brow spikes: small, on the brow ridge, up and out (picture 1)
+    for z, L in ((-71.6, 1.5), (-70.2, 1.9), (-68.8, 2.2)):
+        add_spike_row('drogon2', [(40.55, z)], [L], [0.55], [28], 38, 'pale', curve=20, x=3.45)
+    # --- neck mane: middle row tall, two side rows lower and splayed (picture 4: a ridge of tall spikes)
+    mane = [('Neck4', 40.75, -60.0, -47.0), ('Neck2', 41.75, -45.5, -31.0), ('Neck', 42.75, -29.5, -14.0)]
+    k = 0
+    for bone, top, z0, z1 in mane:
+        n = int(round((z1 - z0) / 2.3)) + 1
+        for z in np.linspace(z0, z1, n):
+            f = (z + 60.0) / 46.0          # 0 at the head, 1 at the shoulders
+            L = 7.2 - 3.2 * f ** 0.8 + 0.5 * math.sin(k * 2.1)
+            add_spike_row(bone, [(top - 0.3, z)], [L], [1.55 - 0.2 * f], [38 + 6 * f], 0, 'spike', curve=22, x=0.0,
+                          blade=0.6)
+            if k % 2 == 0:
+                add_spike_row(bone, [(top - 0.6, z + 1.1)], [L * 0.62], [0.9], [44], 24, 'spike', curve=18,
+                              x=2.2 + 0.6 * (bone != 'Neck4'))
+            k += 1
+    # --- beard: under the lower jaw, hanging down and back (moves with the jaw)
+    for z, L in ((-78.5, 1.2), (-76.6, 1.6), (-74.6, 1.9), (-72.6, 2.2), (-70.4, 2.5), (-68.2, 2.7), (-66.2, 2.6)):
+        add_spike_row('jaw', [(29.45, z)], [L], [0.62], [180 - 30], 14, 'spike', curve=-16, x=1.7 if z < -71.4 else 2.5)
+    # --- throat: under the neck boxes
+    for bone, y, zs_ in (('Neck4', 30.05, (-60.5, -57.4, -54.3, -51.2, -48.1)),
+                         ('Neck2', 29.05, (-45.0, -41.5, -38.0, -34.5))):
+        for z in zs_:
+            add_spike_row(bone, [(y, z)], [2.8], [0.8], [180 - 32], 0, 'spike', curve=-14, x=0.0)
+            add_spike_row(bone, [(y + 0.4, z + 1.5)], [2.0], [0.62], [180 - 38], 22, 'spike', curve=-12, x=2.4)
+    # --- pale frill spikes behind the jaw hinge, down and back (picture 4, under the jaw horn)
+    for (y, z, L) in ((31.2, -58.6, 2.6), (30.4, -56.6, 2.9), (29.9, -54.4, 2.4)):
+        add_spike_row('Neck4', [(y, z)], [L], [0.7], [180 - 52], 70, 'pale', curve=-20, x=4.3)
+
+
+def side_x(prof, s):
+    return lerp_profile(prof, s)
+
+
+def build_horn(spec, side):
+    """Boxes of one horn on one side (+1 left, -1 right)."""
+    zy = ref_pts(spec['pts'], spec.get('dz', 0.0), spec.get('dy', 0.0))
+    k = len(zy)
+    # lateral position per control point by its arc fraction along the picture's centre line
+    d2 = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.array(zy), axis=0), axis=1))])
+    fr = d2 / d2[-1]
+    P = np.array([[side * side_x(spec['x'], fr[i]), zy[i][1], zy[i][0]] for i in range(k)])
+    wpx = np.array(spec['w'], float)
+    _, length = catmull(P, 200)
+    nseg = max(3, int(round(length / spec['seg'])))
+    C, _ = catmull(P, nseg + 1)
+    # width along the horn: interpolate the picture widths by arc fraction
+    wprof = list(zip(fr, refmap.px2units(wpx)))
+
+    def width(t):
+        return float(np.interp(t, [a for a, _ in wprof], [b for _, b in wprof]))
+
+    w0 = width(0.0)
+    boxes = []
+    # parallel-transport frame along the horn, starting with n facing outward/up
+    T = [C[i + 1] - C[i] for i in range(nseg)]
+    n, b, d = frame_from(T[0], up=(side * 0.6, 0.8, 0.0))
+    frames = []
+    for i in range(nseg):
+        d_new = T[i] / np.linalg.norm(T[i])
+        if i:
+            v = np.cross(d, d_new)
+            sv, cv = np.linalg.norm(v), float(d @ d_new)
+            if sv > 1e-9:
+                ax = v / sv
+                ang = math.atan2(sv, cv)
+                K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+                R = np.eye(3) + math.sin(ang) * K + (1 - math.cos(ang)) * K @ K
+                n = R @ n
+                b = R @ b
+        d = d_new
+        frames.append((n.copy(), b.copy(), d.copy()))
+    # bury the root: start the first segment inside the skull
+    bury = 0.55 * w0
+    common = dict(horn=spec['name'], side=side, ramp=spec['ramp'], rho=spec['rho'], w0=w0, length=length,
+                  axis_root=C[0].tolist())
+    # flared base: two short wide boxes around the root, mostly sunk into the skin, in skin colour
+    if spec.get('flare'):
+        n0, b0, d0 = frames[0]
+        for fw, fl, off in ((1.5, 0.75, -0.2), (1.22, 1.15, 0.12)):
+            c = C[0] + d0 * off * w0
+            for roll in (0, 45):
+                a = math.radians(roll)
+                ex = math.cos(a) * n0 + math.sin(a) * b0
+                ey = -math.sin(a) * n0 + math.cos(a) * b0
+                size = [fw * w0 * spec['flare'], fw * w0 * spec['flare'], fl * w0]
+                boxes.append(obox(c, np.column_stack([ex, ey, d0]), size,
+                                  dict(kind='flare', t0=0.0, t1=0.0, seg_n=n0.tolist(), seg_b=b0.tolist(),
+                                       seg_c=c.tolist(), seg_d=d0.tolist(), **common)))
+    for i in range(nseg):
+        t0, t1 = i / nseg, (i + 1) / nseg
+        n_, b_, d_ = frames[i]
+        a_pt, b_pt = C[i].copy(), C[i + 1].copy()
+        w = max(width((t0 + t1) / 2), 0.12)
+        L = np.linalg.norm(b_pt - a_pt)
+        ov = min(0.3 * w, 0.45 * L) if i else bury
+        start = a_pt - d_ * ov
+        centre = (start + b_pt) / 2
+        Ltot = L + ov
+        ta = t0 - ov / length
+        for j, roll in enumerate(spec['rolls']):
+            if w < 0.5 and j > 0:
+                continue          # thin tips: one box is enough
+            a = math.radians(roll)
+            ex = math.cos(a) * n_ + math.sin(a) * b_
+            ey = -math.sin(a) * n_ + math.cos(a) * b_
+            f = 1.0 if j == 0 else 0.97
+            boxes.append(obox(centre, np.column_stack([ex, ey, d_]), [w * f, w * f, Ltot],
+                              dict(kind='horn', t0=ta, t1=t1, seg_n=n_.tolist(), seg_b=b_.tolist(),
+                                   seg_c=centre.tolist(), seg_d=d_.tolist(), **common)))
+    return boxes
+
+
+def build_spike(sp, side, idx):
+    """A tapering, gently curved spike of 4-5 segments from its root along dir."""
+    x, y, z = sp['root']
+    root = np.array([x * side, y, z], float)
+    d0 = np.array(sp['dir'], float)
+    d0[0] *= side
+    d0 /= np.linalg.norm(d0)
+    L = sp['length']
+    W = sp['w']
+    nseg = 5 if L > 2.5 else 4
+    # bend toward the tail (+z) or, for hanging spikes (curve < 0), also toward the tail
+    back = np.array([0, 0, 1.0]) - d0 * d0[2]
+    if np.linalg.norm(back) < 1e-6:
+        back = np.array([0, 1.0, 0])
+    back /= np.linalg.norm(back)
+    pts = [root - d0 * 0.45 * W]
+    p = root.copy()
+    for i in range(nseg):
+        t = (i + 0.5) / nseg
+        ang = math.radians(abs(sp['curve'])) * t
+        d = d0 * math.cos(ang) + back * math.sin(ang)
+        p = p + d * L / nseg
+        pts.append(p.copy())
+    pts = np.array(pts)
+    common = dict(horn=f'S{idx}', side=side, ramp=sp['ramp'], rho=4, w0=W, length=L, axis_root=root.tolist())
+    boxes = []
+    n0, b0, _ = frame_from(d0, up=(0, 0, 1.0))
+    # small flare in skin colour
+    fc = root + d0 * 0.05 * W
+    boxes.append(obox(fc, np.column_stack([n0, b0, d0]), [1.45 * W, 1.45 * W, 0.7 * W],
+                      dict(kind='flare', t0=0.0, t1=0.0, seg_n=n0.tolist(), seg_b=b0.tolist(), seg_c=fc.tolist(),
+                           seg_d=d0.tolist(), **common)))
+    for i in range(len(pts) - 1):
+        a_pt, b_pt = pts[i], pts[i + 1]
+        dd = (b_pt - a_pt) / np.linalg.norm(b_pt - a_pt)
+        n_, b_, _ = frame_from(dd, up=n0)
+        t0, t1 = (i - 1) / nseg, i / nseg      # segment 0 is the buried stub below the root
+        tm = max(0.0, (t0 + t1) / 2)
+        blade = sp.get('blade', 0.0)
+        w = max(W * (1 - tm) ** (0.85 + 0.45 * blade), 0.1)
+        Ls = np.linalg.norm(b_pt - a_pt)
+        ov = 0.25 * w if i else 0.0
+        start = a_pt - dd * ov
+        centre = (start + b_pt) / 2
+        # a blade is flat: broad along the body (n, toward the tail), thin across it (b); one box per segment
+        # plus a narrower rolled core near the root, so it reads as a blade from the side, a thorn from the front
+        if blade:
+            dims = [(0, w, w * (1 - 0.5 * blade))]
+            if w > 0.7:
+                dims.append((45, w * 0.78, w * 0.78))
+        else:
+            dims = [(0, w, w)] + ([(45, w * 0.95, w * 0.95)] if w > 0.55 else [])
+        for j, (roll, wa, wb) in enumerate(dims):
+            a = math.radians(roll)
+            ex = math.cos(a) * n_ + math.sin(a) * b_
+            ey = -math.sin(a) * n_ + math.cos(a) * b_
+            boxes.append(obox(centre, np.column_stack([ex, ey, dd]), [wa, wb, Ls + ov],
+                              dict(kind='horn', t0=max(t0, -0.1), t1=t1, seg_n=n_.tolist(), seg_b=b_.tolist(),
+                                   seg_c=centre.tolist(), seg_d=dd.tolist(), **common)))
+    return boxes
+
+
+# ======================================================================== skull additions
+
+def skull_boxes(side):
+    """Extra bone on the head (drogon2), left side mirrored by 'side'. Painted as skin."""
+    out = []
+
+    def add(centre, size, rot_deg, part='skull'):
+        cx, cy, cz = centre
+        M = bed_matrix([rot_deg[0], side * rot_deg[1], side * rot_deg[2]])
+        out.append(obox((cx * side, cy, cz), M, size, dict(kind='skin', part=part)))
+
+    # back-of-skull crown the great horns grow from (one per side, meeting in the middle)
+    add((1.75, 40.1, -61.6), (3.6, 4.6, 7.8), (-8, 0, 0))
+    # cheek / jaw-hinge mass: wide, behind the eye, carries the cheek and jaw horns
+    add((3.85, 34.0, -61.9), (2.4, 7.4, 7.6), (0, 4, 0))
+    add((3.6, 36.2, -65.2), (1.6, 3.6, 3.2), (0, 10, 0))
+    # heavy brow ridge over the eye, lower toward the snout (a scowl), splayed outward at the back
+    add((3.05, 40.15, -67.9), (1.9, 1.7, 7.2), (-9, 8, 0))
+    add((2.55, 39.55, -72.4), (1.5, 1.3, 3.6), (-14, 4, 0))
+    # bony keel along the top of the head the crest grows from (half per side, meeting on the centre line)
+    add((0.4, 38.95, -76.2), (0.8, 1.3, 6.0), (0, 0, 0))
+    add((0.55, 40.4, -70.5), (1.1, 2.2, 6.2), (0, 0, 0))
+    add((0.65, 41.05, -64.6), (1.3, 2.6, 7.4), (0, 0, 0))
+    # eye socket rim under the eye
+    add((3.75, 36.85, -67.8), (0.9, 0.9, 3.4), (0, 6, 0))
+    return out
+
+
+def fang_boxes(side):
+    """Fangs: (bone, x, y_root, z, length, width, direction y sign)."""
+    teeth = []
+    # upper fangs, hanging outside the lower jaw (snout x +-2.5, cranium x +-3.5)
+    for z, L, W in ((-79.6, 1.5, 0.55), (-78.3, 2.35, 0.75), (-76.6, 1.35, 0.5), (-75.0, 1.75, 0.6),
+                    (-73.4, 1.3, 0.5), (-71.0, 1.6, 0.6), (-69.2, 1.25, 0.5), (-67.4, 1.1, 0.45)):
+        x = 2.62 if z < -71.44 else 3.62
+        teeth.append(('drogon2', x, 33.6, z, L, W, -1))
+    # lower fangs rising outside the upper jaw, between the upper ones
+    for z, L, W in ((-79.0, 1.4, 0.5), (-77.4, 1.6, 0.55), (-74.2, 1.45, 0.5), (-72.2, 1.3, 0.5),
+                    (-70.1, 1.35, 0.5), (-68.3, 1.15, 0.45)):
+        x = 2.62 if z < -71.4 else 3.62
+        teeth.append(('jaw', x, 32.7, z, L, W, 1))
+    out = []
+    for bone, x, y, z, L, W, sgn in teeth:
+        root = np.array([x * side, y, z])
+        d = np.array([side * 0.12, sgn * 1.0, -0.08 * sgn])
+        d /= np.linalg.norm(d)
+        n_, b_, _ = frame_from(d, up=(0, 0, 1.0))
+        nseg = 3
+        p = root - d * 0.35
+        for i in range(nseg):
+            tm = (i + 0.5) / nseg
+            w = max(W * (1 - tm) ** 0.8, 0.12)
+            Ls = (L + 0.35) / nseg
+            c = p + d * Ls / 2
+            for j, roll in enumerate((0, 45) if w > 0.35 else (0,)):
+                a = math.radians(roll)
+                ex = math.cos(a) * n_ + math.sin(a) * b_
+                ey = -math.sin(a) * n_ + math.cos(a) * b_
+                out.append((bone, obox(c, np.column_stack([ex, ey, d]), [w, w, Ls + 0.1],
+                                       dict(kind='tooth', t0=i / nseg, t1=(i + 1) / nseg, rho=4,
+                                            seg_n=n_.tolist(), seg_b=b_.tolist(), seg_c=c.tolist(),
+                                            seg_d=d.tolist()))))
+            p = p + d * Ls
+    return out
+
+
+# ======================================================================== UVs
+
+class Packer:
+    """Shelf packer over free texture areas, in texture pixels."""
+
+    def __init__(self, areas):
+        self.areas = list(areas)
+        self.ai = 0
+        self.x, self.y, self.row = areas[0][0], areas[0][1], 0
+
+    def take(self, w, h):
+        while True:
+            x0, y0, x1, y1 = self.areas[self.ai]
+            if self.x + w > x1:
+                self.x, self.y, self.row = x0, self.y + self.row + 1, 0
+            if self.y + h <= y1 and self.x + w <= x1:
+                pos = (self.x, self.y)
+                self.x += w + 1
+                self.row = max(self.row, h)
+                return pos
+            self.ai += 1
+            assert self.ai < len(self.areas), 'texture space exhausted'
+            self.x, self.y, self.row = self.areas[self.ai][0], self.areas[self.ai][1], 0
+
+
+def free_areas(alpha):
+    """Rectangles (texture px) of the upscaled texture that are fully transparent, coarse 64 px cells merged per
+    row band. Returns a list of (x0, y0, x1, y1)."""
+    cell = 64
+    H, W = alpha.shape
+    rows = []
+    for gy in range(0, H, cell):
+        band = alpha[gy:gy + cell]
+        free = [not band[:, gx:gx + cell].any() for gx in range(0, W, cell)]
+        # runs of free cells
+        gx = 0
+        while gx < len(free):
+            if free[gx]:
+                g0 = gx
+                while gx < len(free) and free[gx]:
+                    gx += 1
+                if gx - g0 >= 4:
+                    rows.append((g0 * cell + 2, gy + 2, gx * cell - 2, gy + cell - 2))
+            else:
+                gx += 1
+    # merge vertically identical runs
+    rows.sort(key=lambda r: (r[0], r[2], r[1]))
+    merged = []
+    for r in rows:
+        if merged and merged[-1][0] == r[0] and merged[-1][2] == r[2] and merged[-1][3] + 4 >= r[1]:
+            m = merged[-1]
+            merged[-1] = (m[0], m[1], m[2], r[3])
+        else:
+            merged.append(r)
+    merged.sort(key=lambda r: -(r[2] - r[0]) * (r[3] - r[1]))
+    return merged
+
+
+FACES = ('north', 'east', 'south', 'west', 'up', 'down')
+
+
+def assign_face_uvs(cubes, packer):
+    """Per-face UVs for every new box, at its paint's rho (texture px per model unit); geo units = px / RES."""
+    for c in cubes:
+        rho = c['_paint'].get('rho', 2)
+        sx, sy, sz = c['size']
+        dims = {'north': (sx, sy), 'south': (sx, sy), 'east': (sz, sy), 'west': (sz, sy),
+                'up': (sx, sz), 'down': (sx, sz)}
+        uv = {}
+        for f in FACES:
+            a, b = dims[f]
+            w = max(1, int(math.ceil(a * rho - 0.25)))
+            h = max(1, int(math.ceil(b * rho - 0.25)))
+            x, y = packer.take(w, h)
+            uv[f] = {'uv': [x / RES, y / RES], 'uv_size': [w / RES, h / RES]}
+        c['uv'] = uv
+
+
+# ======================================================================== painting
+
+def _hash(ix, iy, iz, seed):
+    h = (ix * 374761393 + iy * 668265263 + iz * 2147483647 + seed * 144665) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
+
+
+def noise3(p, scale, seed):
+    q = np.asarray(p, float) / scale
+    i = np.floor(q).astype(np.int64)
+    f = q - i
+    f = f * f * (3 - 2 * f)
+    out = 0.0
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = ((f[..., 0] if dx else 1 - f[..., 0]) * (f[..., 1] if dy else 1 - f[..., 1])
+                     * (f[..., 2] if dz else 1 - f[..., 2]))
+                out = out + w * _hash(i[..., 0] + dx, i[..., 1] + dy, i[..., 2] + dz, seed)
+    return out
+
+
+def fbm(p, scale, seed):
+    return 0.55 * noise3(p, scale, seed) + 0.3 * noise3(p, scale / 2.2, seed + 7) + 0.15 * noise3(p, scale / 4.7, seed + 13)
+
+
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def mix(c0, c1, t):
+    t = np.asarray(t, float)[..., None]
+    return np.asarray(c0, float) * (1 - t) + np.asarray(c1, float) * t
+
+
+def worley(p, scale, seed):
+    """Distance to the nearest and second nearest feature point (3D cells), for a scale pattern."""
+    q = np.asarray(p, float) / scale
+    i = np.floor(q).astype(np.int64)
+    d1 = np.full(len(q), 9.0)
+    d2 = np.full(len(q), 9.0)
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                cx, cy, cz = i[:, 0] + dx, i[:, 1] + dy, i[:, 2] + dz
+                fp = np.stack([cx + _hash(cx, cy, cz, seed), cy + _hash(cx, cy, cz, seed + 1),
+                               cz + _hash(cx, cy, cz, seed + 2)], 1)
+                d = np.linalg.norm(q - fp, axis=1)
+                d2 = np.where(d < d1, d1, np.minimum(d2, d))
+                d1 = np.minimum(d1, d)
+    return d1, d2
+
+
+COAL = np.array((21, 21, 23), float)
+COAL_HI = np.array((44, 45, 48), float)
+COAL_DK = np.array((10, 10, 11), float)
+BELLY = np.array((36, 35, 36), float)
+GREEN_SHEEN = np.array((20, 27, 22), float)
+
+RAMPS = {   # root -> tip
+    'horn': [(0.0, (26, 26, 27)), (0.12, (48, 50, 47)), (0.32, (86, 92, 84)), (0.55, (124, 132, 119)),
+             (0.8, (160, 167, 151)), (1.0, (186, 191, 176))],
+    'pale': [(0.0, (24, 24, 25)), (0.25, (70, 73, 68)), (0.6, (138, 142, 130)), (1.0, (182, 186, 172))],
+    'spike': [(0.0, (19, 19, 21)), (0.45, (30, 30, 32)), (0.75, (58, 59, 58)), (1.0, (118, 120, 114))],
+    'dark': [(0.0, (20, 20, 22)), (0.5, (34, 35, 36)), (0.85, (70, 72, 68)), (1.0, (120, 122, 114))],
+}
+TOOTH = [(0.0, (120, 92, 84)), (0.25, (196, 188, 166)), (1.0, (232, 226, 206))]
+MC_LIGHTS = np.array([[0.2, 1.0, -0.7], [-0.2, 1.0, 0.7]]) / np.linalg.norm([0.2, 1.0, 0.7])
+
+
+def ramp(pts, t):
+    t = np.clip(np.asarray(t, float), 0, 1)
+    out = np.zeros(t.shape + (3,))
+    for (a, ca), (b, cb) in zip(pts, pts[1:]):
+        m = (t >= a) & (t <= b)
+        f = (t[m] - a) / (b - a)
+        f = f * f * (3 - 2 * f)
+        out[m] = np.array(ca, float) * (1 - f)[:, None] + np.array(cb, float) * f[:, None]
+    return out
+
+
+def mc_shade(n):
+    """Game brightness of faces with Bedrock-space normals n (k,3) (rendered with x negated)."""
+    nj = np.atleast_2d(n) * [-1, 1, 1]
+    return np.minimum(1.0, 0.4 + 0.6 * np.maximum(0.0, nj @ MC_LIGHTS.T).sum(1))
+
+
+def skin_colour(pos, nrm, part='body'):
+    """Coal-black skin with fine scales. pos, nrm: (k,3) model space."""
+    pos = np.atleast_2d(pos)
+    nrm = np.atleast_2d(nrm)
+    ny = nrm[:, 1]
+    scale = 0.85 if part in ('head', 'skull', 'jaw') else 1.25
+    d1, d2 = worley(pos, scale, 21)
+    edge = smooth(0.0, 0.22, d2 - d1)          # 0 on scale borders, 1 inside
+    bump = 1 - smooth(0.0, 0.8, d1)            # raised centre of each scale
+    patch = fbm(pos, 14.0, 3)
+    col = mix(COAL, COAL_HI, 0.35 * bump * (0.6 + 0.6 * patch))
+    col = mix(COAL_DK, col, 0.35 + 0.65 * edge)          # dark gaps between scales
+    col = mix(col, GREEN_SHEEN, 0.35 * smooth(0.55, 0.85, fbm(pos, 9.0, 8)) * smooth(0.2, 0.9, ny))
+    belly = smooth(-0.3, -0.9, ny)
+    if part not in ('membrane',):
+        # transverse belly plates: bands across the underside
+        plates = 0.5 + 0.5 * np.cos(pos[:, 2] * 2 * math.pi / 1.9)
+        bcol = mix(BELLY * 0.8, BELLY, smooth(0.15, 0.6, plates))
+        col = mix(col, bcol, belly * 0.8)
+    col = col * (0.88 + 0.24 * fbm(pos, 5.0, 11))[:, None]
+    return col
+
+
+def paint_horn_texels(info, pos, n_face, along_t, rng):
+    """Colour of horn texels: ramp along the horn, growth rings near the base, grooves along it, wear and chips."""
+    t = along_t
+    col = ramp(RAMPS[info['ramp']], t) if info['kind'] != 'tooth' else ramp(TOOTH, t)
+    if info['kind'] == 'tooth':
+        return col * (1 + rng.normal(0, 0.025, len(t)))[:, None]
+    c = np.array(info['seg_c'])
+    nn = np.array(info['seg_n'])
+    bb = np.array(info['seg_b'])
+    v = pos - c
+    ang = np.arctan2(v @ bb, v @ nn)                      # around the horn's axis
+    L = info['length']
+    s_units = t * L                                        # model units from the root
+    # growth rings: strong near the root, fading out by half way (picture 2's ridged horns)
+    ring = 0.5 + 0.5 * np.cos(s_units * 2 * math.pi / 0.62 + 0.6 * np.sin(ang * 2))
+    ring_w = 0.12 * (1 - smooth(0.15, 0.6, t))
+    # grooves along the horn (picture 1's striations), wavy
+    gro = 0.5 + 0.5 * np.cos(ang * 9 + 1.7 * np.sin(s_units * 0.9 + info['side']) + 3.0 * fbm(pos, 3.0, 5))
+    gro_w = 0.1 * smooth(0.05, 0.3, t)
+    # cracks: thin dark lines along the horn where a noise crosses zero
+    crk = np.abs(fbm(np.stack([ang * 1.6, s_units * 0.25, np.full_like(t, info['side'] * 3.0)], 1), 1.0, 31) - 0.5)
+    crack = (1 - smooth(0.0, 0.035, crk)) * smooth(0.1, 0.35, t) * 0.35
+    wear = fbm(pos * 3.0, 2.0, 17)
+    f = (1 - ring_w * (1 - ring)) * (1 - gro_w * (1 - gro)) * (1 - crack) * (0.93 + 0.14 * wear)
+    col = col * f[:, None]
+    # the root blends into the coal skin over about one root width
+    tb = min(0.35, 1.3 * info['w0'] / L)
+    wskin = 1 - smooth(0.1 * tb, tb, t)
+    col = mix(col, skin_colour(pos, np.repeat(n_face[None], len(t), 0), 'skull'), wskin)
+    return col * (1 + rng.normal(0, 0.018, len(t)))[:, None]
+
+
+def box_texels(c, tw_geo, res):
+    """Texels of every face of box c (in its bone = model space): yields (face, X, Y, pos, normal)."""
+    T = np.eye(4)
+    if c.get('rotation'):
+        p = gr.jpt(c.get('pivot', [0, 0, 0]))
+        R = gr.bed_rot(c['rotation'])
+        T[:3, :3] = R
+        T[:3, 3] = p - R @ p
+    for P, UV in gr.cube_quads(c, tw_geo, tw_geo):
+        Pw = (T[:3, :3] @ P.T).T + T[:3, 3]
+        a, b = UV[0] * TEX
+        w, h = (UV[1][0] - UV[0][0]) * TEX, (UV[3][1] - UV[0][1]) * TEX
+        if abs(w) < 0.5 or abs(h) < 0.5:
+            continue
+        x0, x1 = sorted((a, a + w))
+        y0, y1 = sorted((b, b + h))
+        xs = np.arange(int(round(x0)), int(round(x1)))
+        ys = np.arange(int(round(y0)), int(round(y1)))
+        if not len(xs) or not len(ys):
+            continue
+        X, Y = np.meshgrid(xs, ys)
+        s = (X + 0.5 - a) / w
+        t = (Y + 0.5 - b) / h
+        # bilinear over the quad: corners 0 (s0,t0), 1 (s1,t0), 2 (s1,t1), 3 (s0,t1)
+        pos = ((1 - s)[..., None] * (1 - t)[..., None] * Pw[0] + s[..., None] * (1 - t)[..., None] * Pw[1]
+               + s[..., None] * t[..., None] * Pw[2] + (1 - s)[..., None] * t[..., None] * Pw[3])
+        n = np.cross(Pw[1] - Pw[0], Pw[3] - Pw[0])
+        if np.linalg.norm(n) < 1e-9:
+            continue
+        n /= np.linalg.norm(n)
+        ctr = T[:3, :3] @ (np.array(c['origin']) * [-1, 1, 1] - [c['size'][0], 0, 0] + np.array(c['size']) / 2) + T[:3, 3]
+        if np.dot(n, Pw.mean(0) - ctr) < 0:
+            n = -n
+        yield X.ravel(), Y.ravel(), pos.reshape(-1, 3) * [-1, 1, 1], n * [-1, 1, 1]
+
+
+def paint_new(img, cubes, rng):
+    a = img
+    for c in cubes:
+        info = c['_paint']
+        for X, Y, pos, n in box_texels(c, 1024, RES):
+            if info['kind'] == 'skin':
+                col = skin_colour(pos, np.repeat(n[None], len(X), 0), info.get('part', 'skull'))
+                f = np.ones(len(X))
+            else:
+                d = np.array(info.get('seg_d', [0, 0, 1]))
+                cc = np.array(info.get('seg_c', pos.mean(0)))
+                if info['kind'] == 'flare':
+                    t = np.zeros(len(X))
+                else:
+                    sl = (pos - cc) @ d                    # along this segment
+                    half = c['size'][2] / 2
+                    t = info['t0'] + (info['t1'] - info['t0']) * np.clip((sl + half) / (2 * half), 0, 1)
+                col = paint_horn_texels(info, pos, n, t, rng)
+                # shade toward a smooth round horn: compare the game light on this flat face with the light on
+                # the true round surface under the texel (its direction away from the axis); half strength
+                if info['kind'] in ('horn', 'tooth'):
+                    v = pos - cc
+                    radial = v - np.outer(v @ d, d)
+                    rl = np.linalg.norm(radial, axis=1, keepdims=True)
+                    radial = np.where(rl > 1e-6, radial / np.maximum(rl, 1e-6), n)
+                    want = mc_shade(radial)
+                    have = mc_shade(n[None])[0]
+                    f = np.clip((want / have) ** 0.5, 0.75, 1.3)
+                else:
+                    f = np.ones(len(X))
+            col = col * f[:, None]
+            a[Y, X, :3] = np.clip(col, 0, 255)
+            a[Y, X, 3] = 255
+
+
+# ---------------------------------------------------------------- old texture repaint
+
+def part_of(bone, c):
+    s = c['size']
+    if bone in ('drogon2', 'drogon'):
+        return 'head'
+    if bone in ('jaw',):
+        return 'jaw'
+    if bone.startswith('tongue'):
+        return 'tongue'
+    if bone.startswith(('Legright5', 'Legright6', 'Legright7', 'Legright8', 'Legleft5', 'Legleft6', 'Legleft7',
+                        'Legleft8')):
+        return 'claw'
+    if min(s) == 0 and bone.startswith('Tail'):
+        return 'tailfin'
+    if bone.startswith(('rightwing', 'leftwing')):
+        return 'wingarm'
+    return 'body'
+
+
+def repaint_old(geo, big, orig_big):
+    """Repaint every texel of the old boxes (upscaled) from its 3D position: coal skin; keep mouth, teeth, nostrils
+    and tongue colours (darkened toward the scheme); claws dark with pale points."""
+    g = geo['minecraft:geometry'][0]
+    W = gr.bone_transforms(g['bones'])
+    a = big
+    o = orig_big.astype(float)
+    done = np.zeros(a.shape[:2], bool)
+    for bn in g['bones']:
+        M = W[bn['name']]
+        for c in bn.get('cubes', []):
+            if '_paint' in c:
+                continue
+            part = part_of(bn['name'], c)
+            Rc = np.eye(4)
+            if c.get('rotation'):
+                p = gr.jpt(c.get('pivot', [0, 0, 0]))
+                R = gr.bed_rot(c['rotation'])
+                Rc[:3, :3] = R
+                Rc[:3, 3] = p - R @ p
+            T = M @ Rc
+            quads = gr.cube_quads(c, 1024, 1024)
+            for P, UV in quads:
+                Pw = (T[:3, :3] @ P.T).T + T[:3, 3]
+                ua, va = UV[0] * TEX
+                w, h = (UV[1][0] - UV[0][0]) * TEX, (UV[3][1] - UV[0][1]) * TEX
+                if abs(w) < 0.5 or abs(h) < 0.5:
+                    continue
+                x0, x1 = sorted((ua, ua + w))
+                y0, y1 = sorted((va, va + h))
+                xs = np.arange(max(0, int(round(x0))), min(TEX, int(round(x1))))
+                ys = np.arange(max(0, int(round(y0))), min(TEX, int(round(y1))))
+                if not len(xs) or not len(ys):
+                    continue
+                X, Y = np.meshgrid(xs, ys)
+                s = (X + 0.5 - ua) / w
+                t = (Y + 0.5 - va) / h
+                pos = ((1 - s)[..., None] * (1 - t)[..., None] * Pw[0] + s[..., None] * (1 - t)[..., None] * Pw[1]
+                       + s[..., None] * t[..., None] * Pw[2] + (1 - s)[..., None] * t[..., None] * Pw[3])
+                pos = pos.reshape(-1, 3) * [-1, 1, 1]
+                X, Y = X.ravel(), Y.ravel()
+                n = np.cross(Pw[1] - Pw[0], Pw[3] - Pw[0])
+                if np.linalg.norm(n) < 1e-9:
+                    continue
+                n = n / np.linalg.norm(n) * [-1, 1, 1]
+                if min(c['size']) == 0 and n[1] < 0:
+                    n = -n
+                new = ~done[Y, X]
+                X, Y, pos = X[new], Y[new], pos[new]
+                if not len(X):
+                    continue
+                done[Y, X] = True
+                rgb = o[Y, X, :3]
+                al = o[Y, X, 3]
+                r, gg, b = rgb[:, 0], rgb[:, 1], rgb[:, 2]
+                lum = 0.299 * r + 0.587 * gg + 0.114 * b
+                N = np.repeat(n[None], len(X), 0)
+                col = skin_colour(pos, N, part)
+                keep_mouth = (r > 40) & (r > 1.35 * gg) & (part in ('head', 'jaw', 'tongue'))
+                teeth = (lum > 120) & (part in ('head', 'jaw'))
+                if part == 'tongue':
+                    keep_mouth |= True
+                if part == 'claw':
+                    col = mix(col, np.array((52, 52, 50.0)), 0.6)
+                if part == 'tailfin':
+                    col = mix(col, np.array((14, 14, 15.0)), 0.3)
+                # mouth: deep red-black gums, wet dark tongue
+                mouth = np.clip(rgb * np.array([0.72, 0.55, 0.6]), 0, 255)
+                col = np.where(keep_mouth[:, None], mouth, col)
+                col = np.where(teeth[:, None], np.array((214, 206, 184.0)) * (lum / 200.0)[:, None] ** 0.3, col)
+                a[Y, X, :3] = np.clip(col, 0, 255)
+                a[Y, X, 3] = al
+    return done
+
+
+def paint_eye(big, glow, geo):
+    """Paint the eyes on the eye box (bone 'drogon'): toxic green iris, black slit pupil, dark rim, wet glint."""
+    g = geo['minecraft:geometry'][0]
+    eye_bone = next(b for b in g['bones'] if b['name'] == 'drogon')
+    c = eye_bone['cubes'][0]
+    W = gr.bone_transforms(g['bones'])
+    T = W['drogon']
+    for P, UV in gr.cube_quads(c, 1024, 1024):
+        Pw = (T[:3, :3] @ P.T).T + T[:3, 3]
+        n = np.cross(Pw[1] - Pw[0], Pw[3] - Pw[0])
+        if np.linalg.norm(n) < 1e-9:
+            continue
+        n /= np.linalg.norm(n)
+        if abs(n[0]) < 0.9:
+            continue
+        ua, va = UV[0] * TEX
+        w, h = (UV[1][0] - UV[0][0]) * TEX, (UV[3][1] - UV[0][1]) * TEX
+        x0, x1 = sorted((ua, ua + w))
+        y0, y1 = sorted((va, va + h))
+        xs = np.arange(int(round(x0)), int(round(x1)))
+        ys = np.arange(int(round(y0)), int(round(y1)))
+        X, Y = np.meshgrid(xs, ys)
+        s = (X + 0.5 - ua) / w
+        t = (Y + 0.5 - va) / h
+        pos = ((1 - s)[..., None] * (1 - t)[..., None] * Pw[0] + s[..., None] * (1 - t)[..., None] * Pw[1]
+               + s[..., None] * t[..., None] * Pw[2] + (1 - s)[..., None] * t[..., None] * Pw[3])
+        pos = pos.reshape(-1, 3) * [-1, 1, 1]
+        X, Y = X.ravel(), Y.ravel()
+        dz = pos[:, 2] - EYE[2]
+        dy = pos[:, 1] - EYE[1]
+        # almond shape, outer corner lifted toward the back (an angry slant)
+        dyy = dy - 0.22 * dz
+        r = np.sqrt((dz / (EYE_R * 1.35)) ** 2 + (dyy / (EYE_R * 0.78)) ** 2)
+        inside = r < 1.0
+        rim = (r >= 1.0) & (r < 1.35)
+        iris = np.array((96, 236, 52.0)) * (1.15 - 0.45 * r[:, None])
+        iris = mix(iris, np.array((200, 255, 120.0)), smooth(0.55, 0.0, r) * 0.45)
+        pupil = (np.abs(dz) < 0.17 * EYE_R) & inside & (np.abs(dyy) < 0.72 * EYE_R)
+        glint = ((dz + 0.35) ** 2 + (dyy - 0.28) ** 2) < 0.03
+        # the eye box is a see-through shell over the head: only the eye and its sunken rim are opaque, the
+        # old (too small, too far forward) eye is wiped
+        col = np.zeros((len(X), 3))
+        col[rim] = (7, 7, 8)
+        col[inside] = iris[inside]
+        col[pupil] = (6, 10, 4)
+        col[glint & inside] = (235, 255, 215)
+        big[Y, X, :3] = np.clip(col, 0, 255)
+        big[Y, X, 3] = np.where(inside | rim, 255, 0)
+        gl = np.zeros((len(X), 4))
+        gl[inside, :3] = iris[inside] * 0.9
+        gl[inside, 3] = 255
+        gl[pupil] = (0, 0, 0, 0)
+        glow[Y, X] = np.maximum(glow[Y, X], gl)
+
+
+def paint_throat_glow(glow, big, geo):
+    """A faint green fire-glow on the inside of the mouth (the gums and tongue texels of the head and jaw)."""
+    g = geo['minecraft:geometry'][0]
+    for bn in g['bones']:
+        if bn['name'] not in ('tongue', 'tongue2'):
+            continue
+        for c in bn.get('cubes', []):
+            for P, UV in gr.cube_quads(c, 1024, 1024):
+                ua, va = UV[0] * TEX
+                w, h = (UV[1][0] - UV[0][0]) * TEX, (UV[3][1] - UV[0][1]) * TEX
+                if abs(w) < 0.5 or abs(h) < 0.5:
+                    continue
+                x0, x1 = sorted((ua, ua + w))
+                y0, y1 = sorted((va, va + h))
+                glow[int(round(y0)):int(round(y1)), int(round(x0)):int(round(x1))] = (30, 120, 26, 255)
+
+
+def repaint_membrane(mem):
+    """Black-charcoal membranes: keep the old veins and folds as a brightness ratio, recolour everything."""
+    a = np.asarray(mem.convert('RGBA')).astype(float)
+    lum = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
+    m = a[..., 3] > 0
+    ref = np.median(lum[m]) if m.any() else 1.0
+    ratio = np.clip(lum / max(ref, 1), 0.35, 1.6) ** 0.8
+    H, W = lum.shape
+    yy, xx = np.mgrid[0:H, 0:W]
+    pts = np.stack([xx.ravel() * 0.25, yy.ravel() * 0.25, np.zeros(H * W)], 1)
+    nz = fbm(pts, 18.0, 4).reshape(H, W)
+    base = mix(np.array((22, 22, 25.0)), np.array((38, 38, 42.0)), smooth(0.3, 0.8, nz))
+    out = a.copy()
+    out[..., :3] = np.clip(base * ratio[..., None], 0, 255)
+    return Image.fromarray(np.round(out).astype(np.uint8), 'RGBA')
+
+
+# ======================================================================== main
+
+def main():
+    gin, tin, min_, out_dir = sys.argv[1:5]
+    mout = sys.argv[5] if len(sys.argv) > 5 else None
+    geo = json.load(open(gin))
+    g = geo['minecraft:geometry'][0]
+    bones = g['bones']
+    by = {b['name']: b for b in bones}
+    removed = 0
+    for bn, idx in DROP.items():
+        cubes = by[bn].get('cubes', [])
+        keep = [c for i, c in enumerate(cubes) if i not in idx]
+        removed += len(cubes) - len(keep)
+        by[bn]['cubes'] = keep
+    build_spike_table()
+    new = []          # (bone, cube)
+    hmap = []
+    for side in (1, -1):
+        for c in skull_boxes(side):
+            new.append(('drogon2', c))
+        for spec in HORNS:
+            for c in build_horn(spec, side):
+                new.append((spec['bone'], c))
+                hmap.append((spec['name'], side))
+        for bone, c in fang_boxes(side):
+            new.append((bone, c))
+    k = 0
+    for sp in SPIKES:
+        for side in ((1, -1) if sp['mirror'] else (1,)):
+            for c in build_spike(sp, side, k):
+                new.append((sp['bone'], c))
+            k += 1
+    # texture: upscale the old one 2x (nearest), repaint the old boxes, then pack and paint the new ones
+    orig = Image.open(tin).convert('RGBA')
+    assert orig.size == (1024, 1024)
+    big0 = np.asarray(orig.resize((TEX, TEX), Image.NEAREST)).copy()
+    big = big0.copy()
+    repaint_old(geo, big, big0)
+    glow = np.zeros_like(big)
+    paint_eye(big, glow, geo)
+    paint_throat_glow(glow, big, geo)
+    areas = free_areas(big[..., 3] > 0)
+    packer = Packer(areas)
+    cubes = [c for _, c in new]
+    # biggest rho first so the horns get the best spots
+    for c in sorted(cubes, key=lambda c: -c['_paint'].get('rho', 2)):
+        assign_face_uvs([c], packer)
+    rng = np.random.default_rng(7)
+    paint_new(big, cubes, rng)
+    for bone, c in new:
+        c.pop('_paint')
+        by[bone].setdefault('cubes', []).append(c)
+    tex = Image.fromarray(big, 'RGBA')
+    out = out_dir.rstrip('/') + '/'
+    json.dump(geo, open(out + 'cannibal.geo.json', 'w'), separators=(',', ':'))
+    tex.save(out + 'cannibal.png', optimize=True)
+    Image.fromarray(glow.astype(np.uint8), 'RGBA').save(out + 'cannibal_glow.png', optimize=True)
+    repaint_membrane(Image.open(min_)).save(out + 'cannibal_wing_membrane.png', optimize=True)
+    if mout:
+        json.dump(hmap, open(mout, 'w'))
+    total = sum(len(b.get('cubes', [])) for b in bones)
+    print(f'removed {removed} old boxes, added {len(new)} ({len(HORNS) * 2} horns, {k} spikes); total {total} boxes; '
+          f'texture rows used up to y={packer.y + packer.row}')
+
+
+if __name__ == '__main__':
+    main()

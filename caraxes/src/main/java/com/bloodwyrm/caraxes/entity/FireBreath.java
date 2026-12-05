@@ -3,6 +3,7 @@ package com.bloodwyrm.caraxes.entity;
 import com.bloodwyrm.caraxes.DragonSizes;
 import com.bloodwyrm.caraxes.config.CaraxesConfig;
 import com.bloodwyrm.caraxes.extra.FireColors;
+import com.bloodwyrm.caraxes.hotd.HotdDragons;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -41,10 +42,16 @@ public final class FireBreath {
                         double particles, float pitch, float volume, double push) {
         public static final Style DEFAULT = new Style(1.0, 1.0, 1.0, 8, 1.0, 1.0, 1.0, 1.0F, 1.0F, 1.0);
         public static final Style VHAGAR = new Style(1.8, 1.9, 1.6, 14, 3.0, 1.9, 1.9, 0.68F, 1.5F, 1.8);
+        /** The Cannibal: an old, huge wild dragon; a long, wide jet of green fire with a deep roar. */
+        public static final Style CANNIBAL = new Style(1.5, 1.5, 1.35, 11, 2.0, 1.5, 1.5, 0.8F, 1.3F, 1.4);
     }
 
     public static Style style(CaraxesEntity d) {
-        return d instanceof VhagarEntity ? Style.VHAGAR : Style.DEFAULT;
+        if (d instanceof VhagarEntity) {
+            return Style.VHAGAR;
+        }
+
+        return HotdDragons.isCannibal(d.getType()) ? Style.CANNIBAL : Style.DEFAULT;
     }
 
     public static boolean flaming(CaraxesEntity d) {
@@ -199,7 +206,7 @@ public final class FireBreath {
                 }
 
                 level.addAlwaysVisibleParticle(
-                    ParticleTypes.FLAME,
+                    FireColors.spark(d),
                     true,
                     mouth.x,
                     mouth.y,
@@ -232,7 +239,7 @@ public final class FireBreath {
             for (int i = 0; i < (int)(8.0 * density); i++) {
                 double s = speed * 0.35 * rnd.nextDouble();
                 level.addAlwaysVisibleParticle(
-                    ParticleTypes.FLAME,
+                    FireColors.spark(d),
                     true,
                     mouth.x,
                     mouth.y,
@@ -249,7 +256,7 @@ public final class FireBreath {
                 double py = mouth.y + dir.y * t + rnd.nextGaussian() * (0.5 + t * 0.12 * st.width());
                 double pz = mouth.z + dir.z * t + rnd.nextGaussian() * (0.5 + t * 0.12 * st.width());
                 level.addAlwaysVisibleParticle(
-                    rnd.nextInt(3) == 0 ? ParticleTypes.LAVA : ParticleTypes.LARGE_SMOKE,
+                    rnd.nextInt(3) == 0 ? FireColors.ember(d) : ParticleTypes.LARGE_SMOKE,
                     true,
                     px,
                     py,

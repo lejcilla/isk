@@ -6,6 +6,7 @@ import com.bloodwyrm.caraxes.extra.ExtraDragons;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -36,7 +37,8 @@ public final class HotdDragons {
         new HotdDragon("silverwing", 5527406, 4342614, 1.53F, 1.8, 1.17, 1.72),
         new HotdDragon("sheepstealer", 6503982, 5719867, 1.18F, 1.17, 0.77, 1.16),
         new HotdDragon("grey_ghost", 10133967, 8686512, 1.08F, 1.01, 0.66, 1.0),
-        new HotdDragon("cannibal", 2238496, 2110242, 1.58F, 1.91, 1.24, 1.82),
+        // the Cannibal: second largest dragon of the Dance after Vhagar, bigger than Vermithor (see DragonProfile.CANNIBAL)
+        new HotdDragon("cannibal", 1315860, 3463736, 1.85F, 2.53, 1.64, 2.41),
         new HotdDragon("tyraxes", 2893883, 5918589, 0.86F, 0.69, 0.44, 0.66),
         new HotdDragon("morning", 12676989, 11624051, 0.69F, 0.48, 0.3, 0.46),
         new HotdDragon("stormcloud", 8491434, 4343412, 0.78F, 0.59, 0.37, 0.56),
@@ -48,6 +50,8 @@ public final class HotdDragons {
     private static final Map<String, HotdDragon> BY_NAME = new LinkedHashMap<>();
     public static final Map<String, EntityType<CaraxesEntity>> TYPES = new LinkedHashMap<>();
     public static final Map<String, Item> SPAWN_EGGS = new LinkedHashMap<>();
+    /** The Cannibal's green fire. */
+    public static SimpleParticleType CANNIBAL_FLAME;
 
     static {
         for (HotdDragon d : ALL) {
@@ -56,6 +60,15 @@ public final class HotdDragons {
     }
 
     private HotdDragons() {
+    }
+
+    /** The Cannibal's entity type, or null before registration. */
+    public static EntityType<CaraxesEntity> cannibal() {
+        return TYPES.get("cannibal");
+    }
+
+    public static boolean isCannibal(Object type) {
+        return type != null && type == TYPES.get("cannibal");
     }
 
     public static HotdDragon get(String name) {
@@ -86,6 +99,10 @@ public final class HotdDragons {
                 TYPES.put(name, type);
                 helper.register(ExtraDragons.id(name), type);
             }
+        });
+        event.register(Registries.PARTICLE_TYPE, helper -> {
+            CANNIBAL_FLAME = new SimpleParticleType(true);
+            helper.register(ExtraDragons.id("cannibal_flame"), CANNIBAL_FLAME);
         });
         event.register(Registries.ITEM, helper -> {
             for (HotdDragon d : ALL) {

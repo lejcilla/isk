@@ -1,0 +1,40 @@
+# The Cannibal (caraxes:cannibal)
+
+Generator for the Cannibal's model, skin, wing membranes and glow texture. It starts from the original
+Fire & Steel model in `original/` and writes the files that go into
+`src/main/resources/assets/caraxes/{geo,textures/entity}`.
+
+## Rebuild
+
+From this folder:
+
+```bash
+python3 cannibal_build.py original/cannibal.geo.json original/cannibal.png original/cannibal_wing_membrane.png out out/map.json
+```
+
+Then copy the output into the mod's resources:
+
+```bash
+cp out/cannibal.geo.json ../../src/main/resources/assets/caraxes/geo/
+```
+
+```bash
+cp out/cannibal.png out/cannibal_glow.png out/cannibal_wing_membrane.png ../../src/main/resources/assets/caraxes/textures/entity/
+```
+
+The header of `cannibal_build.py` describes what is removed and added. The horn table (`HORNS`) and the
+traced crest list in `build_spike_table` hold centre lines and widths in pixels on reference image 4
+(the HOTD side render: head seen from the left, snout to the left, 1080 x 1064). `refmap.py` maps those
+pixels to model units, pinned on the front of the snout and the eye.
+
+## Check
+
+- `preview.py <geo> <png> <out.png> name:yaw:pitch:ortho:x,y,z[:head|all] ...`: software render of the rest
+  pose (same face and UV conventions as the mod's own loader).
+- `overlay.py <geo> <png> <reference-4.png> <out.png> [alpha]`: the head's left side drawn in the reference
+  picture's own pixels, so each horn can be compared with the art.
+
+## Patch a release jar
+
+`patch_jar.py <in.jar> <out.jar> entry=file ...` copies a jar, replacing the named entries in place and
+appending any new ones; every other entry is copied unchanged.

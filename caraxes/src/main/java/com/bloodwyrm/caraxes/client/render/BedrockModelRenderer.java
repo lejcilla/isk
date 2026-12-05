@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Set;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -21,9 +22,17 @@ public final class BedrockModelRenderer {
     public static void render(
         BedrockModel model, PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, float r, float g, float b, float a
     ) {
+        render(model, poseStack, buffer, packedLight, packedOverlay, r, g, b, a, null);
+    }
+
+    /** Draws only the cubes of the named bones (all bones when {@code only} is null); the rest of the tree still poses them. */
+    public static void render(
+        BedrockModel model, PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, float r, float g, float b, float a,
+        Set<String> only
+    ) {
         Map<ModelBone, SpineSkin.Segment> segments = SpineSkin.forModel(model);
         Map<ModelBone, Matrix4f> recorded = new IdentityHashMap<>();
-        BedrockModelRenderer.Ctx ctx = new BedrockModelRenderer.Ctx(segments, recorded, buffer, packedLight, packedOverlay, r, g, b, a);
+        BedrockModelRenderer.Ctx ctx = new BedrockModelRenderer.Ctx(segments, recorded, buffer, packedLight, packedOverlay, r, g, b, a, only);
 
         for (ModelBone root : model.roots) {
             renderBone(root, poseStack, ctx);
@@ -67,8 +76,9 @@ public final class BedrockModelRenderer {
                 }
             }
 
+            boolean draw = ctx.only == null || ctx.only.contains(bone.name);
             for (ModelCube cube : bone.cubes) {
-                if (!cube.hidden) {
+                if (draw && !cube.hidden) {
                     poseStack.pushPose();
                     if (segment != null && prevPose != null) {
                         renderSkinnedCube(cube, segment, prevPose, nextPose, poseStack, ctx);
@@ -255,7 +265,8 @@ public final class BedrockModelRenderer {
         float r,
         float g,
         float b,
-        float a
+        float a,
+        Set<String> only
     ) {
     }
 }

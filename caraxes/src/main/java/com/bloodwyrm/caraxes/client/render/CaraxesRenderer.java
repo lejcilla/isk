@@ -77,6 +77,11 @@ public class CaraxesRenderer extends EntityRenderer<CaraxesEntity> {
             VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(this.getTextureLocation(entity)));
             int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0.0F);
             BedrockModelRenderer.render(model, pose, consumer, packedLight, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+            if (this.profile.glowTexture != null) {
+                // emissive pass (additive, full-bright): only the bones that carry glowing texels
+                VertexConsumer glow = buffers.getBuffer(RenderType.eyes(this.profile.glowTexture));
+                BedrockModelRenderer.render(model, pose, glow, 15728880, overlay, 1.0F, 1.0F, 1.0F, 1.0F, this.profile.glowBones);
+            }
             MouthLocator.update(entity, model, partialTick);
             WingMembrane.render(
                 model, pose, buffers, packedLight, overlay, (float)entity.tickCount + partialTick, entity.isFlying() || entity.isPreparingTakeoff()

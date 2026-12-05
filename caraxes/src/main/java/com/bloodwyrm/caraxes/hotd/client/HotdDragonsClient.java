@@ -2,11 +2,13 @@ package com.bloodwyrm.caraxes.hotd.client;
 
 import com.bloodwyrm.caraxes.client.DragonProfile;
 import com.bloodwyrm.caraxes.client.render.CaraxesRenderer;
+import com.bloodwyrm.caraxes.client.render.TintedFlameParticle;
 import com.bloodwyrm.caraxes.entity.CaraxesEntity;
 import com.bloodwyrm.caraxes.hotd.HotdDragons;
 import java.util.Map;
 import net.minecraft.world.entity.EntityType;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
@@ -29,5 +31,10 @@ public final class HotdDragonsClient {
                 event.registerEntityRenderer(e.getValue(), context -> new CaraxesRenderer(context, profile));
             }
         }
+    }
+
+    @SubscribeEvent
+    public static void registerParticles(RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(HotdDragons.CANNIBAL_FLAME, sprites -> new TintedFlameParticle.Provider(sprites, TintedFlameParticle.CANNIBAL));
     }
 }
