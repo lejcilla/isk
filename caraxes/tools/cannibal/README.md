@@ -33,6 +33,9 @@ pixels to model units, pinned on the front of the snout and the eye.
   pose (same face and UV conventions as the mod's own loader).
 - `overlay.py <geo> <png> <reference-4.png> <out.png> [alpha]`: the head's left side drawn in the reference
   picture's own pixels, so each horn can be compared with the art.
+- `zfight.py <geo> [--all]`: lists pairs of faces that lie in one plane and overlap in the rest pose (they
+  flicker in game). `--all` also lists back-to-back pairs. The remaining pairs on the current model are
+  faces on the centre line inside the crest and neck, which are never seen.
 
 ## Patch a release jar
 

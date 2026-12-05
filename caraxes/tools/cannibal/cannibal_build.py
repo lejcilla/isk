@@ -51,11 +51,14 @@ import georender as gr  # noqa: E402
 import refmap  # noqa: E402
 
 RES = 2                 # texture pixels per geo texel (1024 -> 2048)
+CAP_STEP = 0.06         # model units between the end caps of a segment's rolled boxes
 TEX = 1024 * RES
 
 # old cubes to drop: (bone, cube indices)
 DROP = {
-    'drogon2': set(range(0, 17)) | set(range(21, 29)),
+    # drogon2 29-32 and jaw 4-7 are the original flat tooth strips inside the mouth: the new blade teeth replace
+    # them (kept, they doubled the teeth and showed as flat plates whenever the jaw opened)
+    'drogon2': set(range(0, 17)) | set(range(21, 33)), 'jaw': {4, 5, 6, 7},
     'Neck': {0, 1, 2, 3}, 'Neck2': {1, 2, 3, 4}, 'Neck4': {0, 1, 2, 3},
     'neckfins1': {0, 1}, 'neckfins2': {0, 1}, 'neckfins3': {0, 1, 2},
 }
@@ -227,8 +230,8 @@ def add_spike_row(bone, pts, length, width, lean, splay, ramp, curve=18.0, mirro
 
 def crest_top(z):
     """Top of the head's keel (see skull_boxes) at z, for rooting the crest spikes."""
-    if z < -73.2:
-        return 39.55
+    if z < -72.9:
+        return 39.3
     if z < -67.8:
         return 41.4
     return 42.3
@@ -340,19 +343,19 @@ def build_horn(spec, side):
         d = d_new
         frames.append((n.copy(), b.copy(), d.copy()))
     # bury the root: start the first segment inside the skull
-    bury = 0.55 * w0
+    bury = 0.42 * w0
     common = dict(horn=spec['name'], side=side, ramp=spec['ramp'], rho=spec['rho'], w0=w0, length=length,
                   axis_root=C[0].tolist())
     # flared base: two short wide boxes around the root, mostly sunk into the skin, in skin colour
     if spec.get('flare'):
         n0, b0, d0 = frames[0]
-        for fw, fl, off in ((1.5, 0.75, -0.2), (1.22, 1.15, 0.12)):
+        for fw, fl, off in ((1.5, 0.75, -0.23), (1.22, 1.15, 0.12)):
             c = C[0] + d0 * off * w0
-            for roll in (0, 45):
+            for j, roll in enumerate((0, 45)):
                 a = math.radians(roll)
                 ex = math.cos(a) * n0 + math.sin(a) * b0
                 ey = -math.sin(a) * n0 + math.cos(a) * b0
-                size = [fw * w0 * spec['flare'], fw * w0 * spec['flare'], fl * w0]
+                size = [fw * w0 * spec['flare'], fw * w0 * spec['flare'], fl * w0 - 2 * CAP_STEP * j]
                 boxes.append(obox(c, np.column_stack([ex, ey, d0]), size,
                                   dict(kind='flare', t0=0.0, t1=0.0, seg_n=n0.tolist(), seg_b=b0.tolist(),
                                        seg_c=c.tolist(), seg_d=d0.tolist(), **common)))
@@ -367,14 +370,19 @@ def build_horn(spec, side):
         centre = (start + b_pt) / 2
         Ltot = L + ov
         ta = t0 - ov / length
+        # every other segment is turned half a step about the horn's axis, so the side faces of neighbouring
+        # segments (which overlap a little) are never parallel, hence never flush
+        half = 90.0 / len(spec['rolls']) / 2 if len(spec['rolls']) > 1 else 22.5
         for j, roll in enumerate(spec['rolls']):
             if w < 0.5 and j > 0:
                 continue          # thin tips: one box is enough
-            a = math.radians(roll)
+            a = math.radians(roll + half * (i % 2))
             ex = math.cos(a) * n_ + math.sin(a) * b_
             ey = -math.sin(a) * n_ + math.cos(a) * b_
             f = 1.0 if j == 0 else 0.97
-            boxes.append(obox(centre, np.column_stack([ex, ey, d_]), [w * f, w * f, Ltot],
+            # each rolled box a little shorter at both ends than the one before, so their end caps never lie in
+            # one plane (coplanar caps flicker in game where a segment is wider than the next)
+            boxes.append(obox(centre, np.column_stack([ex, ey, d_]), [w * f, w * f, Ltot - 2 * CAP_STEP * j],
                               dict(kind='horn', t0=ta, t1=t1, seg_n=n_.tolist(), seg_b=b_.tolist(),
                                    seg_c=centre.tolist(), seg_d=d_.tolist(), **common)))
     return boxes
@@ -409,7 +417,8 @@ def build_spike(sp, side, idx):
     n0, b0, _ = frame_from(d0, up=(0, 0, 1.0))
     # small flare in skin colour
     fc = root + d0 * 0.05 * W
-    boxes.append(obox(fc, np.column_stack([n0, b0, d0]), [1.45 * W, 1.45 * W, 0.7 * W],
+    fwid = (1.45 + 0.037 * (idx % 5)) * W
+    boxes.append(obox(fc, np.column_stack([n0, b0, d0]), [fwid, fwid, (0.7 + 0.03 * (idx % 3)) * W],
                       dict(kind='flare', t0=0.0, t1=0.0, seg_n=n0.tolist(), seg_b=b0.tolist(), seg_c=fc.tolist(),
                            seg_d=d0.tolist(), **common)))
     for i in range(len(pts) - 1):
@@ -427,7 +436,8 @@ def build_spike(sp, side, idx):
         # a blade is flat: broad along the body (n, toward the tail), thin across it (b); one box per segment
         # plus a narrower rolled core near the root, so it reads as a blade from the side, a thorn from the front
         if blade:
-            dims = [(0, w, w * (1 - 0.5 * blade))]
+            # neighbouring blades in a row get slightly different thickness: their flat sides must not be flush
+            dims = [(0, w, w * (1 - 0.5 * blade) * (1 + 0.09 * (idx % 2)))]
             if w > 0.7:
                 dims.append((45, w * 0.78, w * 0.78))
         else:
@@ -436,7 +446,7 @@ def build_spike(sp, side, idx):
             a = math.radians(roll)
             ex = math.cos(a) * n_ + math.sin(a) * b_
             ey = -math.sin(a) * n_ + math.cos(a) * b_
-            boxes.append(obox(centre, np.column_stack([ex, ey, dd]), [wa, wb, Ls + ov],
+            boxes.append(obox(centre, np.column_stack([ex, ey, dd]), [wa, wb, Ls + ov - 2 * CAP_STEP * j],
                               dict(kind='horn', t0=max(t0, -0.1), t1=t1, seg_n=n_.tolist(), seg_b=b_.tolist(),
                                    seg_c=centre.tolist(), seg_d=dd.tolist(), **common)))
     return boxes
@@ -454,7 +464,7 @@ def skull_boxes(side):
         out.append(obox((cx * side, cy, cz), M, size, dict(kind='skin', part=part)))
 
     # back-of-skull crown the great horns grow from (one per side, meeting in the middle)
-    add((1.75, 40.1, -61.6), (3.6, 4.6, 7.8), (-8, 0, 0))
+    add((1.7, 40.1, -61.6), (3.4, 4.6, 7.8), (-8, 0, 0))   # inside the head's sides, not flush
     # cheek / jaw-hinge mass: wide, behind the eye, carries the cheek and jaw horns
     add((3.85, 34.0, -61.9), (2.4, 7.4, 7.6), (0, 4, 0))
     add((3.6, 36.2, -65.2), (1.6, 3.6, 3.2), (0, 10, 0))
@@ -462,7 +472,7 @@ def skull_boxes(side):
     add((3.05, 40.15, -67.9), (1.9, 1.7, 7.2), (-9, 8, 0))
     add((2.55, 39.55, -72.4), (1.5, 1.3, 3.6), (-14, 4, 0))
     # bony keel along the top of the head the crest grows from (half per side, meeting on the centre line)
-    add((0.4, 38.95, -76.2), (0.8, 1.3, 6.0), (0, 0, 0))
+    add((0.35, 38.85, -75.0), (0.7, 0.9, 4.4), (0, 0, 0))
     add((0.55, 40.4, -70.5), (1.1, 2.2, 6.2), (0, 0, 0))
     add((0.65, 41.05, -64.6), (1.3, 2.6, 7.4), (0, 0, 0))
     # eye socket rim under the eye
@@ -471,40 +481,46 @@ def skull_boxes(side):
 
 
 def fang_boxes(side):
-    """Fangs: (bone, x, y_root, z, length, width, direction y sign)."""
+    """Teeth along the closed mouth, as flat ivory blades (broad along the jaw, thin across it): upper teeth hang
+    from the lip line down the outside of the lower jaw, lower teeth rise up the outside of the upper jaw, in
+    between. Each tooth's top sits exactly on the lip line and its inner face just inside the jaw's side, so no
+    root shows and nothing lies flush with the skin."""
+    LIP_UP, LIP_LOW = 33.15351, 33.17691          # bottom of the upper jaw, top of the lower jaw
+
+    def surf(z):                                  # half width of the snout / cranium (upper and lower jaw alike)
+        return 2.5 if z < -71.44 else 3.5
+
     teeth = []
-    # upper fangs, hanging outside the lower jaw (snout x +-2.5, cranium x +-3.5)
-    for z, L, W in ((-79.6, 1.5, 0.55), (-78.3, 2.35, 0.75), (-76.6, 1.35, 0.5), (-75.0, 1.75, 0.6),
-                    (-73.4, 1.3, 0.5), (-71.0, 1.6, 0.6), (-69.2, 1.25, 0.5), (-67.4, 1.1, 0.45)):
-        x = 2.62 if z < -71.44 else 3.62
-        teeth.append(('drogon2', x, 33.6, z, L, W, -1))
-    # lower fangs rising outside the upper jaw, between the upper ones
-    for z, L, W in ((-79.0, 1.4, 0.5), (-77.4, 1.6, 0.55), (-74.2, 1.45, 0.5), (-72.2, 1.3, 0.5),
-                    (-70.1, 1.35, 0.5), (-68.3, 1.15, 0.45)):
-        x = 2.62 if z < -71.4 else 3.62
-        teeth.append(('jaw', x, 32.7, z, L, W, 1))
+    for z, L, W in ((-79.7, 1.2, 0.62), (-78.2, 2.1, 0.86), (-76.7, 1.15, 0.6), (-75.2, 1.45, 0.66),
+                    (-73.7, 1.15, 0.6), (-72.3, 1.35, 0.64), (-70.6, 1.55, 0.72), (-68.9, 1.25, 0.62),
+                    (-67.3, 0.95, 0.52)):
+        teeth.append(('drogon2', z, LIP_UP, L, W, -1))
+    for z, L, W in ((-79.0, 1.0, 0.54), (-77.45, 1.3, 0.6), (-75.95, 0.95, 0.52), (-74.45, 1.15, 0.56),
+                    (-72.95, 0.95, 0.52), (-71.4 + 0.75, 1.1, 0.56), (-69.75, 1.15, 0.56), (-68.1, 0.95, 0.5)):
+        teeth.append(('jaw', z, LIP_LOW, L, W, 1))
     out = []
-    for bone, x, y, z, L, W, sgn in teeth:
-        root = np.array([x * side, y, z])
-        d = np.array([side * 0.12, sgn * 1.0, -0.08 * sgn])
+    for bone, z, lip, L, W, sgn in teeth:
+        th = max(0.3, 0.42 * W)                   # thickness across the jaw
+        x_in = surf(z) - 0.07                     # inner face, just inside the skin
+        d = np.array([side * 0.07, float(sgn), 0.0])
         d /= np.linalg.norm(d)
-        n_, b_, _ = frame_from(d, up=(0, 0, 1.0))
         nseg = 3
-        p = root - d * 0.35
         for i in range(nseg):
-            tm = (i + 0.5) / nseg
-            w = max(W * (1 - tm) ** 0.8, 0.12)
-            Ls = (L + 0.35) / nseg
-            c = p + d * Ls / 2
-            for j, roll in enumerate((0, 45) if w > 0.35 else (0,)):
-                a = math.radians(roll)
-                ex = math.cos(a) * n_ + math.sin(a) * b_
-                ey = -math.sin(a) * n_ + math.cos(a) * b_
-                out.append((bone, obox(c, np.column_stack([ex, ey, d]), [w, w, Ls + 0.1],
-                                       dict(kind='tooth', t0=i / nseg, t1=(i + 1) / nseg, rho=4,
-                                            seg_n=n_.tolist(), seg_b=b_.tolist(), seg_c=c.tolist(),
-                                            seg_d=d.tolist()))))
-            p = p + d * Ls
+            t0, t1 = i / nseg, (i + 1) / nseg
+            w = W * (1 - (t0 + t1) / 2) ** 0.9 + 0.05
+            ln = L / nseg                       # segments abut exactly: no overlap, so no shared planes
+            top = lip + sgn * L * t0
+            c = np.array([side * (x_in + th / 2), top + sgn * ln / 2, z])
+            # box axes: x along the jaw (z), y across it, z down/up the tooth
+            ez = d
+            ex = np.array([0, 0, 1.0])
+            ey = np.cross(ez, ex)
+            ey /= np.linalg.norm(ey)
+            ex = np.cross(ey, ez)
+            M = np.column_stack([ex, ey, ez])
+            out.append((bone, obox(c, M, [w, th * (1 - 0.35 * t0), ln],
+                                   dict(kind='tooth', t0=t0, t1=t1, rho=6,
+                                        seg_n=ex.tolist(), seg_b=ey.tolist(), seg_c=c.tolist(), seg_d=d.tolist()))))
     return out
 
 
@@ -654,7 +670,7 @@ RAMPS = {   # root -> tip
     'spike': [(0.0, (19, 19, 21)), (0.45, (30, 30, 32)), (0.75, (58, 59, 58)), (1.0, (118, 120, 114))],
     'dark': [(0.0, (20, 20, 22)), (0.5, (34, 35, 36)), (0.85, (70, 72, 68)), (1.0, (120, 122, 114))],
 }
-TOOTH = [(0.0, (120, 92, 84)), (0.25, (196, 188, 166)), (1.0, (232, 226, 206))]
+TOOTH = [(0.0, (168, 160, 138)), (0.35, (212, 205, 184)), (1.0, (240, 236, 220))]
 MC_LIGHTS = np.array([[0.2, 1.0, -0.7], [-0.2, 1.0, 0.7]]) / np.linalg.norm([0.2, 1.0, 0.7])
 
 
@@ -910,6 +926,12 @@ def paint_eye(big, glow, geo):
             continue
         n /= np.linalg.norm(n)
         if abs(n[0]) < 0.9:
+            # top, bottom, front and back of the shell lie on the head's own faces: keep them see-through
+            ua, va = UV[0] * TEX
+            w, h = (UV[1][0] - UV[0][0]) * TEX, (UV[3][1] - UV[0][1]) * TEX
+            x0, x1 = sorted((ua, ua + w))
+            y0, y1 = sorted((va, va + h))
+            big[int(round(y0)):int(round(y1)), int(round(x0)):int(round(x1)), 3] = 0
             continue
         ua, va = UV[0] * TEX
         w, h = (UV[1][0] - UV[0][0]) * TEX, (UV[3][1] - UV[0][1]) * TEX
@@ -933,8 +955,10 @@ def paint_eye(big, glow, geo):
         rim = (r >= 1.0) & (r < 1.35)
         iris = np.array((96, 236, 52.0)) * (1.15 - 0.45 * r[:, None])
         iris = mix(iris, np.array((200, 255, 120.0)), smooth(0.55, 0.0, r) * 0.45)
-        pupil = (np.abs(dz) < 0.17 * EYE_R) & inside & (np.abs(dyy) < 0.72 * EYE_R)
-        glint = ((dz + 0.35) ** 2 + (dyy - 0.28) ** 2) < 0.03
+        # the eye is only a few texels across: a one-texel black slit down the middle, no highlight (a single
+        # bright texel reads as a grey blob at this size)
+        pupil = (np.abs(dz) < 0.26) & inside & (np.abs(dyy) < 0.8 * EYE_R)
+        glint = np.zeros_like(pupil)
         # the eye box is a see-through shell over the head: only the eye and its sunken rim are opaque, the
         # old (too small, too far forward) eye is wiped
         col = np.zeros((len(X), 3))
@@ -969,7 +993,7 @@ def paint_throat_glow(glow, big, geo):
 
 
 def repaint_membrane(mem):
-    """Black-charcoal membranes: keep the old veins and folds as a brightness ratio, recolour everything."""
+    """Smoky charcoal membranes: keep the old veins and folds as a brightness ratio, recolour everything."""
     a = np.asarray(mem.convert('RGBA')).astype(float)
     lum = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
     m = a[..., 3] > 0
@@ -979,10 +1003,51 @@ def repaint_membrane(mem):
     yy, xx = np.mgrid[0:H, 0:W]
     pts = np.stack([xx.ravel() * 0.25, yy.ravel() * 0.25, np.zeros(H * W)], 1)
     nz = fbm(pts, 18.0, 4).reshape(H, W)
-    base = mix(np.array((22, 22, 25.0)), np.array((38, 38, 42.0)), smooth(0.3, 0.8, nz))
+    # smoky dark grey, a shade lighter than the coal-black bones so the wings read against them and the sky
+    # (the game darkens the top of the membrane to 70%)
+    base = mix(np.array((50, 47, 49.0)), np.array((76, 72, 74.0)), smooth(0.3, 0.8, nz))
     out = a.copy()
     out[..., :3] = np.clip(base * ratio[..., None], 0, 255)
     return Image.fromarray(np.round(out).astype(np.uint8), 'RGBA')
+
+
+def fix_original(by):
+    """Faces of the original model that lie in one plane and would flicker (z-fight) in game."""
+    # the lower jaw is exactly as wide as the upper one and overlaps it by a hair at the lip line: narrow it a touch
+    for i in (0, 1, 2, 3):
+        c = by['jaw']['cubes'][i]
+        c['origin'][0] += 0.025
+        c['size'][0] -= 0.05
+    # the eye shell sits only 0.05 off the skin: lift it a little further so the eye never sinks into the head
+    # (and keep its top and bottom off the head's)
+    c = by['drogon']['cubes'][0]
+    c['origin'][0] = -3.62
+    c['size'][0] = 7.24
+    c['origin'][1] += 0.04
+    c['size'][1] -= 0.08
+    # the tongue is modelled curled up 1-2 units above the floor of the jaw with its forked tip out past the snout:
+    # whenever the jaw opens that shows as a red stick and loose red lines hanging in the air. Lay it flat on the
+    # floor of the jaw (the fork just behind the front teeth); it still rises when he breathes fire (the animator
+    # lifts it 15 degrees about its root) and stays hidden inside the head when the mouth is shut.
+    t = by['tongue']
+    t['rotation'] = [0, 0, 0]
+    c = t['cubes'][0]
+    c['origin'] = [-1, 33.30, -76.6]
+    c.pop('rotation', None)
+    c.pop('pivot', None)
+    t = by['tongue2']
+    t['rotation'] = [0, 0, 0]
+    c = t['cubes'][0]
+    c['origin'] = [-1.5, 33.36, -79.9]
+    c.pop('rotation', None)
+    c.pop('pivot', None)
+    # wing bones lying flush on each other (arm and finger roots): swell the finger bones a hair
+    for side in ('left', 'right'):
+        for bn in ('wing9', 'wing13'):
+            by[side + bn]['cubes'][0]['inflate'] = 0.03
+    # dorsal fin planes on the spine that overlap where body parts meet: move one of each pair off the centre line
+    by['Tail']['cubes'][1]['origin'][0] += 0.04
+    by['drogon3']['cubes'][1]['origin'][0] -= 0.04
 
 
 # ======================================================================== main
@@ -994,6 +1059,7 @@ def main():
     g = geo['minecraft:geometry'][0]
     bones = g['bones']
     by = {b['name']: b for b in bones}
+    fix_original(by)
     removed = 0
     for bn, idx in DROP.items():
         cubes = by[bn].get('cubes', [])
