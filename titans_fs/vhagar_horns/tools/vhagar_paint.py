@@ -8,13 +8,14 @@ from where it sits on the dragon (rest pose, Bedrock model units):
   * deep, dark green flanks
   * bronze / rust along the top of the head, the neck, the back and the tail
   * dark grey-olive throat, jaw and belly
-  * dark red-brown wing membranes, dark bronze dorsal spikes, dark horn-brown claws
+  * dark red-brown wing membranes, dark horn-brown claws
 The colour changes in soft, large patches (smooth noise in 3D, wavelength of a head's width), never
 in a scale or tile pattern. The old texture's own small detail (nostrils, eye rims, lip line,
 membrane veins, edge darkening) is kept as a brightness ratio against its blurred self. Eyes,
 teeth, the red mouth and every texel that is not skin coloured are left exactly as they were.
 
-The old horn cubes (Head 13+, Lowerjaw 10+), which vhagar_horns.py removes, are not painted.
+The old horn cubes (Head 13+, Lowerjaw 10+) and the old dorsal spikes along the edges of the neck and
+back, which vhagar_horns.py removes, are not painted.
 """
 import json
 import math
@@ -37,18 +38,13 @@ BELLY = np.array((58, 58, 46), float)        # throat, jaw, belly: dark grey-oli
 HEAD_GREY = np.array((48, 58, 40), float)    # snout and cheeks: grey-green
 MEMBRANE = np.array((56, 36, 29), float)     # wing membrane: dark red-brown
 MEMBRANE_HI = np.array((72, 46, 35), float)
-SPIKE_BASE = np.array((48, 36, 26), float)   # dorsal spikes
-SPIKE_TIP = np.array((104, 80, 54), float)
 CLAW = np.array((54, 48, 40), float)
 
-SPIKE_UVS = {(1300, 1200), (1410, 1200), (1520, 1200), (1630, 1200)}
+OLD_SPIKE_UVS = {(1300, 1200), (1410, 1200), (1520, 1200), (1630, 1200)}   # removed by vhagar_horns.py
 
 
 def part_of(bone, c):
     s = c['size']
-    uv = tuple(c['uv']) if isinstance(c.get('uv'), list) else None
-    if uv in SPIKE_UVS:
-        return 'spike'
     if bone.startswith('Wing') and min(s) == 0:
         return 'membrane'
     if bone.startswith('Claw'):
@@ -218,7 +214,9 @@ def cube_texels(geo, want):
 def gather(geo):
     """Per painted texel (x, y): (part, position, normal, h, along, bone, cube index); first cube wins."""
     owner = {}
-    want = lambda b, ci, c: not (b in KEEP and ci >= KEEP[b])  # noqa: E731
+    def want(b, ci, c):
+        old_spike = isinstance(c.get('uv'), list) and tuple(c['uv']) in OLD_SPIKE_UVS
+        return not (b in KEEP and ci >= KEEP[b]) and not old_spike
     for bone, ci, c, X, Y, pos, n, hh, along in cube_texels(geo, want):
         part = part_of(bone, c)
         for k in range(len(X)):
@@ -268,7 +266,7 @@ def repaint(geo, img, debug=None):
         by_part.setdefault(v[0], []).append((key, v))
     dbg_cols = {'head': (255, 0, 0), 'jaw': (255, 128, 0), 'neck': (0, 200, 0), 'body': (0, 120, 255),
                 'tail': (0, 255, 255), 'leg': (255, 0, 255), 'wingarm': (255, 255, 0),
-                'membrane': (128, 0, 64), 'spike': (255, 255, 255), 'claw': (128, 128, 128)}
+                'membrane': (128, 0, 64), 'claw': (128, 128, 128)}
     dbg = np.zeros_like(a) if debug else None
     for part, items in by_part.items():
         xs = np.array([k[0] for k, _ in items])
@@ -276,13 +274,9 @@ def repaint(geo, img, debug=None):
         pos = np.array([v[1] for _, v in items])
         nrm = np.array([v[2] for _, v in items])
         hh = np.array([v[3] for _, v in items])
-        al = np.array([v[4] for _, v in items])
         rgb = a[ys, xs, :3]
         keep = keep_original(part, rgb, a[ys, xs, 3])
-        if part == 'spike':
-            col = mix(SPIKE_BASE, SPIKE_TIP, smooth(0.15, 1.0, al))
-        else:
-            col = skin_colour(part, pos, nrm, hh)
+        col = skin_colour(part, pos, nrm, hh)
         ratio = lum_img[ys, xs] / np.maximum(blur[ys, xs], 1.0)
         strength = 0.9 if part == 'membrane' else 0.75
         ratio = np.clip(ratio, 0.3, 1.25) ** strength

@@ -53,7 +53,7 @@ def main():
     dx = (ex * S - W / 2) / sc
     dy = (H / 2 - ey * S) / sc
     target = eye - right * dx - up * dy
-    view = {'Head', 'Lowerjaw', 'Neck', 'Neck2', 'Neck3'} | {b['name'] for b in bones if b.get('parent') == 'Head'}
+    view = gr.with_rounding_bones(geo, ['Head', 'Lowerjaw', 'Neck', 'Neck2', 'Neck3'])
     q = gr.collect(geo, view)
     im = gr.render(q, tex, W, H, yaw, pitch, 2000, target, ortho=H / sc, bg=(0.12, 0.10, 0.10))
     im = im.resize((ref.width * 2, ref.height * 2), Image.LANCZOS)

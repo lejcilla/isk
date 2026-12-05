@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Rebuild Vhagar's head horns after the "Book Vhagar" concept art: curved, rounded horns that grow out of
-her skin.
+"""Rebuild Vhagar's head horns and dorsal spikes after the "Book Vhagar" concept art: curved, rounded
+horns that grow out of her skin, and one row of matching spikes down the middle of her neck and back.
 
 usage: vhagar_horns.py <in.geo.json> <in.png> <out.geo.json> <out.png> [<out.map.json>]
 
@@ -15,6 +15,11 @@ What it does
   * builds on each side: H4 brow horn, H2 big upright horn, H3, H5, H1 longest swept-back horn,
     H6 rear horn, H7 big cheek horn under the eye, H8 short horn behind the jaw hinge and three
     small brow-ridge spikes
+  * removes the old dorsal spikes, two rows along the edges of the neck and back, and grows one row
+    of 15 curved spikes along the middle instead, built like the horns (SPIKES): small behind the
+    head, biggest along the neck, smaller again toward the end of the back, with a gap at the
+    saddle where the rider sits. Each spike sits in the bone of the neck or back segment under it,
+    so it moves with it
   * every horn is a smooth curve of short tapering segments that starts in a wider, flared base
     half sunk into the skull. Thick segments get a second box turned 45 degrees about the horn's
     axis, so the horn is eight-sided instead of square. Those boxes sit in one small extra bone per
@@ -79,6 +84,26 @@ HORNS = [
     ('B2', (-13.4, None, -338.0), 'brow', (38.0, -26.0, 0.0), (22.0, 0.0), 7.5, 2.4, 1.0, 'brow'),
     ('B3', (-13.6, None, -334.0), 'brow', (36.0, -26.0, 0.0), (22.0, 0.0), 7.0, 2.2, 1.0, 'brow'),
 ]
+
+# Dorsal spikes: one row along the middle of the neck and back (replaces the old two rows along the
+# edges). bone, z of the root on the bone's top midline (bone frame), length, root width.
+# The row leaves a gap at the saddle, where the rider sits (the Saddle bone, Body frame z = -164.4).
+SPIKES = [
+    ('Neck', -302.0, 15.0, 4.8), ('Neck', -289.0, 18.0, 5.3),
+    ('Neck2', -276.0, 21.0, 5.8), ('Neck2', -263.0, 23.0, 6.1), ('Neck2', -250.0, 24.0, 6.3),
+    ('Neck2', -237.0, 25.0, 6.4), ('Neck2', -224.0, 25.0, 6.4),
+    ('Neck3', -211.0, 25.0, 6.4), ('Neck3', -198.0, 24.0, 6.3), ('Neck3', -185.0, 22.0, 6.0),
+    # saddle gap
+    ('Body', -146.0, 22.0, 6.0), ('Body', -133.0, 21.0, 5.8),
+    ('Body', -120.0, 18.0, 5.2), ('Body', -107.0, 14.0, 4.6), ('Body', -94.0, 11.0, 4.0),
+]
+SPIKE_ANGLE = (64.0, -28.0)   # angle above the back-horizontal: at the root, change toward the tip
+
+
+def is_old_spike(c):
+    """One of the boxes of the old dorsal spikes along the edges of the neck and back."""
+    return isinstance(c.get('uv'), list) and tuple(c['uv']) in vp.OLD_SPIKE_UVS
+
 
 # colour ramps root -> tip (positions 0..1). The root end is blended into the skin colour of the head
 # around the root (see paint_new_boxes); from there: dark bronze-brown, then up to pale bone at the tip
@@ -179,7 +204,7 @@ def box(centre, size, rot, kind, **paint):
 
 
 def build_horn(spec, skull, crest, side):
-    """Boxes of one horn: (head boxes, (bone, rounding boxes) or None, root)."""
+    """Boxes of one head horn: (head boxes, (bone, rounding boxes) or None, root)."""
     name, (x, y, z), surface, (th0, ta, tb), (ph0, ph1), length, w0, w1, ramp = spec
     if surface in ('crest', 'brow'):
         t = ray_hit(skull + (crest if surface == 'crest' else []), np.array([x, 400.0, z]), np.array([0, -1.0, 0]))
@@ -191,16 +216,39 @@ def build_horn(spec, skull, crest, side):
         x = -200.0 + t
     root = np.array([abs(x) * side, y, z], float)
 
-    def theta(t):
-        return math.radians(th0 + ta * t + tb * t * t)
-
-    def phi(t):
-        return math.radians(ph0 + ph1 * t)
-
     def direction(t):
-        th, ph = theta(t), phi(t)
+        th = math.radians(th0 + ta * t + tb * t * t)
+        ph = math.radians(ph0 + ph1 * t)
         return np.array([side * math.sin(ph) * math.cos(th), math.sin(th), math.cos(ph) * math.cos(th)])
 
+    boxes, rnd = make_horn(name, root, direction, w0, w1, length, dict(ramp=ramp, part='head'),
+                           f'horn_{name}_{"r" if side < 0 else "l"}', 'Head')
+    return boxes, rnd, root
+
+
+def build_spike(k, spec, bones):
+    """Boxes of one dorsal spike on the top midline of a neck or back bone: (bone name, boxes, rounding, root)."""
+    bone, z, length, w0 = spec
+    body = [c for c in bones[bone]['cubes'] if not is_old_spike(c) and '_paint' not in c]   # not new boxes
+    tris = [t for c in body for t in cube_tris(c)]
+    t = ray_hit(tris, np.array([0.0, 400.0, z]), np.array([0, -1.0, 0]))
+    assert t is not None, (bone, z)
+    root = np.array([0.0, 400.0 - t, z])
+    th0, ta = SPIKE_ANGLE
+
+    def direction(t):  # in the bone's frame: up, leaning back (+z), curving further back toward the tip
+        th = math.radians(th0 + ta * t)
+        return np.array([0.0, math.sin(th), math.cos(th)])
+
+    part = 'body' if bone.startswith('Body') else 'neck'
+    boxes, rnd = make_horn(f'S{k}', root, direction, w0, 1.0, length, dict(ramp='crown', part=part),
+                           f'spike_{k}', bone)
+    return bone, boxes, rnd, root
+
+
+def make_horn(name, root, direction, w0, w1, length, extra, bone_name, parent):
+    """A curved, tapering horn of short segments from root along direction(t), t = 0..1, starting in a
+    flared base. Returns (boxes for the parent bone, (rounding bone, its boxes) or None)."""
     def width(t):
         return w1 + (w0 - w1) * (1 - t) ** 0.75   # stays thick, then comes to a point
 
@@ -209,8 +257,8 @@ def build_horn(spec, skull, crest, side):
     bury = w0 * 0.6
     head, rnd = [], []
     centres = []
-    common = dict(ramp=ramp, horn=name, length=length, w0=w0)
-    # flared base: two wider, short boxes around the root, mostly sunk into the skull, in skin colour
+    common = dict(horn=name, length=length, w0=w0, **extra)
+    # flared base: two wider, short boxes around the root, mostly sunk into the skin, in skin colour
     d0 = direction(0)
     for fw, fl, off in FLARE:
         c = root + d0 * off * w0
@@ -218,7 +266,7 @@ def build_horn(spec, skull, crest, side):
         size = [fw * w0, fw * w0, fl * w0]
         head.append(box(c, size, euler_for(d0), 'flare', **paint))
         centres.append((c, d0, size[0], size[2], 'flare', paint))
-    p = root - d0 * bury                       # the base is buried a little in the skull
+    p = root - d0 * bury                       # the base is buried a little in the skin
     for i in range(nseg):
         t0, t1 = i / nseg, (i + 1) / nseg
         tm = (t0 + t1) / 2
@@ -237,24 +285,24 @@ def build_horn(spec, skull, crest, side):
         p = b
     # 45-degree boxes for the thick part, in a bone whose rotation supplies the roll
     thick = [cd for cd in centres if cd[2] >= ROUND_MIN_W]
-    if thick:
-        D = direction(0.25)
-        e1 = np.cross([0, 1.0, 0], D)
-        e1 /= np.linalg.norm(e1)                 # the plain box's horizontal edge
-        e2 = np.cross(D, e1)
-        n = (e2 - e1) / math.sqrt(2)             # bone +y: the 45-degree box keeps its edge normal to it
-        bx, by = euler_y_to(n)
-        Rb = bed_rot([bx, by, 0])
-        assert np.allclose(Rb @ [0, 1, 0], n, atol=1e-6)
-        piv = root
-        for c, d, w, L, kind, paint in thick:
-            cl = Rb.T @ (c - piv) + piv
-            dl = Rb.T @ d
-            rnd.append(box(cl, [w * 0.94, w * 0.94, L], euler_for(dl), kind, **dict(paint)))
-        bone = {'name': f'horn_{name}_{"r" if side < 0 else "l"}', 'parent': 'Head',
-                'pivot': [round(v, 3) for v in piv], 'rotation': [round(bx, 3), round(by, 3), 0]}
-        return head, (bone, rnd), root
-    return head, None, root
+    if not thick:
+        return head, None
+    D = direction(0.25)
+    e1 = np.cross([0, 1.0, 0], D)
+    e1 /= np.linalg.norm(e1)                 # the plain box's horizontal edge
+    e2 = np.cross(D, e1)
+    n = (e2 - e1) / math.sqrt(2)             # bone +y: the 45-degree box keeps its edge normal to it
+    bx, by = euler_y_to(n)
+    Rb = bed_rot([bx, by, 0])
+    assert np.allclose(Rb @ [0, 1, 0], n, atol=1e-6)
+    piv = root
+    for c, d, w, L, kind, paint in thick:
+        cl = Rb.T @ (c - piv) + piv
+        dl = Rb.T @ d
+        rnd.append(box(cl, [w * 0.94, w * 0.94, L], euler_for(dl), kind, **dict(paint)))
+    bone = {'name': bone_name, 'parent': parent,
+            'pivot': [round(v, 3) for v in piv], 'rotation': [round(bx, 3), round(by, 3), 0]}
+    return head, (bone, rnd)
 
 
 def crest_boxes(side):
@@ -372,7 +420,7 @@ def paint_new_boxes(geo, img, infos, contexts, seed=11):
         sides = [f[3] for f in faces if np.ptp(f[4]) > 1e-6]
         for X, Y, pos, n, along in faces:
             N = np.repeat(np.asarray(nc, float)[None], len(X), 0)
-            skin = vp.skin_colour('head', pos, N, np.full(len(X), hc))
+            skin = vp.skin_colour(info.get('part', 'head'), pos, N, np.full(len(X), hc))
             if info['kind'] in ('crest', 'flare'):
                 col = skin
                 w = np.ones(len(X))
@@ -405,6 +453,11 @@ def paint_new_boxes(geo, img, infos, contexts, seed=11):
 
 # ---------------------------------------------------------------- main
 
+def texel_index(own, parts):
+    v = [t for t in own.values() if t[0] in parts]
+    return np.array([t[1] for t in v]), np.array([t[2] for t in v]), np.array([t[3] for t in v])
+
+
 def main():
     gin, tin, gout, tout = sys.argv[1:5]
     mout = sys.argv[5] if len(sys.argv) > 5 else None
@@ -413,20 +466,27 @@ def main():
     byname = {b['name']: b for b in bones}
     head, jaw = byname['Head'], byname['Lowerjaw']
     assert len(head['cubes']) >= KEEP_HEAD and len(jaw['cubes']) >= KEEP_JAW
-    # painted head and jaw texels of the skull, for the skin context under each new box
+    # painted skin texels, for the skin context under each new box
     own = vp.gather(geo)
-    hv = [v for v in own.values() if v[0] in ('head', 'jaw')]
-    head_texels = (np.array([v[1] for v in hv]), np.array([v[2] for v in hv]), np.array([v[3] for v in hv]))
-    Mh = gr.bone_transforms(bones)['Head']
+    head_texels = texel_index(own, ('head', 'jaw'))
+    back_texels = texel_index(own, ('neck', 'body'))
+    M = gr.bone_transforms(bones)
 
-    def to_world(p):  # head-frame Bedrock point -> rest-pose model space
-        return (Mh[:3, :3] @ gr.jpt(p) + Mh[:3, 3]) * [-1, 1, 1]
+    def to_world(p, bone='Head'):  # bone-frame Bedrock point -> rest-pose model space
+        return (M[bone][:3, :3] @ gr.jpt(p) + M[bone][:3, 3]) * [-1, 1, 1]
 
     head['cubes'] = head['cubes'][:KEEP_HEAD]
     jaw['cubes'] = jaw['cubes'][:KEEP_JAW]
+    removed = 0
+    for b in bones:  # the old dorsal spikes along the edges of the neck and back
+        n0 = len(b.get('cubes', []))
+        if n0:
+            b['cubes'] = [c for c in b['cubes'] if not is_old_spike(c)]
+            removed += n0 - len(b['cubes'])
     skull = [t for c in head['cubes'][:2] + head['cubes'][4:5] + head['cubes'][8:9] for t in cube_tris(c)]
     crest = [t for c in crest_boxes(-1) for t in cube_tris(c)]
-    new_head, new_bones, hmap = [], [], []
+    new_head, hmap = [], []
+    new_bones = {}   # parent -> rounding bones
     contexts = {}
     for side in (-1, 1):
         for spec in HORNS:
@@ -443,7 +503,7 @@ def main():
                 bone['cubes'] = cubes
                 for i in range(len(cubes)):
                     hmap.append((bone['name'], i, spec[0], side))
-                new_bones.append(bone)
+                new_bones.setdefault('Head', []).append(bone)
         for k, c in enumerate(crest_boxes(side)):
             key = f'crest{k}{side}'
             o, sz = np.array(c['origin']), np.array(c['size'])
@@ -451,9 +511,27 @@ def main():
             c['_paint']['ctx'] = key
             new_head.append(c)
     head['cubes'] += new_head
-    at = bones.index(head) + 1
-    bones[at:at] = new_bones
-    painted = new_head + [c for b in new_bones for c in b['cubes']]
+    painted = list(new_head)
+    for k, spec in enumerate(SPIKES, 1):
+        bone, boxes, rb, root = build_spike(k, spec, byname)
+        key = f'S{k}'
+        contexts[key] = skin_context(back_texels, to_world(root, bone))
+        for c in boxes + (rb[1] if rb else []):
+            c['_paint']['ctx'] = key
+        for c in boxes:
+            hmap.append((bone, len(byname[bone]['cubes']), key, 0))
+            byname[bone]['cubes'].append(c)
+        painted += boxes
+        if rb:
+            rbone, cubes = rb
+            rbone['cubes'] = cubes
+            for i in range(len(cubes)):
+                hmap.append((rbone['name'], i, key, 0))
+            new_bones.setdefault(bone, []).append(rbone)
+    for parent, extra in new_bones.items():   # rounding bones go right after their parent
+        at = bones.index(byname[parent]) + 1
+        bones[at:at] = extra
+        painted += [c for b in extra for c in b['cubes']]
     img = Image.open(tin).convert('RGBA')
     infos = assign_uvs(painted, img)
     tex = paint_new_boxes(geo, img, infos, contexts)
@@ -461,9 +539,10 @@ def main():
     tex.save(tout, optimize=True)
     if mout:
         json.dump(hmap, open(mout, 'w'))
-    nr = sum(len(b['cubes']) for b in new_bones)
-    print(f'head: {KEEP_HEAD} skull + {len(new_head)} horn/flare/crest boxes; {len(new_bones)} rounding bones '
-          f'with {nr} boxes; jaw: {len(jaw["cubes"])}; total new boxes {len(new_head) + nr}')
+    nb = sum(len(v) for v in new_bones.values())
+    print(f'removed {removed} old dorsal spike boxes; {len(painted)} new boxes '
+          f'({len(HORNS) * 2} horns, {len(SPIKES)} dorsal spikes, {nb} rounding bones); '
+          f'total boxes {sum(len(b.get("cubes", [])) for b in bones)}')
 
 
 if __name__ == '__main__':

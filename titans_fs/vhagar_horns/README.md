@@ -1,12 +1,12 @@
-# Vhagar: horns and dark repaint (Titans of the Wild 0.20.2 → 0.20.5)
+# Vhagar: horns, dorsal spikes and dark repaint (Titans of the Wild 0.20.2 → 0.20.6)
 
-Vhagar's head horns, remade after the "Book Vhagar" concept art, and her whole body repainted dark to
-match it. Both Vhagars in the mod (`caraxes:vhagar` and `titans_fs:vhagar_hotd`) use this one model,
+Vhagar's head horns and the spikes along her neck and back, remade after the "Book Vhagar" concept art,
+and her whole body repainted dark to match it. Both Vhagars in the mod (`caraxes:vhagar` and `titans_fs:vhagar_hotd`) use this one model,
 `assets/titans_fs/geo/entity/vhagar_hotd.geo.json`, with `textures/entity/vhagar.png`.
 
 ![before / after](before_after.png)
 
-*0.20.4 against 0.20.5, previewed with the game's own face lighting.*
+*0.20.5 against 0.20.6, previewed with the game's own face lighting.*
 
 ## What changed
 
@@ -58,15 +58,28 @@ Shape (0.20.4):
   * bronze / rust along the top of the head, the neck, the back and the tail;
   * dark grey-olive throat, jaw and belly;
   * dark red-brown wing membranes;
-  * dark bronze dorsal spikes, darker toward the base;
   * dark claws.
 * Colour shifts only in large soft patches (smooth 3D noise), never in a scale or tile pattern.
 * The old texture's own small detail is kept: nostrils, eye rims, the lip line, membrane veins.
 * Eyes, teeth and the red mouth are untouched.
 * On average the skin is about a third darker than before.
 
-Unchanged: the skull, the jaw, every other bone and all animations. Nothing is attached to the lower jaw.
-The model goes from 304 to 678 boxes.
+0.20.6, dorsal spikes:
+* Removed the old spikes: two rows of stepped, black spikes along the left and right edges of the neck
+  and back.
+* Added one row of 15 spikes down the middle instead, built like the horns. Each spike has:
+  * a flared base in the skin's bronze;
+  * a curve that leans back toward the tail;
+  * a smooth fade to pale bone at the tip;
+  * an eight-sided thick part.
+* Sizes: small just behind the head, biggest along the neck, smaller again toward the end of the back.
+* The row leaves a gap at the saddle, where the rider sits.
+* Each spike hangs in the bone of the neck or back segment under it, so it bends with the neck. The
+  45° boxes hang in one small bone per spike, `spike_<n>`.
+* The spikes are listed in `SPIKES` in `tools/vhagar_horns.py`.
+
+Unchanged: the skull, the jaw, the body boxes of the neck and back, every other bone and all animations.
+Nothing is attached to the lower jaw. The model goes from 304 to 748 boxes.
 
 ![overlay](overlay_vs_reference.png)
 
@@ -80,7 +93,7 @@ model's skull is lower and flatter than the painted one.*
 python3 tools/vhagar_paint.py original_0.20.2/vhagar_hotd.geo.json original_0.20.2/vhagar.png body.png
 python3 tools/vhagar_horns.py original_0.20.2/vhagar_hotd.geo.json body.png \
     fixed/vhagar_hotd.geo.json fixed/vhagar.png fixed/map.json
-python3 tools/patch_jar.py titans_of_the_wild-0.20.2.jar titans_of_the_wild-0.20.5.jar \
+python3 tools/patch_jar.py titans_of_the_wild-0.20.2.jar titans_of_the_wild-0.20.6.jar \
     assets/titans_fs/geo/entity/vhagar_hotd.geo.json=fixed/vhagar_hotd.geo.json \
     assets/titans_fs/textures/entity/vhagar.png=fixed/vhagar.png
 ```
@@ -91,6 +104,7 @@ Where to change things:
 * Body colours: the palette at the top of `tools/vhagar_paint.py`.
 * Horn table: `HORNS` in `tools/vhagar_horns.py`. Each entry gives the root, the angle curve
   `th0 + a*t + b*t²`, the splay curve, the length, the root and tip thickness, and the colour ramp.
+* Dorsal spikes: `SPIKES` (bone, position, length, thickness) and `SPIKE_ANGLE` (how far they lean back).
 * Horn colours: `RAMPS`. Flared base shape: `FLARE`.
 
 Preview without the game. The previews use Minecraft's two entity lights. `map.json` lets `compare.py`
@@ -98,7 +112,7 @@ colour each horn.
 
 ```
 python3 tools/georender.py fixed/vhagar_hotd.geo.json fixed/vhagar.png side.png \
-    --bones Head,Lowerjaw,Neck,Neck2 --yaw 90 --ortho 150 --target=0,100,-300
+    --bones Head,Lowerjaw,Neck,Neck2,Neck3,Body --yaw 90 --pitch 5 --ortho 230 --target=0,140,-220
 python3 tools/compare.py fixed/vhagar_hotd.geo.json fixed/vhagar.png reference.png compare.png
 python3 tools/sheet.py before_after.png "before=old.geo.json:old.png" "after=fixed/vhagar_hotd.geo.json:fixed/vhagar.png"
 ```

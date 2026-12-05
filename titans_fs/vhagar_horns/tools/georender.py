@@ -228,6 +228,15 @@ def render(quads, tex, W, H, yaw, pitch, dist, target, fov=35, ortho=None, bg=(0
     return Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
 
 
+def with_rounding_bones(geo, names):
+    """The chosen bones plus the small rounding bones hung on them (horn_* on Head, spike_* on the neck)."""
+    only = set(names)
+    for bn in geo['minecraft:geometry'][0]['bones']:
+        if bn.get('parent') in only and bn['name'].startswith(('horn_', 'spike_')):
+            only.add(bn['name'])
+    return only
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('geo')
@@ -244,11 +253,7 @@ def main():
     a = ap.parse_args()
     geo = json.load(open(a.geo))
     W, H = (int(v) for v in a.size.split('x'))
-    only = set(a.bones.split(',')) if a.bones else None
-    if only:  # extra bones hung on a chosen bone (e.g. the horn rounding bones on Head) come along
-        for bn in geo['minecraft:geometry'][0]['bones']:
-            if bn.get('parent') in only and bn['name'].startswith('horn_'):
-                only.add(bn['name'])
+    only = with_rounding_bones(geo, a.bones.split(',')) if a.bones else None
     q = collect(geo, only)
     im = render(q, Image.open(a.tex), W, H, a.yaw, a.pitch, a.dist,
                 [float(v) for v in a.target.split(',')], a.fov, a.ortho or None)

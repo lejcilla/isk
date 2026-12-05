@@ -11,9 +11,10 @@ import georender as gr  # noqa: E402
 
 HEAD = {'Head', 'Lowerjaw', 'Neck', 'Neck2', 'Neck3', 'Body'}
 VIEWS = [  # name, bones (None = all), yaw, pitch, dist, target, size, fov, ortho
+    ('neck from the left', HEAD | {'Body2'}, -75, 8, 330, (0, 160, -235), (900, 800), 40, None),
+    ('three-quarter, from above', HEAD | {'Body2'}, 50, 22, 420, (0, 150, -250), (900, 800), 40, None),
+    ('right side', HEAD | {'Body2'}, 90, 5, 0, (0, 140, -220), (900, 800), 35, 230),
     ('front-left, from below', HEAD, -40, -12, 250, (0, 155, -315), (900, 800), 40, None),
-    ('three-quarter, from above', HEAD, 35, 20, 210, (0, 150, -315), (900, 800), 40, None),
-    ('right side', HEAD, 90, 0, 0, (0, 115, -300), (900, 800), 35, 125),
     ('whole dragon', None, 55, 18, 1800, (-40, 120, -110), (900, 800), 35, None),
 ]
 
@@ -35,8 +36,7 @@ def main():
         for label, geo, tex in cols:
             only = None
             if bones:
-                only = set(bones) | {b['name'] for b in geo['minecraft:geometry'][0]['bones']
-                                     if b.get('parent') == 'Head' and b['name'].startswith('horn_')}
+                only = gr.with_rounding_bones(geo, bones)
             q = gr.collect(geo, only)
             row.append(gr.render(q, tex, w, h, yaw, pitch, dist or 400, target, fov, ortho))
         rows.append(row)
