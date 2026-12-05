@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Rebuild Vhagar's head horns after the "Book Vhagar" concept art: curved, rounded, ringed horns
-coloured to match her olive body.
+"""Rebuild Vhagar's head horns after the "Book Vhagar" concept art: curved, rounded horns that grow out of
+her skin.
 
 usage: vhagar_horns.py <in.geo.json> <in.png> <out.geo.json> <out.png> [<out.map.json>]
+
+Run it on the texture vhagar_paint.py made: the horn roots and the crest take their colour from the same
+skin colour function, so they match the head around them.
 
 What it does
   * removes the old head horns: the ram curl, the three crest rows, the spikes along the lips
@@ -12,14 +15,15 @@ What it does
   * builds on each side: H4 brow horn, H2 big upright horn, H3, H5, H1 longest swept-back horn,
     H6 rear horn, H7 big cheek horn under the eye, H8 short horn behind the jaw hinge and three
     small brow-ridge spikes
-  * every horn is a smooth curve of short tapering segments. Thick segments get a second box
-    turned 45 degrees about the horn's axis, so the horn is eight-sided instead of square. Those
-    boxes sit in one small extra bone per horn (child of Head): the bone's rotation provides the
-    45 degree roll, so no cube or bone uses a Z rotation. Raised growth rings sit near the base of
-    the big horns
-  * every box gets its own painted patch of texture in free space (y >= 1285): a smooth colour
-    gradient along the horn, from the skin's dark olive-brown at the base to pale bone at the tip,
-    with lengthwise grain and darker grooves between the growth rings
+  * every horn is a smooth curve of short tapering segments that starts in a wider, flared base
+    half sunk into the skull. Thick segments get a second box turned 45 degrees about the horn's
+    axis, so the horn is eight-sided instead of square. Those boxes sit in one small extra bone per
+    horn (child of Head): the bone's rotation provides the 45 degree roll, so no cube or bone uses
+    a Z rotation
+  * every box gets its own patch of texture in free space (y >= 1285), painted texel by texel from
+    where it sits: the crest and the flared bases in exactly the head's skin colour, each horn
+    from that skin colour at its root through dark bronze-brown to pale bone at the tip. No rings,
+    grooves, stripes or scales: one smooth gradient, so nothing draws a line across the horn
 
 Angles are in the model's head frame, measured from the head's back-horizontal: theta(t) =
 th0 + a*t + b*t^2 along the horn (t = 0 at the root, 1 at the tip), outward splay phi(t) = ph0 +
@@ -35,10 +39,17 @@ import sys
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, __file__.rsplit('/', 1)[0])
+import georender as gr  # noqa: E402
+import vhagar_paint as vp  # noqa: E402
+
 KEEP_HEAD = 13      # Head cubes 0..12 are the skull; 13+ were horns
 KEEP_JAW = 10       # Lowerjaw cubes 0..9 are the jaw; 10+ were spikes
 SEG_LEN = 4.2       # target segment length
 ROUND_MIN_W = 3.0   # segments at least this thick get the 45-degree box
+# flared base around each root: (width, length, centre offset along the horn), all times the root width
+FLARE = [(1.55, 0.9, -0.15), (1.25, 1.3, 0.2)]
+SKIN_BLEND = 1.8    # the horn turns from skin colour to horn colour over this many root widths
 
 # Bony crest the crown grows from, right side: centre(x, y, z), size(x, y, z), rotation(x, y)
 CRESTS = [
@@ -47,38 +58,39 @@ CRESTS = [
     ((-10.0, 161.5, -336.0), (6.0, 6.0, 12.0), (6.0, -8.0)),
 ]
 
-# name, root(x, y, z) right side, surface, (th0, a, b), (ph0, ph1), length, root w, tip w, rings, ramp
+# name, root(x, y, z) right side, surface, (th0, a, b), (ph0, ph1), length, root w, tip w, ramp
 # surface 'crest': root y found on top of skull + crest at (x, z)
 # surface 'brow' : root y found on top of the bare skull at (x, z)
 # surface 'side' : root x found on the outer side of the skull at (y, z)
 HORNS = [
     # crown, front to back: arcs that rise steeply and sweep back toward the tip
-    ('H4', (-9.0, None, -339.0), 'crest', (68.0, -34.0, 0.0), (12.0, -6.0), 30.0, 5.5, 1.0, 2, 'crown'),
-    ('H2', (-9.5, None, -331.0), 'crest', (60.0, -34.0, 0.0), (11.0, -7.0), 76.0, 7.5, 1.0, 5, 'crown'),
-    ('H3', (-10.5, None, -325.0), 'crest', (48.0, -26.0, 0.0), (13.0, -7.0), 38.0, 5.0, 1.0, 2, 'crown'),
-    ('H5', (-11.0, None, -318.5), 'crest', (32.0, -20.0, 0.0), (14.0, -6.0), 40.0, 4.8, 1.0, 2, 'crown'),
+    ('H4', (-9.0, None, -339.0), 'crest', (68.0, -34.0, 0.0), (12.0, -6.0), 30.0, 5.5, 1.0, 'crown'),
+    ('H2', (-9.5, None, -331.0), 'crest', (60.0, -34.0, 0.0), (11.0, -7.0), 76.0, 7.5, 1.0, 'crown'),
+    ('H3', (-10.5, None, -325.0), 'crest', (48.0, -26.0, 0.0), (13.0, -7.0), 38.0, 5.0, 1.0, 'crown'),
+    ('H5', (-11.0, None, -318.5), 'crest', (32.0, -20.0, 0.0), (14.0, -6.0), 40.0, 4.8, 1.0, 'crown'),
     # longest horn: dips along the neck, then its tip lifts again
-    ('H1', (-12.5, None, -313.5), 'brow', (19.0, -36.0, 36.0), (16.0, -10.0), 96.0, 7.0, 1.0, 5, 'crown'),
+    ('H1', (-12.5, None, -313.5), 'brow', (19.0, -36.0, 36.0), (16.0, -10.0), 96.0, 7.0, 1.0, 'crown'),
     # rear and cheek horns: run back, tips hook upward
-    ('H6', (None, 152.0, -314.5), 'side', (8.0, -14.0, 14.0), (18.0, -8.0), 54.0, 5.5, 1.0, 3, 'cheek'),
-    ('H7', (None, 142.5, -317.5), 'side', (-26.0, 0.0, 34.0), (24.0, -14.0), 82.0, 8.2, 1.0, 5, 'cheek'),
-    ('H8', (None, 139.0, -313.5), 'side', (-46.0, 0.0, 46.0), (24.0, -10.0), 32.0, 5.0, 1.0, 0, 'cheek'),
+    ('H6', (None, 152.0, -314.5), 'side', (8.0, -14.0, 14.0), (18.0, -8.0), 54.0, 5.5, 1.0, 'cheek'),
+    ('H7', (None, 142.5, -317.5), 'side', (-26.0, 0.0, 34.0), (24.0, -14.0), 82.0, 8.2, 1.0, 'cheek'),
+    ('H8', (None, 139.0, -313.5), 'side', (-46.0, 0.0, 46.0), (24.0, -10.0), 32.0, 5.0, 1.0, 'cheek'),
     # small curved spikes along the brow ridge above the eye
-    ('B1', (-13.0, None, -342.0), 'brow', (40.0, -26.0, 0.0), (22.0, 0.0), 7.0, 2.4, 1.0, 0, 'crown'),
-    ('B2', (-13.4, None, -338.0), 'brow', (38.0, -26.0, 0.0), (22.0, 0.0), 7.5, 2.4, 1.0, 0, 'crown'),
-    ('B3', (-13.6, None, -334.0), 'brow', (36.0, -26.0, 0.0), (22.0, 0.0), 7.0, 2.2, 1.0, 0, 'crown'),
+    ('B1', (-13.0, None, -342.0), 'brow', (40.0, -26.0, 0.0), (22.0, 0.0), 7.0, 2.4, 1.0, 'brow'),
+    ('B2', (-13.4, None, -338.0), 'brow', (38.0, -26.0, 0.0), (22.0, 0.0), 7.5, 2.4, 1.0, 'brow'),
+    ('B3', (-13.6, None, -334.0), 'brow', (36.0, -26.0, 0.0), (22.0, 0.0), 7.0, 2.2, 1.0, 'brow'),
 ]
 
-# colour ramps root -> tip (positions 0..1), picked to sit with the body texture: its skin is olive
-# (72,88,56), olive-grey (72,72,56), brown (88,72,56), dark (56,56,40) and khaki (104,104,72)
+# colour ramps root -> tip (positions 0..1). The root end is blended into the skin colour of the head
+# around the root (see paint_new_boxes); from there: dark bronze-brown, then up to pale bone at the tip
 RAMPS = {
-    'crown': [(0.00, (56, 54, 38)), (0.18, (78, 70, 48)), (0.40, (108, 98, 70)),
-              (0.62, (140, 130, 98)), (0.82, (170, 161, 126)), (1.00, (196, 188, 154))],
-    'cheek': [(0.00, (58, 62, 42)), (0.20, (82, 82, 60)), (0.45, (114, 110, 84)),
-              (0.68, (146, 141, 113)), (0.86, (172, 167, 139)), (1.00, (194, 190, 162))],
+    'crown': [(0.00, (58, 48, 36)), (0.22, (70, 60, 46)), (0.44, (96, 86, 66)),
+              (0.66, (124, 114, 90)), (0.85, (150, 140, 112)), (1.00, (168, 158, 128))],
+    'cheek': [(0.00, (56, 48, 37)), (0.22, (66, 58, 45)), (0.46, (92, 84, 66)),
+              (0.68, (118, 110, 88)), (0.86, (144, 136, 110)), (1.00, (162, 154, 126))],
+    'brow': [(0.00, (54, 46, 35)), (0.50, (64, 56, 43)), (1.00, (88, 80, 62))],
 }
-CREST_BASE = (74, 74, 50)      # olive-brown, between the skin's olive and brown
-CREST_DARK = (50, 52, 36)
+# Minecraft's entity lights (from above, front and back; 40% ambient), to even out the end faces
+MC_LIGHTS = np.array([[0.2, 1.0, -0.7], [-0.2, 1.0, 0.7]]) / np.linalg.norm([0.2, 1.0, 0.7])
 FREE_AREAS = [(0, 1285, 1290, 1600), (0, 1600, 2048, 2048)]   # x0, y0, x1, y1 of unused texture
 
 
@@ -167,8 +179,8 @@ def box(centre, size, rot, kind, **paint):
 
 
 def build_horn(spec, skull, crest, side):
-    """Boxes of one horn: (head boxes, (bone, rounding boxes) or None)."""
-    name, (x, y, z), surface, (th0, ta, tb), (ph0, ph1), length, w0, w1, rings, ramp = spec
+    """Boxes of one horn: (head boxes, (bone, rounding boxes) or None, root)."""
+    name, (x, y, z), surface, (th0, ta, tb), (ph0, ph1), length, w0, w1, ramp = spec
     if surface in ('crest', 'brow'):
         t = ray_hit(skull + (crest if surface == 'crest' else []), np.array([x, 400.0, z]), np.array([0, -1.0, 0]))
         assert t is not None, name
@@ -196,8 +208,17 @@ def build_horn(spec, skull, crest, side):
     seg = length / nseg
     bury = w0 * 0.6
     head, rnd = [], []
-    p = root - direction(0) * bury             # the base is buried a little in the skull
     centres = []
+    common = dict(ramp=ramp, horn=name, length=length, w0=w0)
+    # flared base: two wider, short boxes around the root, mostly sunk into the skull, in skin colour
+    d0 = direction(0)
+    for fw, fl, off in FLARE:
+        c = root + d0 * off * w0
+        paint = dict(t0=0.0, t1=0.0, **common)
+        size = [fw * w0, fw * w0, fl * w0]
+        head.append(box(c, size, euler_for(d0), 'flare', **paint))
+        centres.append((c, d0, size[0], size[2], 'flare', paint))
+    p = root - d0 * bury                       # the base is buried a little in the skull
     for i in range(nseg):
         t0, t1 = i / nseg, (i + 1) / nseg
         tm = (t0 + t1) / 2
@@ -208,22 +229,12 @@ def build_horn(spec, skull, crest, side):
         a = p - d * ov
         b = p + d * L
         c = (a + b) / 2
-        # texture position of each end of the box along the whole horn
-        ta_ = max(0.0, t0 - ov / length)
-        paint = dict(ramp=ramp, t0=ta_, t1=t1, rings=rings, horn=name)
+        # texture position of each end of the box along the whole horn (the buried part is below 0)
+        ta_ = (t0 - ov / length) if i > 0 else -bury / length
+        paint = dict(t0=ta_, t1=t1, **common)
         head.append(box(c, [w, w, L + ov], euler_for(d), 'horn', **paint))
-        centres.append((c, d, w, L + ov, paint))
+        centres.append((c, d, w, L + ov, 'horn', paint))
         p = b
-    # growth rings near the base: thin raised bands, darker
-    for k in range(rings):
-        tr = 0.07 + 0.085 * k
-        # find the point at tr by walking the segments
-        idx = min(nseg - 1, int(tr * nseg))
-        c, d, w, L, paint = centres[idx]
-        frac = (tr * nseg - idx) - 0.5
-        pos = c + d * frac * seg
-        wr = width(tr) * (1.16 - 0.02 * k)
-        head.append(box(pos, [wr, wr, 1.0], euler_for(d), 'ring', ramp=ramp, t0=tr, t1=tr, rings=0, horn=name))
     # 45-degree boxes for the thick part, in a bone whose rotation supplies the roll
     thick = [cd for cd in centres if cd[2] >= ROUND_MIN_W]
     if thick:
@@ -236,14 +247,14 @@ def build_horn(spec, skull, crest, side):
         Rb = bed_rot([bx, by, 0])
         assert np.allclose(Rb @ [0, 1, 0], n, atol=1e-6)
         piv = root
-        for c, d, w, L, paint in thick:
+        for c, d, w, L, kind, paint in thick:
             cl = Rb.T @ (c - piv) + piv
             dl = Rb.T @ d
-            rnd.append(box(cl, [w * 0.94, w * 0.94, L], euler_for(dl), 'horn', **paint))
+            rnd.append(box(cl, [w * 0.94, w * 0.94, L], euler_for(dl), kind, **dict(paint)))
         bone = {'name': f'horn_{name}_{"r" if side < 0 else "l"}', 'parent': 'Head',
                 'pivot': [round(v, 3) for v in piv], 'rotation': [round(bx, 3), round(by, 3), 0]}
-        return head, (bone, rnd)
-    return head, None
+        return head, (bone, rnd), root
+    return head, None, root
 
 
 def crest_boxes(side):
@@ -256,14 +267,16 @@ def crest_boxes(side):
 # ---------------------------------------------------------------- texture
 
 def ramp_colour(ramp, t):
+    """Colour of a ramp at positions t (array) along the horn."""
     pts = RAMPS[ramp]
-    t = min(1.0, max(0.0, t))
+    t = np.clip(np.asarray(t, float), 0.0, 1.0)
+    out = np.zeros(t.shape + (3,))
     for (pa, ca), (pb, cb) in zip(pts, pts[1:]):
-        if t <= pb:
-            f = (t - pa) / (pb - pa)
-            f = f * f * (3 - 2 * f)
-            return np.array(ca, float) * (1 - f) + np.array(cb, float) * f
-    return np.array(pts[-1][1], float)
+        m = (t >= pa) & (t <= pb)
+        f = (t[m] - pa) / (pb - pa)
+        f = f * f * (3 - 2 * f)
+        out[m] = np.array(ca, float) * (1 - f)[:, None] + np.array(cb, float) * f[:, None]
+    return out
 
 
 class Packer:
@@ -289,104 +302,105 @@ class Packer:
             self.x, self.y, self.row = self.areas[self.ai][0], self.areas[self.ai][1], 0
 
 
-def patch_info(cube):
-    """Take the paint description off a box; return it with the box-UV sizes and patch size."""
-    sx, sy, sz = (max(1, math.floor(s)) for s in cube['size'])
-    info = cube.pop('_paint')
-    return info, (sx, sy, sz), 2 * (sz + sx), sz + sy
-
-
-def horn_texel(info, t, across, rng_val):
-    """Colour of a horn texel at position t along the horn; across in 0..1 over the face width."""
-    col = ramp_colour(info['ramp'], t)
-    # lengthwise grain: a few fixed dark/light lines across the face
-    g = (0.05 * math.sin(across * 2 * math.pi * 1.0 + info['seed'])
-         + 0.035 * math.sin(across * 2 * math.pi * 3.0 + 2 * info['seed']))
-    tone = 1 + g + rng_val
-    # grooves between the growth rings and a soft darkening toward the root
-    if info['rings']:
-        for k in range(info['rings']):
-            tr = 0.07 + 0.085 * k + 0.0425
-            if abs(t - tr) < 0.012:
-                tone *= 0.82
-    tone *= 0.88 + 0.12 * min(1.0, t / 0.25)
-    if info['kind'] == 'ring':
-        tone *= 0.86
-    return np.clip(col * tone, 0, 255)
-
-
-def paint_patch(a, u, v, sizes, info, rng):
-    sx, sy, sz = sizes
-    t0, t1 = info['t0'], info['t1']
-
-    def T(f):  # f: 0 at the root end of the box, 1 at the tip end
-        return t0 + (t1 - t0) * f
-
-    def fill(x0, y0, w, h, along_u, tip_first):
-        for j in range(h):
-            for i in range(w):
-                f = ((i + 0.5) / w) if along_u else ((j + 0.5) / h)
-                if tip_first:
-                    f = 1 - f
-                across = ((j + 0.5) / h) if along_u else ((i + 0.5) / w)
-                a[y0 + j, x0 + i, :3] = horn_texel(info, T(f), across, rng.normal(0, 0.025))
-                a[y0 + j, x0 + i, 3] = 255
-
-    # Blockbench box layout; the box's +z runs from the root end to the tip end
-    fill(u, v + sz, sz, sy, True, True)                  # +x side (Java): u runs toward -z
-    for j in range(sy):                                  # root cap
-        for i in range(sx):
-            a[v + sz + j, u + sz + i, :3] = horn_texel(info, t0, 0.5, rng.normal(0, 0.025))
-            a[v + sz + j, u + sz + i, 3] = 255
-    fill(u + sz + sx, v + sz, sz, sy, True, False)       # -x side (Java): u runs toward +z
-    for j in range(sy):                                  # tip cap
-        for i in range(sx):
-            a[v + sz + j, u + 2 * sz + sx + i, :3] = horn_texel(info, t1, 0.5, rng.normal(0, 0.025))
-            a[v + sz + j, u + 2 * sz + sx + i, 3] = 255
-    fill(u + sz, v, sx, sz, False, True)                 # top: v runs toward -z
-    fill(u + sz + sx, v, sx, sz, False, True)            # bottom
-
-
-def paint_crest(a, u, v, sizes, rng):
-    sx, sy, sz = sizes
-    W, H = 2 * (sz + sx), sz + sy
-    base = np.array(CREST_BASE, float)
-    dark = np.array(CREST_DARK, float)
-    yy, xx = np.mgrid[0:H, 0:W]
-    # overlapping scale rows: darker rims of 3-texel scales, offset every other row
-    sc = 3.0
-    row = np.floor(yy / sc)
-    off = (row % 2) * sc / 2
-    fx = ((xx + off) % sc) / sc - 0.5
-    fy = (yy % sc) / sc
-    rim = (fx * fx + (fy - 0.15) ** 2) > 0.22
-    col = base[None, None, :] * (1 + 0.06 * rng.normal(0, 1, (H, W)))[..., None]
-    col = np.where(rim[..., None], dark[None, None, :] * (1 + 0.05 * rng.normal(0, 1, (H, W)))[..., None], col)
-    # a little of the skin's green in the lower half
-    green = np.array((72, 88, 56), float)
-    mix = np.clip((yy - sz) / max(1, sy), 0, 1)[..., None] * 0.35
-    col = col * (1 - mix) + green * mix * (1 + 0.04 * rng.normal(0, 1, (H, W)))[..., None]
-    a[v:v + H, u:u + W, :3] = np.clip(col, 0, 255).astype(np.uint8)
-    a[v:v + H, u:u + W, 3] = 255
-
-
-def texture_and_uv(cubes, img, seed=11):
-    rng = np.random.default_rng(seed)
-    a = np.array(img)
+def assign_uvs(cubes, img):
+    """Give every new box its own box-UV patch in free texture space; return {id(cube): paint info}."""
+    a = np.asarray(img)
     for x0, y0, x1, y1 in FREE_AREAS:
         assert (a[y0:y1, x0:x1, 3] == 0).all(), 'texture area not free'
     packer = Packer(FREE_AREAS)
+    infos = {}
     for c in cubes:
-        info, sizes, W, H = patch_info(c)
-        u, v = packer.take(W, H)
+        sx, sy, sz = (max(1, math.floor(v)) for v in c['size'])
+        u, v = packer.take(2 * (sz + sx), sz + sy)
         c['uv'] = [u, v]
-        if info['kind'] == 'crest':
-            paint_crest(a, u, v, sizes, rng)
-        else:
-            # one grain phase per horn so the lines run on from box to box
-            info['seed'] = (sum(map(ord, info['horn'])) * 1.37) % 6.28
-            paint_patch(a, u, v, sizes, info, rng)
-    return Image.fromarray(a, 'RGBA')
+        infos[id(c)] = c.pop('_paint')
+    return infos
+
+
+def skin_context(head_texels, p):
+    """Normal and in-box height of the painted head texel nearest to world point p."""
+    P, N, H = head_texels
+    i = int(np.argmin(((P - p) ** 2).sum(1)))
+    return N[i], H[i]
+
+
+def mc_shade(n):
+    """Game brightness of a face with Bedrock-space normal n (the game renders the model with x negated)."""
+    nj = np.asarray(n, float) * [-1, 1, 1]
+    return min(1.0, 0.4 + 0.6 * float(np.maximum(0.0, MC_LIGHTS @ nj).sum()))
+
+
+def box_faces(geo, infos):
+    """The faces of each new box, grouped per box: [(cube, [(X, Y, pos, normal, along), ...]), ...]."""
+    want = lambda b, ci, c: id(c) in infos  # noqa: E731
+    out = []
+    for bone, ci, c, X, Y, pos, n, hh, along in vp.cube_texels(geo, want):
+        if not out or out[-1][0] is not c:
+            out.append((c, []))
+        out[-1][1].append((X, Y, pos, n, along))
+    return out
+
+
+def paint_new_boxes(geo, img, infos, contexts, seed=11):
+    """Paint the new boxes texel by texel from their rest-pose position.
+    crest, flare: the head's skin colour (vhagar_paint.skin_colour, with the surface context of the head
+    under them). horn: that skin colour at the root, blending into the horn ramp over SKIN_BLEND root
+    widths, then the ramp alone. Only a faint texel noise on top.
+
+    Light: the game shades every face by its direction (rest pose, Minecraft's two lights from above).
+    * flared bases are shaded so each face comes out as bright as the head surface they grow from, so
+      no box edge shows between them and the skull; a horn's root does the same, fading into the
+      horn's own shading as its colour fades from skin to horn. The crest is lit like the skull's own
+      boxes
+    * end faces: where a segment meets the next, thinner one, a thin rim of the wider segment's end
+      face shows. Each part of it is shaded to come out exactly as bright as the side it borders, so
+      the rim does not draw a line around the horn"""
+    rng = np.random.default_rng(seed)
+    a = np.array(img).astype(float)
+    for c, faces in box_faces(geo, infos):
+        info = infos[id(c)]
+        nc, hc = contexts[info['ctx']]
+        sc = mc_shade(nc)
+
+        def surface_factor(n):
+            """Brightness factor that makes a face look like the surface under the box. Darkening is
+            applied in full; brightening (a side face under a lit skull top) only in part, or the crest
+            would glow when seen from the side or below."""
+            r = sc / mc_shade(n)
+            return float(np.clip(r if r < 1 else r ** 0.4, 0.55, 1.2))
+
+        sides = [f[3] for f in faces if np.ptp(f[4]) > 1e-6]
+        for X, Y, pos, n, along in faces:
+            N = np.repeat(np.asarray(nc, float)[None], len(X), 0)
+            skin = vp.skin_colour('head', pos, N, np.full(len(X), hc))
+            if info['kind'] in ('crest', 'flare'):
+                col = skin
+                w = np.ones(len(X))
+            else:
+                t = info['t0'] + (info['t1'] - info['t0']) * along
+                tb = min(0.4, SKIN_BLEND * info['w0'] / info['length'])
+                w = 1 - vp.smooth(0.15 * tb, tb, t)
+                col = vp.mix(ramp_colour(info['ramp'], t), skin, w)
+            if info['kind'] in ('horn', 'flare') and np.ptp(along) < 1e-6 and sides:
+                # end face: each texel as bright as the side it is nearest to (near a corner, where two
+                # sides meet, the darker of the two, so no bright notch shows)
+                v = pos - pos.mean(0)
+                S = np.array(sides)
+                dots = v @ S.T
+                near = dots >= 0.6 * dots.max(axis=1, keepdims=True)
+                side_lit = np.array([mc_shade(sn) for sn in S])               # (k,)
+                side_f = 1 + (np.array([surface_factor(sn) for sn in S])[None] - 1) * w[:, None]
+                f = side_f * side_lit[None] / mc_shade(n)
+                f = np.clip(np.where(near, f, np.inf).min(axis=1), 0.3, 1.8)
+            elif info['kind'] == 'crest':
+                f = np.ones(len(X))     # the crest is lit like the skull's own boxes
+            else:
+                f = 1 + (surface_factor(n) - 1) * w
+            col = col * f[:, None]
+            col = col * (1 + rng.normal(0, 0.02, len(X)))[:, None]
+            a[Y, X, :3] = np.clip(col, 0, 255)
+            a[Y, X, 3] = 255
+    return Image.fromarray(np.round(a).astype(np.uint8), 'RGBA')
 
 
 # ---------------------------------------------------------------- main
@@ -399,14 +413,28 @@ def main():
     byname = {b['name']: b for b in bones}
     head, jaw = byname['Head'], byname['Lowerjaw']
     assert len(head['cubes']) >= KEEP_HEAD and len(jaw['cubes']) >= KEEP_JAW
+    # painted head and jaw texels of the skull, for the skin context under each new box
+    own = vp.gather(geo)
+    hv = [v for v in own.values() if v[0] in ('head', 'jaw')]
+    head_texels = (np.array([v[1] for v in hv]), np.array([v[2] for v in hv]), np.array([v[3] for v in hv]))
+    Mh = gr.bone_transforms(bones)['Head']
+
+    def to_world(p):  # head-frame Bedrock point -> rest-pose model space
+        return (Mh[:3, :3] @ gr.jpt(p) + Mh[:3, 3]) * [-1, 1, 1]
+
     head['cubes'] = head['cubes'][:KEEP_HEAD]
     jaw['cubes'] = jaw['cubes'][:KEEP_JAW]
     skull = [t for c in head['cubes'][:2] + head['cubes'][4:5] + head['cubes'][8:9] for t in cube_tris(c)]
     crest = [t for c in crest_boxes(-1) for t in cube_tris(c)]
     new_head, new_bones, hmap = [], [], []
+    contexts = {}
     for side in (-1, 1):
         for spec in HORNS:
-            hb, rb = build_horn(spec, skull, crest, side)
+            hb, rb, root = build_horn(spec, skull, crest, side)
+            key = f'{spec[0]}{side}'
+            contexts[key] = skin_context(head_texels, to_world(root))
+            for c in hb + (rb[1] if rb else []):
+                c['_paint']['ctx'] = key
             for c in hb:
                 hmap.append(('Head', KEEP_HEAD + len(new_head), spec[0], side))
                 new_head.append(c)
@@ -416,18 +444,25 @@ def main():
                 for i in range(len(cubes)):
                     hmap.append((bone['name'], i, spec[0], side))
                 new_bones.append(bone)
-        new_head += crest_boxes(side)
+        for k, c in enumerate(crest_boxes(side)):
+            key = f'crest{k}{side}'
+            o, sz = np.array(c['origin']), np.array(c['size'])
+            contexts[key] = skin_context(head_texels, to_world(o + sz * [0.5, 0.0, 0.5]))
+            c['_paint']['ctx'] = key
+            new_head.append(c)
     head['cubes'] += new_head
     at = bones.index(head) + 1
     bones[at:at] = new_bones
     painted = new_head + [c for b in new_bones for c in b['cubes']]
-    tex = texture_and_uv(painted, Image.open(tin).convert('RGBA'))
+    img = Image.open(tin).convert('RGBA')
+    infos = assign_uvs(painted, img)
+    tex = paint_new_boxes(geo, img, infos, contexts)
     json.dump(geo, open(gout, 'w'))   # single line, like the shipped file
     tex.save(tout, optimize=True)
     if mout:
         json.dump(hmap, open(mout, 'w'))
     nr = sum(len(b['cubes']) for b in new_bones)
-    print(f'head: {KEEP_HEAD} skull + {len(new_head)} horn/ring/crest boxes; {len(new_bones)} rounding bones '
+    print(f'head: {KEEP_HEAD} skull + {len(new_head)} horn/flare/crest boxes; {len(new_bones)} rounding bones '
           f'with {nr} boxes; jaw: {len(jaw["cubes"])}; total new boxes {len(new_head) + nr}')
 
 

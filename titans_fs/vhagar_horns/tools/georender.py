@@ -6,6 +6,7 @@ usage: georender.py <geo.json> <texture.png> <out.png> [--yaw D] [--pitch D] [--
 Coordinates are Bedrock model units (16 = 1 block). Model front is -Z.
 Geometry is converted the way GeckoLib bakes it (x negated, x/y rotations negated, applied Z*Y*X),
 box UVs follow the Blockbench layout, so the picture matches the game (the dragon's right side is +x here).
+Faces are lit like Minecraft lights entities: two lights from above (front and back), 40% ambient.
 --yaw 90 looks at the right side with the snout to the right.
 """
 import argparse
@@ -152,8 +153,9 @@ def render(quads, tex, W, H, yaw, pitch, dist, target, fov=35, ortho=None, bg=(0
     img = np.zeros((H, W, 3), np.float32)
     img[:] = bg
     zb = np.full((H, W), np.inf, np.float32)
-    light = np.array([0.3, 0.8, -0.5])
-    light /= np.linalg.norm(light)
+    # Minecraft's entity lighting: two lights from above (front and back), 40% ambient
+    L0 = np.array([0.2, 1.0, -0.7]) / np.linalg.norm([0.2, 1.0, -0.7])
+    L1 = np.array([-0.2, 1.0, 0.7]) / np.linalg.norm([-0.2, 1.0, 0.7])
     f = 1.0 / math.tan(math.radians(fov) / 2)
     for P, UV, tag in quads:
         rel = P - eye
@@ -182,7 +184,7 @@ def render(quads, tex, W, H, yaw, pitch, dist, target, fov=35, ortho=None, bg=(0
         view = (eye - P.mean(0)) if not ortho else -fwd
         if np.dot(n, view) < 0:
             n = -n  # double-sided (plane cubes)
-        shade = 0.5 + 0.5 * max(0.0, float(np.dot(n, light)))
+        shade = min(1.0, 0.4 + 0.6 * (max(0.0, float(n @ L0)) + max(0.0, float(n @ L1))))
         for tri in ((0, 1, 2), (0, 2, 3)):
             tri = list(tri)
             px, py, pz = sx[tri], syy[tri], depth[tri]
