@@ -53,22 +53,26 @@ def main():
     dx = (ex * S - W / 2) / sc
     dy = (H / 2 - ey * S) / sc
     target = eye - right * dx - up * dy
-    q = gr.collect(geo, {'Head', 'Lowerjaw', 'Neck', 'Neck2', 'Neck3'})
+    view = {'Head', 'Lowerjaw', 'Neck', 'Neck2', 'Neck3'} | {b['name'] for b in bones if b.get('parent') == 'Head'}
+    q = gr.collect(geo, view)
     im = gr.render(q, tex, W, H, yaw, pitch, 2000, target, ortho=H / sc, bg=(0.12, 0.10, 0.10))
     im = im.resize((ref.width * 2, ref.height * 2), Image.LANCZOS)
     r2 = ref.resize((ref.width * 2, ref.height * 2), Image.LANCZOS)
     # overlay: skull ghosted, horns in flat colours, measured reference horn axes in yellow
     palette = [(255, 0, 255), (0, 255, 255), (255, 128, 0), (0, 255, 0), (255, 0, 0), (80, 120, 255),
                (255, 255, 255), (255, 200, 200), (160, 255, 160), (160, 160, 255), (255, 255, 120)]
-    tags, i = {}, vh.KEEP_HEAD
-    for side in (-1, 1):
-        for k, spec in enumerate(vh.HORNS):
-            for _ in range(spec[8]):
-                if side == -1:
-                    tags[('Head', i)] = tuple(c / 255 for c in palette[k % len(palette)])
-                i += 1
-    qh = [x for x in gr.collect(geo, {'Head'}, tags) if x[2] is not None]
-    qs = gr.collect(geo, {'Head', 'Lowerjaw', 'Neck', 'Neck2', 'Neck3'})
+    # horn boxes per horn: from the builder's map file (next to the geo, <geo>.map.json or map.json)
+    import os
+    mp = next((m for m in (a[0].replace('.geo.json', '.map.json'), os.path.join(os.path.dirname(a[0]), 'map.json'))
+               if os.path.exists(m)), None)
+    names = [h[0] for h in vh.HORNS]
+    tags = {}
+    for bone, idx, horn, side in (json.load(open(mp)) if mp else []):
+        if side < 0:
+            tags[(bone, idx)] = tuple(c / 255 for c in palette[names.index(horn) % len(palette)])
+    all_bones = [b['name'] for b in bones]
+    qh = [x for x in gr.collect(geo, set(all_bones), tags) if x[2] is not None]
+    qs = gr.collect(geo, view)
     key = (0.0, 0.0, 1.0)
     hs = gr.render(qh, tex, W, H, yaw, pitch, 2000, target, ortho=H / sc, bg=key)
     ss = gr.render(qs, tex, W, H, yaw, pitch, 2000, target, ortho=H / sc, bg=key)

@@ -243,6 +243,10 @@ def main():
     geo = json.load(open(a.geo))
     W, H = (int(v) for v in a.size.split('x'))
     only = set(a.bones.split(',')) if a.bones else None
+    if only:  # extra bones hung on a chosen bone (e.g. the horn rounding bones on Head) come along
+        for bn in geo['minecraft:geometry'][0]['bones']:
+            if bn.get('parent') in only and bn['name'].startswith('horn_'):
+                only.add(bn['name'])
     q = collect(geo, only)
     im = render(q, Image.open(a.tex), W, H, a.yaw, a.pitch, a.dist,
                 [float(v) for v in a.target.split(',')], a.fov, a.ortho or None)
