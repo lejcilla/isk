@@ -16,24 +16,26 @@ every coordinate here is plain model space. The dragon's left side is +x; everyt
 and mirrored.
 
 What it does
-  * removes the old horns, fins and the flat crest planes of the head (drogon2 cubes 0-16, 21-28), the flat
+  * removes the old horns, fins and the flat crest planes of the head (drogon2 cubes 0-16, 21-28), the original flat tooth strips (drogon2 29-32,
+    jaw 4-7), the flat
     spike planes on the neck (Neck, Neck2, Neck4, neckfins1-3)
   * adds bone to the skull (head bone drogon2): a back-of-skull crown, cheek and jaw-hinge masses, a heavy brow
     ridge over a deep-set eye
-  * horns, measured on the side view (reference image 4, see refmap.py) with the spread taken from the front view
-    (reference image 1):
-      B  the great horns: grow from the back of the skull, sweep back over the neck, the tip hooks upward
-      K1 the cheek horns: grow from the cheek behind the eye, curve down and hook forward, a thick C
-      K2 the jaw horns: grow behind the jaw hinge, run straight back along the neck, tip lifts
-      K3 small horns under the cheek horns, pointing down and back
-      C  the chin tusks: twin horns on the front of the lower jaw, pointing forward and down (they move with it)
-      W  a dark horn over each eye, pointing back
-    Every horn is a smooth spline cut into short segments; each segment is three boxes turned 0, 30 and 60
-    degrees about the horn's axis (a twelve-sided star in section), all rotations exact (x, y, z)
-  * spikes: brow spikes; a mohawk crest traced blade by blade from reference image 4 on a bony keel along the top
-    of the head (pale and leaning forward over the snout, tall dark blades up to ~9 units behind the eyes); a mane
-    of three rows down the neck (tall middle row); a beard under the jaw and throat; pale frill spikes behind the
-    jaw. Crest and mane spikes are flat blades (broad from the side, thin from the front)
+  * horns, traced on the HOTD still (reference picture 1, see ref1map.py: a camera fitted to the head, each
+    traced horn lifted onto a plane rising toward the tail, the picture's two horns averaged into one symmetric
+    pair). Nothing grows from the mouth or the jaw:
+      H  the great horns: long, slender, pale; from the outer back corner of the brow they rise up and back in a
+         wide V (about 40 degrees up, 30 out), nearly straight, the tip turning up; about 13.6 units long
+      H2 the second horns: shorter (about 5 units), beside and below the great horns, along the same line
+      K  the cheek horns: thin, lying on the cheek from under the eye, down and back over the jaw hinge; they
+         end behind the mouth, above the lower edge of the jaw
+    Every horn is a smooth spline cut into short segments; each segment is two or three boxes turned about the
+    horn's axis (a star in section), all rotations exact (x, y, z)
+  * spikes: a row of pale brow blades along each brow ridge leading up to the great horn; a mohawk crest traced
+    blade by blade from reference image 4 on a bony keel along the top of the head (pale and leaning forward over
+    the snout, tall dark blades up to ~9 units behind the eyes); a mane of three rows down the neck (tall middle
+    row); a beard under the jaw and throat; dark frill spikes behind the jaw. Crest and mane spikes are flat
+    blades (broad from the side, thin from the front)
   * fangs: a row of upper fangs hanging over the lower jaw and lower fangs rising outside the upper jaw
   * repaints the body coal-black (fine scales in 3D, a little lighter on the belly plates), the membranes
     black-charcoal, the claws dark with pale points, the eye a toxic green with a slit pupil; writes a glow
@@ -48,6 +50,7 @@ from PIL import Image
 
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import georender as gr  # noqa: E402
+import ref1map  # noqa: E402
 import refmap  # noqa: E402
 
 RES = 2                 # texture pixels per geo texel (1024 -> 2048)
@@ -159,58 +162,35 @@ def catmull(P, n_out):
 
 # ======================================================================== horns
 
-def ref_pts(pts, dz=0.0, dy=0.0):
-    """Picture px -> model (z, y) with an optional shift."""
-    out = []
-    for px, py in pts:
-        z, y = refmap.ref2model(px, py)
-        out.append((z + dz, y + dy))
-    return out
-
-
-def lerp_profile(prof, s):
-    """prof: list of (s, value) with s in 0..1; smooth-step interpolation at s."""
-    s = float(np.clip(s, 0, 1))
-    for (s0, v0), (s1, v1) in zip(prof, prof[1:]):
-        if s <= s1:
-            f = (s - s0) / max(s1 - s0, 1e-9)
-            f = f * f * (3 - 2 * f)
-            return v0 + (v1 - v0) * f
-    return prof[-1][1]
-
-
-# Horn table. pts: centre line on the side-view picture (px, root first); x: lateral position (model units, left
-# side) along the horn as (fraction, x); w: thickness in picture px at each point; bone; ramp; rolls; rho: pixels
-# per model unit on the texture; dz/dy: shift (model units) after mapping; seg: target segment length.
+# Horn table, all traced on reference picture 1 (the HOTD still, see ref1map.py). ref1: the two traced horns in
+# picture px, root first (R = the picture's right horn = the dragon's left), elev: the rise of the horn's plane
+# toward the tail. model: a centre line given directly in model units (left side). root: where the horn leaves
+# the skull (model units, left side); wu: thickness in model units along the horn as (fraction, units); rolls:
+# box turns about the horn's axis per segment; rho: texture pixels per model unit; seg: segment length.
 HORNS = [
-    dict(name='B', bone='drogon2', ramp='horn', rolls=(0, 30, 60), rho=6, seg=0.8, flare=1.0,
-         pts=[(650, 352), (700, 347), (750, 347), (800, 353), (850, 363), (893, 374), (922, 371),
-              (944, 355), (958, 330), (963, 302)],
-         w=[58, 55, 51, 47, 43, 39, 35, 29, 20, 5],
-         x=[(0.0, 2.55), (0.25, 4.6), (0.6, 7.0), (1.0, 8.6)], dz=-0.6),
-    dict(name='K1', bone='drogon2', ramp='horn', rolls=(0, 30, 60), rho=6, seg=0.7, flare=1.0,
-         pts=[(668, 500), (673, 534), (663, 568), (641, 600), (613, 628), (583, 652), (556, 675),
-              (537, 695), (527, 711)],
-         w=[74, 74, 71, 67, 61, 53, 43, 30, 9],
-         x=[(0.0, 4.75), (0.45, 5.7), (1.0, 5.15)]),
-    dict(name='K2', bone='drogon2', ramp='horn', rolls=(0, 30, 60), rho=6, seg=0.75, flare=1.0,
-         pts=[(694, 600), (730, 602), (770, 605), (810, 610), (845, 612), (868, 609), (881, 604)],
-         w=[48, 46, 42, 36, 28, 18, 5],
-         x=[(0.0, 4.55), (0.5, 6.0), (1.0, 7.1)]),
-    dict(name='K3', bone='drogon2', ramp='horn', rolls=(0, 45), rho=5, seg=0.6, flare=0.8,
-         pts=[(616, 704), (634, 715), (652, 726), (668, 735)],
-         w=[26, 21, 14, 4],
-         x=[(0.0, 4.2), (1.0, 5.2)], dy=1.2, dz=0.8),
-    # chin tusks ride on the lower jaw; the picture's lip line sits lower than the model's, hence dy
-    dict(name='C', bone='jaw', ramp='horn', rolls=(0, 30, 60), rho=6, seg=0.6, flare=0.9,
-         pts=[(244, 610), (229, 632), (213, 656), (197, 682), (179, 706), (161, 727)],
-         w=[50, 48, 43, 36, 25, 6],
-         x=[(0.0, 1.25), (1.0, 2.05)], dy=-2.15, dz=0.9),
-    # dark horn over the eye
-    dict(name='W', bone='drogon2', ramp='dark', rolls=(0, 45), rho=5, seg=0.6, flare=0.8,
-         pts=[(598, 424), (628, 409), (658, 394), (690, 379)],
-         w=[24, 19, 12, 3],
-         x=[(0.0, 3.55), (1.0, 4.7)], dy=-0.35, dz=-0.8),
+    # the great horns: long, slender, pale, from the outer back corner of the brow; rise up and back in a wide V,
+    # nearly straight, the tip turning up
+    dict(name='H', bone='drogon2', ramp='horn', rolls=(0, 30, 60), rho=6, seg=0.75, flare=1.0,
+         root=(3.6, 41.4, -65.2),
+         ref1=dict(R=[(795, 390), (807, 300), (815, 275), (823, 250), (831, 225), (842, 200), (849, 175),
+                      (854, 150), (854, 117)],
+                   L=[(590, 395), (550, 375), (500, 346), (450, 323), (400, 295), (350, 262), (325, 242),
+                      (311, 218)], elev=40.0),
+         wu=[(0.0, 1.6), (0.3, 1.4), (0.6, 1.05), (0.85, 0.55), (1.0, 0.1)]),
+    # the second horns: shorter, beside and below the great horns, along the same line
+    dict(name='H2', bone='drogon2', ramp='horn', rolls=(0, 45), rho=5, seg=0.6, flare=0.9,
+         root=(4.25, 40.1, -64.4),
+         ref1=dict(R=[(850, 400), (855, 355), (860, 305), (861, 265)],
+                   L=[(510, 447), (480, 420), (455, 400), (430, 382)], elev=40.0),
+         wu=[(0.0, 0.85), (0.5, 0.6), (1.0, 0.08)]),
+    # the cheek horns: thin pale horns lying on the cheek (the picture's thin pale lines down each side of the
+    # face), from under the eye down and back over the jaw hinge toward the neck; they end behind the mouth and
+    # above the lower edge of the jaw, so they never read as fangs
+    dict(name='K', bone='drogon2', ramp='horn', rolls=(0, 45), rho=5, seg=0.55, flare=0.7,
+         root=(4.45, 36.9, -66.3),
+         model=[(4.45, 36.9, -66.3), (4.95, 35.7, -65.2), (5.25, 34.5, -63.9), (5.3, 33.4, -62.5),
+                (5.15, 32.6, -61.0)],
+         wu=[(0.0, 0.62), (0.5, 0.45), (1.0, 0.08)]),
 ]
 
 # Spikes: (bone, root (x, y, z) left side, direction (dx, dy, dz) unnormalised, length, root width, ramp, curve)
@@ -269,9 +249,12 @@ def build_spike_table():
             ((530, 366), (535, 185), 1.14, 0.0, 'spike'),
             ((570, 356), (600, 200), 1.08, 1.45, 'spike')):
         add_spike_traced('drogon2', base, tip, w * 1.35, xx, ramp, curve=12, splay=14 if xx > 0.5 else 0)
-    # --- brow spikes: small, on the brow ridge, up and out (picture 1)
-    for z, L in ((-71.6, 1.5), (-70.2, 1.9), (-68.8, 2.2)):
-        add_spike_row('drogon2', [(40.55, z)], [L], [0.55], [28], 38, 'pale', curve=20, x=3.45)
+    # --- brow blades (picture 1): a row of small pale blades along each brow ridge, from the bridge of the nose
+    # back to the great horn, growing toward it and pointing the same way (up, back and out)
+    for z, y, xx, L, W in ((-73.6, 40.05, 2.75, 0.9, 0.38), (-72.2, 40.35, 2.95, 1.15, 0.42),
+                           (-70.8, 40.65, 3.15, 1.4, 0.47), (-69.4, 40.9, 3.3, 1.7, 0.52),
+                           (-68.0, 41.1, 3.4, 2.0, 0.58), (-66.6, 41.3, 3.5, 2.4, 0.64)):
+        add_spike_row('drogon2', [(y, z)], [L], [W], [45], 25, 'pale', curve=10, x=xx, blade=0.3)
     # --- neck mane: middle row tall, two side rows lower and splayed (picture 4: a ridge of tall spikes)
     mane = [('Neck4', 40.75, -60.0, -47.0), ('Neck2', 41.75, -45.5, -31.0), ('Neck', 42.75, -29.5, -14.0)]
     k = 0
@@ -295,29 +278,23 @@ def build_spike_table():
         for z in zs_:
             add_spike_row(bone, [(y, z)], [2.8], [0.8], [180 - 32], 0, 'spike', curve=-14, x=0.0)
             add_spike_row(bone, [(y + 0.4, z + 1.5)], [2.0], [0.62], [180 - 38], 22, 'spike', curve=-12, x=2.4)
-    # --- pale frill spikes behind the jaw hinge, down and back (picture 4, under the jaw horn)
+    # --- dark frill spikes behind the jaw hinge, down and back: part of the shaggy beard (picture 1)
     for (y, z, L) in ((31.2, -58.6, 2.6), (30.4, -56.6, 2.9), (29.9, -54.4, 2.4)):
-        add_spike_row('Neck4', [(y, z)], [L], [0.7], [180 - 52], 70, 'pale', curve=-20, x=4.3)
-
-
-def side_x(prof, s):
-    return lerp_profile(prof, s)
+        add_spike_row('Neck4', [(y, z)], [L], [0.7], [180 - 52], 70, 'spike', curve=-20, x=4.3)
 
 
 def build_horn(spec, side):
     """Boxes of one horn on one side (+1 left, -1 right)."""
-    zy = ref_pts(spec['pts'], spec.get('dz', 0.0), spec.get('dy', 0.0))
-    k = len(zy)
-    # lateral position per control point by its arc fraction along the picture's centre line
-    d2 = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.array(zy), axis=0), axis=1))])
-    fr = d2 / d2[-1]
-    P = np.array([[side * side_x(spec['x'], fr[i]), zy[i][1], zy[i][0]] for i in range(k)])
-    wpx = np.array(spec['w'], float)
+    if 'ref1' in spec:
+        r = spec['ref1']
+        P, _, _ = ref1map.lift_pair(r['R'], r['L'], spec['root'], r.get('elev', 40.0))
+    else:
+        P = np.array(spec['model'], float)
+    P = P * [side, 1, 1]
     _, length = catmull(P, 200)
     nseg = max(3, int(round(length / spec['seg'])))
     C, _ = catmull(P, nseg + 1)
-    # width along the horn: interpolate the picture widths by arc fraction
-    wprof = list(zip(fr, refmap.px2units(wpx)))
+    wprof = spec['wu']
 
     def width(t):
         return float(np.interp(t, [a for a, _ in wprof], [b for _, b in wprof]))
@@ -349,8 +326,17 @@ def build_horn(spec, side):
     # flared base: two short wide boxes around the root, mostly sunk into the skin, in skin colour
     if spec.get('flare'):
         n0, b0, d0 = frames[0]
+        # end caps of the first segment's boxes, along the axis from the root: a collar cap must keep clear of them
+        # (two caps in one plane flicker)
+        caps = [-bury + CAP_STEP * j for j in range(len(spec['rolls']))]
         for fw, fl, off in ((1.5, 0.75, -0.23), (1.22, 1.15, 0.12)):
-            c = C[0] + d0 * off * w0
+            o = off * w0
+            for _ in range(20):
+                ends = [o - fl * w0 / 2 + CAP_STEP * j for j in (0, 1)]
+                if min(abs(e - cp) for e in ends for cp in caps) >= 0.02:
+                    break
+                o += 0.025
+            c = C[0] + d0 * o
             for j, roll in enumerate((0, 45)):
                 a = math.radians(roll)
                 ex = math.cos(a) * n0 + math.sin(a) * b0
@@ -475,6 +461,8 @@ def skull_boxes(side):
     add((0.35, 38.85, -75.0), (0.7, 0.9, 4.4), (0, 0, 0))
     add((0.55, 40.4, -70.5), (1.1, 2.2, 6.2), (0, 0, 0))
     add((0.65, 41.05, -64.6), (1.3, 2.6, 7.4), (0, 0, 0))
+    # temple boss behind the brow the second horn grows from
+    add((3.95, 39.75, -64.5), (1.3, 1.5, 2.2), (0, 10, 0))
     # eye socket rim under the eye
     add((3.75, 36.85, -67.8), (0.9, 0.9, 3.4), (0, 6, 0))
     return out

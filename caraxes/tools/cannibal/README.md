@@ -22,10 +22,15 @@ cp out/cannibal.geo.json ../../src/main/resources/assets/caraxes/geo/
 cp out/cannibal.png out/cannibal_glow.png out/cannibal_wing_membrane.png ../../src/main/resources/assets/caraxes/textures/entity/
 ```
 
-The header of `cannibal_build.py` describes what is removed and added. The horn table (`HORNS`) and the
-traced crest list in `build_spike_table` hold centre lines and widths in pixels on reference image 4
-(the HOTD side render: head seen from the left, snout to the left, 1080 x 1064). `refmap.py` maps those
-pixels to model units, pinned on the front of the snout and the eye.
+The header of `cannibal_build.py` describes what is removed and added.
+
+- The horn table (`HORNS`) holds the horns traced on reference picture 1 (the HOTD still of Cannibal flying
+  at the viewer, 1200 x 1192): each horn pair as two pixel traces, root first, plus where it leaves the skull
+  and its thickness in model units. `ref1map.py` holds the camera fitted to that picture and lifts the traces
+  into model space (run it to print the lifted horns).
+- The traced crest list in `build_spike_table` holds the crest blades in pixels on reference image 4 (the side
+  render: head seen from the left, snout to the left, 1080 x 1064). `refmap.py` maps those pixels to model
+  units, pinned on the front of the snout and the eye.
 
 ## Check
 
