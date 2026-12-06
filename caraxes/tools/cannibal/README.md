@@ -55,8 +55,11 @@ The header of `cannibal_build.py` describes what is removed and added.
   scallops between the fingers, a wide arch on the inner panel) and how much of each finger is left bare, and
   `DragonProfile.CANNIBAL` hands them to `WingMembrane` through `wingEdges`. Each depth is the fraction of the
   membrane's mesh column cut away, so even a deep cut never folds the membrane over a finger.
-- The wing membranes are painted solid coal black, the same black as the hide (`paint_membrane`): no veins, no
-  gradient, no lighter edge, only a faint leather grain.
+- He is black all over; the only colours are his green eyes, the green glow in his throat and his green fire
+  (the teeth stay ivory). The wing membranes are solid coal black, the same black as the hide (`paint_membrane`):
+  no veins, no gradient, no lighter edge, only a faint leather grain. The wing bones get the same flat black
+  (`repaint_old`, part `wingarm`); horns, cheek hooks, spikes and claws are no lighter than the hide's highlights
+  (`RAMPS`), and the inside of the mouth is black with a tinge of green (`MOUTH`, `GUM`).
 
 ## Check
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild the Cannibal (caraxes:cannibal): his horns after the reference art, a sculpted demon head with cheek
 hooks and curled horns behind it, a short, thick armoured neck with a crest of spikes and a mane, a spiked club at
-the end of the tail, a fanged grin, a near-black repaint with solid black wings, glowing green eyes.
+the end of the tail, a fanged grin; black all over (horns, spikes, claws and wings included), glowing green eyes.
 
 usage: cannibal_build.py <orig.geo.json> <orig.png> <orig_membrane.png> <out_dir> [<map.json>]
 
@@ -32,15 +32,15 @@ What it does
   * horns (HORNS). H and H2 traced on the HOTD still (reference picture 1, see ref1map.py: a camera fitted to
     the head, each traced horn lifted onto a plane rising toward the tail, the picture's two horns averaged into
     one symmetric pair); C, U and L traced on the side render (reference image 4, see refmap.py):
-      H  the great horns: long, slender, pale; from the outer back corner of the brow they rise up and back in a
+      H  the great horns: long and slender; from the outer back corner of the brow they rise up and back in a
          wide V (about 40 degrees up, 30 out), nearly straight, the tip turning up; about 13.6 units long
       H2 the second horns: shorter (about 5 units), beside and below the great horns, along the same line
-      C  the cheek hooks: massive, pale, from the cheek behind the jaw hinge forward and down past the lower
+      C  the cheek hooks: massive, from the cheek behind the jaw hinge forward and down past the lower
          jaw, the tip turning straight down and in (about 11.6 units, 3.3 thick at the root); wide enough
          apart that the jaw opens between them
-      U  the upper curled horns, darker grey: from the back of the skull back and down along the upper side of
+      U  the upper curled horns: from the back of the skull back and down along the upper side of
          the neck, the end curling up (about 18 units, 2.7 thick at the base)
-      L  the lower curled horns, darker grey: from under the cheek hook's root back along the lower side of
+      L  the lower curled horns: from under the cheek hook's root back along the lower side of
          the neck, the tip turning up and in (about 11.5 units, 2.2 thick at the root)
     U and L lie along the neck, so they sit on the neck bone Neck4 and bend with it (their roots follow the head)
     Every horn is a smooth spline cut into short segments; each segment is two or three boxes turned about the
@@ -56,7 +56,7 @@ What it does
     upper and lower edge, three staggered rows down each side, the lowest the biggest) and transverse belly plates
     under the throat; a crest of tall dark spikes standing up along the top (tall behind the head, lower
     mid-neck, tallest and nearly upright at its base), a mane of long thin spines lying back along each upper
-    side (two staggered rows), a ragged fringe of dark spines along the throat, a row of pale hooked thorns along
+    side (two staggered rows), a ragged fringe of dark spines along the throat, a row of hooked thorns along
     each lower side and dark frill spikes behind the jaw hinge. Every piece sits on the neck bone whose stretch
     of z holds it, so the game bends it with the neck
   * the end of the tail (horn T and tail_spikes, after the concept art of him flying): the tail swells into a
@@ -65,13 +65,15 @@ What it does
     side. All on the last tail bone (Tail5), so it swings with the tail. The tail's last box and its two flat fin
     planes are shortened (fix_original) so they end inside the club and where it begins
   * spikes on the head: a row of brow blades along each brow, rooted on the new head's upper bevel; a mohawk
-    crest traced blade by blade from reference image 4 on the bony keel along the top of the head (pale and
-    leaning forward over the snout, tall dark blades up to ~9 units behind the eyes); a beard under the jaw.
+    crest traced blade by blade from reference image 4 on the bony keel along the top of the head (short and
+    leaning forward over the snout, tall blades up to ~9 units behind the eyes); a beard under the jaw.
     Crest spikes are flat blades (broad from the side, thin from the front)
   * fangs: a row of upper fangs hanging over the lower jaw and lower fangs rising outside the upper jaw, each row
     set into the recessed tooth band of the new head
-  * repaints the body near-black (fine scales in 3D, a little lighter on the belly plates), the claws dark with
-    pale points; the inside of the mouth dark red (palate ridges, gums, a black gullet)
+  * paints him black all over: the body near-black (fine scales in 3D, a little lighter on the belly plates), the
+    horns, hooks, spikes and claws as black as the hide (RAMPS), the wing bones the same flat black as the
+    membranes; the inside of the mouth black with a tinge of green (palate ridges, gums, a black gullet). The
+    only colours are the green eyes, the green glow of the throat and the green fire; the teeth stay ivory
   * the wing membranes (paint_membrane): solid coal black, as black as his hide, with no veins, no gradient and
     no lighter edge (only a faint leather grain). The outline is cut by the mod (CannibalWings.java, through
     DragonProfile.wingEdges): deep U-shaped scallops between the fingers, the finger ends bare, a wide arch on the
@@ -210,7 +212,7 @@ def catmull(P, n_out):
 # the skull (model units, left side); wu: thickness in model units along the horn as (fraction, units); rolls:
 # box turns about the horn's axis per segment; rho: texture pixels per model unit; seg: segment length.
 HORNS = [
-    # the great horns: long, slender, pale, from the outer back corner of the brow; rise up and back in a wide V,
+    # the great horns: long, slender, from the outer back corner of the brow; rise up and back in a wide V,
     # nearly straight, the tip turning up
     dict(name='H', bone='drogon2', ramp='horn', rolls=(0, 30, 60), rho=6, seg=0.75, flare=1.0,
          root=(3.6, 41.4, -65.2),
@@ -245,7 +247,7 @@ HORNS = [
                 (6.45, 28.63, -54.63), (6.5, 28.4, -53.23), (6.4, 28.35, -52.17), (6.2, 28.5, -51.39)],
          wu=[(0.0, 2.2), (0.203, 2.14), (0.373, 1.97), (0.545, 1.55), (0.712, 0.95), (0.836, 0.65), (0.929, 0.4),
              (1.0, 0.1)]),
-    # the cheek hooks (pictures 4 and 9): massive pale hooks from a broad base plate on the jaw hinge, behind and
+    # the cheek hooks (pictures 4 and 9): massive hooks from a broad base plate on the jaw hinge, behind and
     # below the eye, curving forward and down past the lower jaw, the tip pointing down by the corner of the mouth.
     # They stay outside the lower jaw, so it opens inside their curve
     dict(name='C', bone='drogon2', ramp='tusk', rolls=(0, 30, 60), rho=5, seg=0.48, flare=0.62, root_blend=0.0,
@@ -295,7 +297,7 @@ def add_spike_traced(bone, base_px, tip_px, w, x, ramp, curve=12.0, splay=0.0, s
 def build_spike_table():
     SPIKES.clear()
     # --- head crest, traced spike by spike from picture 4: a mohawk of tall dark blades rising off a bony keel
-    # behind the brow (tips up to ~9 units over the skull), pale shorter blades on the snout leaning forward.
+    # behind the brow (tips up to ~9 units over the skull), shorter blades on the snout leaning forward.
     # Middle row on the keel's ridge, the in-between blades on the keel's flanks (mirrored, splayed out).
     for base, tip, w, xx, ramp in (
             ((302, 452), (262, 428), 0.62, 0.95, 'pale'),     # snout: forward-pointing
@@ -310,7 +312,7 @@ def build_spike_table():
             ((530, 366), (535, 185), 1.14, 0.0, 'spike'),
             ((570, 356), (600, 200), 1.08, 1.45, 'spike')):
         add_spike_traced('drogon2', base, tip, w * 1.35, xx, ramp, curve=12, splay=14 if xx > 0.5 else 0)
-    # --- brow blades (picture 1): a row of small pale blades along each brow ridge, from the bridge of the nose
+    # --- brow blades (picture 1): a row of small blades along each brow ridge, from the bridge of the nose
     # back to the great horn, growing toward it and pointing the same way (up, back and out); rooted on the top of
     # the brow (the head's upper bevel)
     for z, L, W in ((-73.6, 0.9, 0.38), (-72.2, 1.15, 0.42), (-70.8, 1.4, 0.47), (-69.4, 1.7, 0.52),
@@ -344,7 +346,7 @@ def neck_spikes():
             the upper edge plates and a row down the side, staggered
     fringe  (pictures 9, 10) a ragged fringe of dark spines hanging down and back along the throat, from behind
             the jaw to the chest: a middle row and a row along each side of the throat
-    hooks   (picture 9) a row of pale hooked thorns along each lower side of the neck, pointing out and back with
+    hooks   (picture 9) a row of hooked thorns along each lower side of the neck, pointing out and back with
             the tip curling toward the tail, larger toward the shoulders; they start well behind the jaw hinge
     frill   dark spikes behind the jaw hinge, out, down and back, on the lower edge plates
     The rows are laid out along the shared skeleton's neck (zo) and moved onto the shorter one with nz, each step
@@ -1270,15 +1272,13 @@ BELLY = np.array((24, 23, 24), float)
 GREEN_SHEEN = np.array((13, 18, 14), float)
 MEMBRANE = COAL                         # the wings' leather: as black as his hide
 
+# He is black all over: horns, hooks and spikes are as black as his hide, no lighter than its highlights
+# (COAL_HI), only a shade glossier toward the tips; the only colours on him are his green eyes and green fire
+_HORN_BLACK = [(0.0, (14, 14, 16)), (0.4, (19, 19, 21)), (0.8, (26, 26, 28)), (1.0, (31, 31, 34))]
+_SPIKE_BLACK = [(0.0, (12, 12, 13)), (0.6, (17, 17, 19)), (1.0, (26, 26, 28))]
 RAMPS = {   # root -> tip
-    'horn': [(0.0, (26, 26, 27)), (0.12, (48, 50, 47)), (0.32, (86, 92, 84)), (0.55, (124, 132, 119)),
-             (0.8, (160, 167, 151)), (1.0, (186, 191, 176))],
-    'pale': [(0.0, (24, 24, 25)), (0.25, (70, 73, 68)), (0.6, (138, 142, 130)), (1.0, (182, 186, 172))],
-    'spike': [(0.0, (12, 12, 13)), (0.45, (20, 20, 22)), (0.75, (42, 43, 42)), (1.0, (98, 100, 94))],
-    'tusk': [(0.0, (88, 92, 84)), (0.15, (128, 133, 121)), (0.5, (164, 169, 154)), (1.0, (200, 203, 188))],
-    'curl': [(0.0, (20, 20, 21)), (0.12, (36, 38, 36)), (0.4, (66, 70, 64)), (0.75, (92, 97, 89)),
-             (1.0, (118, 122, 112))],
-    'dark': [(0.0, (12, 12, 14)), (0.5, (22, 23, 24)), (0.85, (52, 54, 50)), (1.0, (100, 102, 95))],
+    'horn': _HORN_BLACK, 'pale': _HORN_BLACK, 'tusk': _HORN_BLACK, 'curl': _HORN_BLACK,
+    'spike': _SPIKE_BLACK, 'dark': _SPIKE_BLACK,
 }
 TOOTH = [(0.0, (168, 160, 138)), (0.35, (212, 205, 184)), (1.0, (240, 236, 220))]
 MC_LIGHTS = np.array([[0.2, 1.0, -0.7], [-0.2, 1.0, 0.7]]) / np.linalg.norm([0.2, 1.0, 0.7])
@@ -1426,9 +1426,10 @@ def box_texels(c, tw_geo, res):
         yield X.ravel(), Y.ravel(), pos.reshape(-1, 3) * [-1, 1, 1], n * [-1, 1, 1]
 
 
-MOUTH = np.array((56, 15, 19), float)
-MOUTH_DK = np.array((20, 5, 7), float)
-GUM = np.array((70, 22, 27), float)
+# the inside of the mouth: black with a tinge of green (no red), so the green glow of the throat stands out
+MOUTH = np.array((14, 22, 15), float)
+MOUTH_DK = np.array((5, 8, 5), float)
+GUM = np.array((18, 28, 19), float)
 
 
 def mouth_texels(pos, n, part):
@@ -1445,7 +1446,7 @@ def mouth_texels(pos, n, part):
         return mix(col, GUM, 0.7 * edge)
     if part == 'throat' and n[2] < -0.7:
         r = np.hypot(pos[:, 0] / 3.9, (pos[:, 1] - 31.6) / 2.6)
-        return mix(np.array((6.0, 2, 3)), MOUTH_DK * 1.2, smooth(0.2, 0.9, r) * (0.7 + 0.3 * ridge))
+        return mix(np.array((2.0, 4, 2)), MOUTH_DK * 1.2, smooth(0.2, 0.9, r) * (0.7 + 0.3 * ridge))
     if part == 'palate' and abs(n[0]) > 0.7:
         gum = smooth(LIP_UP + 0.42, LIP_UP + 0.12, pos[:, 1])
     elif part == 'jawfloor' and abs(n[0]) > 0.7:
@@ -1570,7 +1571,7 @@ def part_of(bone, c):
 
 def repaint_old(geo, big, orig_big):
     """Repaint every texel of the old boxes (upscaled) from its 3D position: coal skin; keep mouth, teeth, nostrils
-    and tongue colours (darkened toward the scheme); claws dark with pale points."""
+    and tongue (turned black-green); claws and wing bones black."""
     g = geo['minecraft:geometry'][0]
     W = gr.bone_transforms(g['bones'])
     a = big
@@ -1631,11 +1632,14 @@ def repaint_old(geo, big, orig_big):
                 if part == 'tongue':
                     keep_mouth |= True
                 if part == 'claw':
-                    col = mix(col, np.array((34, 34, 33.0)), 0.6)
+                    col = mix(col, COAL, 0.6)
+                if part == 'wingarm':
+                    # the wing bones: the same flat black as the membrane (no scales, no lighter belly bands)
+                    col = MEMBRANE[None] * (0.94 + 0.12 * fbm(pos, 5.0, 11))[:, None]
                 if part == 'tailfin':
                     col = mix(col, np.array((8, 8, 9.0)), 0.3)
-                # mouth: deep red-black gums, wet dark tongue
-                mouth = np.clip(rgb * np.array([0.72, 0.55, 0.6]), 0, 255)
+                # mouth: black-green gums and tongue (the tongue glows green through the glow texture)
+                mouth = mix(MOUTH_DK, GUM, np.clip(lum / 150.0, 0, 1))
                 col = np.where(keep_mouth[:, None], mouth, col)
                 col = np.where(teeth[:, None], np.array((214, 206, 184.0)) * (lum / 200.0)[:, None] ** 0.3, col)
                 a[Y, X, :3] = np.clip(col, 0, 255)
