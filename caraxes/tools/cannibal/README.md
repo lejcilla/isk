@@ -36,6 +36,12 @@ The header of `cannibal_build.py` describes what is removed and added.
   along z, everything else (scale plates, crest, mane, fringe, hooks) is placed on that surface. The game bends
   the neck bones' cubes smoothly by their z (`SpineSkin`), so every neck piece is put on the bone (`Neck4`,
   `Neck2`, `Neck`) whose stretch of z holds it.
+- The neck is shorter than the shared skeleton's: `NECK_SHORTEN` (12 units, so about 37 long instead of 49) moves
+  the whole head nearer the chest. The head, its horns and the spikes tied to it are built where the shared
+  skeleton has them and moved at the end (`shorten_neck`: `drogon2` and every bone under it, plus the curled horns
+  `U` and `L` on `Neck4`); the neck bones' pivots in between are squeezed evenly toward the chest (`nz`), and the
+  neck itself is built straight onto the shorter span. `DragonProfile.CANNIBAL.head` (chin and mouth) is moved by
+  the same 12 units, so fire comes out of the mouth and the chin clears the ground.
 - The spiked club at the end of the tail (the concept art of him flying) is the centre-line horn `T` in `HORNS`
   (built once, `center=True`) with the spikes of `tail_spikes` around it, all on the last tail bone `Tail5`.
   Behind z 198 that bone is not blended with the one before it, so the club swings rigidly with the tail tip.
@@ -49,17 +55,8 @@ The header of `cannibal_build.py` describes what is removed and added.
   scallops between the fingers, a wide arch on the inner panel) and how much of each finger is left bare, and
   `DragonProfile.CANNIBAL` hands them to `WingMembrane` through `wingEdges`. Each depth is the fraction of the
   membrane's mesh column cut away, so even a deep cut never folds the membrane over a finger.
-- The wing veins are grown on the wing's outline in membrane-texture space, `wing_planform.json`. To remake it
-  after a change to the wings (`CannibalWings` included), dump the rest pose with the mod's own code (`tools/preview/PoseDump.java`; from
-  the mod folder after `./gradlew compileJava`, with the run classpath on `-cp`) and read the dump:
-
-  ```bash
-  java -cp "<PoseDump classes>:build/classes/java/main:<runClient classpath>" PoseDump src/main/resources cannibal rest 0 /tmp/rest.json
-  ```
-
-  ```bash
-  python3 tools/cannibal/wing_planform.py /tmp/rest.json tools/cannibal/wing_planform.json
-  ```
+- The wing membranes are painted solid coal black, the same black as the hide (`paint_membrane`): no veins, no
+  gradient, no lighter edge, only a faint leather grain.
 
 ## Check
 

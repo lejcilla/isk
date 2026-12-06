@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild the Cannibal (caraxes:cannibal): his horns after the reference art, a sculpted demon head with cheek
-hooks and curled horns behind it, a thick armoured neck with a crest of spikes and a mane, a spiked club at the
-end of the tail, a fanged grin, a near-black repaint with veined wings, glowing green eyes.
+hooks and curled horns behind it, a short, thick armoured neck with a crest of spikes and a mane, a spiked club at
+the end of the tail, a fanged grin, a near-black repaint with solid black wings, glowing green eyes.
 
 usage: cannibal_build.py <orig.geo.json> <orig.png> <orig_membrane.png> <out_dir> [<map.json>]
 
@@ -46,6 +46,10 @@ What it does
     Every horn is a smooth spline cut into short segments; each segment is two or three boxes turned about the
     horn's axis (a star in section), all rotations exact (x, y, z). The root collar (flare) is placed so none
     of its faces lands in the plane of a segment's end
+  * a shorter neck: the head (drogon2 and everything under it, with the curled horns U and L) sits NECK_SHORTEN
+    (12 units) nearer the chest than on the shared skeleton, so the neck is about 37 units long instead of 49; the
+    neck bones' pivots in between are squeezed evenly toward the chest (nz, shorten_neck). The head is built
+    where the shared skeleton has it and moved at the end; the neck is built straight onto the shorter span
   * a new neck after pictures 9-11 (see neck_profile, neck_plates, neck_spikes): deep and slender where it grows
     out of the back of the skull, flaring into the chest (about 15 wide and 20 deep at the shoulders); a rounded
     section of a wide and a tall box per 2-unit segment plus a keel; rows of heavy scale plates (one along each
@@ -68,13 +72,11 @@ What it does
     set into the recessed tooth band of the new head
   * repaints the body near-black (fine scales in 3D, a little lighter on the belly plates), the claws dark with
     pale points; the inside of the mouth dark red (palate ridges, gums, a black gullet)
-  * the wing membranes (paint_membrane): near-black skin with a network of veins grown by space colonization on
-    the wing's own outline (wing_planform.json, made by wing_planform.py from a PoseDump of the rest pose). Veins
-    start at the wrist, along the finger bones and at the body, branch and thin out toward the trailing edge;
-    each is painted as a dark groove with a raised dark-red vein and a light ridge. The outline itself is cut by
-    the mod (CannibalWings.java, through DragonProfile.wingEdges): deep U-shaped scallops between the fingers,
-    the finger ends bare, a wide arch on the inner panel, no tears or holes. The wing's spare strut at the hand,
-    which is no finger of the membrane, is cut to a stub (fix_original)
+  * the wing membranes (paint_membrane): solid coal black, as black as his hide, with no veins, no gradient and
+    no lighter edge (only a faint leather grain). The outline is cut by the mod (CannibalWings.java, through
+    DragonProfile.wingEdges): deep U-shaped scallops between the fingers, the finger ends bare, a wide arch on the
+    inner panel, no tears or holes. The wing's spare strut at the hand, which is no finger of the membrane, is cut
+    to a stub (fix_original)
   * writes a glow texture (the eyes and the throat's green fire-glow) for the renderer's emissive pass
 """
 import json
@@ -344,25 +346,30 @@ def neck_spikes():
             the jaw to the chest: a middle row and a row along each side of the throat
     hooks   (picture 9) a row of pale hooked thorns along each lower side of the neck, pointing out and back with
             the tip curling toward the tail, larger toward the shoulders; they start well behind the jaw hinge
-    frill   dark spikes behind the jaw hinge, out, down and back, on the lower edge plates"""
+    frill   dark spikes behind the jaw hinge, out, down and back, on the lower edge plates
+    The rows are laid out along the shared skeleton's neck (zo) and moved onto the shorter one with nz, each step
+    lengthened by 1 / NECK_K so the spikes stand as far apart as before (there are fewer of them); the frill keeps
+    its place behind the jaw hinge (it moves back with the head)."""
     crest_len = _table([(0.0, 8.0), (0.25, 7.0), (0.5, 6.3), (0.75, 7.8), (1.0, 9.8)])
     k = 0
-    z = -60.2
-    while z < -13.5:
+    zo = -60.2
+    while zo < -13.5:
+        z = nz(zo)
         hw, yb, yt = neck_profile(z)
-        f = (z + 60.2) / 46.2                       # 0 behind the head, 1 at the shoulders
+        f = (zo + 60.2) / 46.2                      # 0 behind the head, 1 at the shoulders
         L = crest_len(f) + (0.45 if k % 2 else -0.35)
         a = math.radians(26 - 9 * f)                # from upright, toward the tail
         add_spike(neck_bone(z), (0.0, yt + 0.25, z), (0.0, math.cos(a), math.sin(a)), L, 1.9 + 0.25 * f, 'spike',
                   14, 0.6)
-        z += 2.3
+        zo += 2.3 / NECK_K
         k += 1
     # the mane: spines about 35 degrees off the skin, pointing back and a little down, bending further back
     back = np.array([0.0, 0.0, 1.0])
     k = 0
-    z = -57.8
-    while z < -15.0:
-        f = (z + 57.8) / 42.8
+    zo = -57.8
+    while zo < -15.0:
+        z = nz(zo)
+        f = (zo + 57.8) / 42.8
         hw, yb, yt = neck_section(z)
         pc, pa, n = neck_notch(hw, yb, yt, upper=True)
         p = pc + (pa - pc) * (0.35 if k % 2 else 0.6) + n * 0.35
@@ -375,13 +382,14 @@ def neck_spikes():
         d = 0.52 * np.array([1.0, 0.2, 0.0]) + 0.82 * back - np.array([0.0, 0.2, 0.0])
         add_spike(neck_bone(zs), (hs + 0.3, ts - (0.32 if k % 2 else 0.42) * H, zs), d,
                   5.0 + 1.6 * f + (0.5 if k % 2 else 0.0), 0.85 + 0.15 * f, 'spike', 12, 0.6, lite=True)
-        z += 2.0
+        zo += 2.0 / NECK_K
         k += 1
     k = 0
-    z = -59.6
-    while z < -15.0:
+    zo = -59.6
+    while zo < -15.0:
+        z = nz(zo)
         hw, yb, yt = neck_profile(z)
-        f = (z + 59.6) / 44.6
+        f = (zo + 59.6) / 44.6
         L = 3.4 + 1.6 * f + (0.8 if k % 2 else -0.4) + 0.3 * math.sin(k * 1.7)
         a = math.radians(34 + 4 * math.sin(k * 2.3))
         add_spike(neck_bone(z), (0.0, yb + 0.25, z), (0.0, -math.cos(a), math.sin(a)), L, 0.85 + 0.25 * f, 'spike',
@@ -391,15 +399,17 @@ def neck_spikes():
             hs, bs, _ = neck_profile(zs)
             add_spike(neck_bone(zs), (0.45 * hs, bs + 0.3, zs), (0.3, -0.78, 0.55), L * 0.72, 0.75 + 0.2 * f,
                       'spike', -12, 0.6, lite=True)
-        z += 2.4
+        zo += 2.4 / NECK_K
         k += 1
-    for i, z in enumerate((-53.0, -49.0, -45.0, -41.0, -37.0, -33.0)):
+    for i, zo in enumerate((-53.0, -49.0, -45.0, -41.0, -37.0, -33.0)):
+        z = nz(zo)
         hw, yb, yt = neck_profile(z)
         H = yt - yb
         y0 = yb + 0.2 * H
         add_spike(neck_bone(z), (hw + 0.25, y0 + 0.12 * 0.6 * H, z), (0.8, -0.38, 0.46), 2.9 + 0.28 * i,
                   0.95 + 0.05 * i, 'pale', 42)
-    for z, L in ((-58.6, 2.6), (-56.6, 2.9), (-54.4, 2.4)):
+    for zo, L in ((-58.6, 2.6), (-56.6, 2.9), (-54.4, 2.4)):
+        z = zo + NECK_SHORTEN
         hw, yb, yt = neck_section(z)
         pc, pa, n = neck_notch(hw, yb, yt, upper=False)
         p = (pc + pa) / 2 + n * 0.3
@@ -919,8 +929,30 @@ def fang_boxes(side):
 # The neck runs from inside the back of the skull to inside the chest. Its cubes stay on the three neck bones
 # (Neck4 behind the head, Neck2, Neck at the shoulders): the game bends every cube of those bones smoothly between
 # its neighbours by the cube's z (SpineSkin), so each piece goes on the bone whose stretch of z holds it.
-NECK_Z0, NECK_Z1 = -61.6, -12.6          # head end (inside the back of the skull), body end (inside the chest)
-NECK_JOINTS = (-46.44389, -30.44389)     # Neck4 | Neck2 | Neck (the bones' pivots)
+#
+# The neck is shorter than the shared skeleton's: the whole head (the bone drogon2 with everything under it, and
+# the curled horns U and L that grow from the back of the skull) sits NECK_SHORTEN nearer the chest, and the neck
+# bones' pivots between the head and the chest are squeezed evenly toward it (nz). Head, horns and the spikes tied
+# to the head are built where the shared skeleton has them and moved at the end (shorten_neck); the neck itself is
+# built straight between the moved head and the chest.
+NECK_SHORTEN = 12.0                      # how much nearer the chest the head sits (model units): 49 -> 37 long
+NECK_HEAD_OLD = -61.6                    # the neck's head end on the shared skeleton (inside the back of the skull)
+NECK_Z1 = -12.6                          # body end (inside the chest): nothing behind it moves
+NECK_K = (NECK_Z1 - (NECK_HEAD_OLD + NECK_SHORTEN)) / (NECK_Z1 - NECK_HEAD_OLD)
+
+
+def nz(z):
+    """z on the shared skeleton -> z on the Cannibal: in front of the neck moved back by NECK_SHORTEN, along the
+    neck squeezed evenly toward the chest, behind it unchanged."""
+    if z >= NECK_Z1:
+        return z
+    if z <= NECK_HEAD_OLD:
+        return z + NECK_SHORTEN
+    return NECK_Z1 + (z - NECK_Z1) * NECK_K
+
+
+NECK_Z0 = nz(NECK_HEAD_OLD)              # head end (inside the back of the skull)
+NECK_JOINTS = (nz(-46.44389), nz(-30.44389))     # Neck4 | Neck2 | Neck (the bones' pivots, see shorten_neck)
 NECK_THICK = 0.75                        # thickness of a scale plate
 
 
@@ -1236,9 +1268,7 @@ COAL_HI = np.array((31, 31, 34), float)
 COAL_DK = np.array((6, 6, 7), float)
 BELLY = np.array((24, 23, 24), float)
 GREEN_SHEEN = np.array((13, 18, 14), float)
-MEMBRANE = np.array((25.0, 24, 27))     # the wings' leather
-VEIN = np.array((66.0, 44, 50))         # its veins: a muted dark crimson
-VEIN_HI = np.array((98.0, 66, 74))
+MEMBRANE = COAL                         # the wings' leather: as black as his hide
 
 RAMPS = {   # root -> tip
     'horn': [(0.0, (26, 26, 27)), (0.12, (48, 50, 47)), (0.32, (86, 92, 84)), (0.55, (124, 132, 119)),
@@ -1630,129 +1660,15 @@ def paint_throat_glow(glow, big, geo):
                 glow[int(round(y0)):int(round(y1)), int(round(x0)):int(round(x1))] = (30, 120, 26, 255)
 
 
-def paint_membrane(plan, N, seed=3):
-    """Near-black membranes with branching veins. plan: wing_planform.json (the spread wing in texture space).
-
-    The veins grow by space colonization: points scattered over the membrane (clear of the bones and the edge) pull
-    branches out of roots by the wrist (between the fingers), along the fingers and along the arm, every branch
-    leaning toward the trailing edge (out from the wrist on the hand, backward on the inner wing). A vein is as
-    thick as the number of tips it feeds; each is painted as a dark groove, the vein and a paler ridge."""
+def paint_membrane(N, seed=3):
+    """The wing membranes: solid coal black, the same black as his hide (COAL), with no veins, no gradient and no
+    lighter edge; only a faint leather grain, a level or two either way, so up close it is still skin. The game's
+    lighting shades the folds."""
     from scipy import ndimage
-    from scipy.spatial import cKDTree
-    from PIL import ImageDraw
     rng = np.random.default_rng(seed)
-    SS = 4
-    big = N * SS
-    mimg = Image.new('L', (big, big), 0)
-    for loop in plan['outline']:                    # the hand's panels and the inner panel
-        ImageDraw.Draw(mimg).polygon([(u * big, v * big) for u, v in loop], fill=255)
-    mask = np.asarray(mimg.resize((N, N), Image.BOX)) > 127
-    Wr = np.array(plan['wrist']) * N
-    fingers = [np.array(t) * N for t in plan['fingers']]
-    arm = [np.array(q) * N for q in plan['arm']]
-    bones = [(Wr, t) for t in fingers] + [(arm[0], arm[1]), (arm[1], arm[2])]
-
-    def bone_dist(P):
-        d = np.full(len(P), 1e9)
-        for a, b in bones:
-            ab = b - a
-            t = np.clip(((P - a) @ ab) / (ab @ ab), 0, 1)
-            d = np.minimum(d, np.linalg.norm(P - (a + t[:, None] * ab), axis=1))
-        return d
-
-    edge_d = ndimage.distance_transform_edt(mask)
-    cand = rng.uniform(0, N, (40000, 2))
-    ix = np.clip(cand.astype(int), 0, N - 1)
-    ok = mask[ix[:, 1], ix[:, 0]] & (edge_d[ix[:, 1], ix[:, 0]] > 3.0) & (bone_dist(cand) > 5.0)
-    A = cand[ok][:2600]
-    roots = []
-    angs = [math.atan2(*(t - Wr)[::-1]) for t in fingers]
-    for a0, a1 in zip(angs, angs[1:]):
-        for f in (0.33, 0.67):
-            a = a0 + (a1 - a0) * f
-            roots.append(Wr + 9.0 * np.array([math.cos(a), math.sin(a)]))
-    for a, b in bones:
-        nseg = max(2, int(np.linalg.norm(b - a) / 45))
-        for t in np.linspace(0.22, 0.9, nseg):
-            roots.append(a + (b - a) * (t + rng.uniform(-0.04, 0.04)))
-    for v in np.linspace(0.335, 0.40, 3):
-        roots.append(np.array([0.025 * N, v * N]))
-    nodes = [np.array(r, float) for r in roots]
-    parent = [-1] * len(nodes)
-    DI, DK, STEP = 42.0 * N / 512, 4.8 * N / 512, 2.2 * N / 512
-
-    def lean(q):
-        r = q - Wr
-        r = r / max(np.linalg.norm(r), 1e-6)
-        k = np.clip((q[0] - (Wr[0] - 0.12 * N)) / (0.12 * N), 0, 1)
-        v = k * r + (1 - k) * np.array([0.25, 1.0])
-        return v / np.linalg.norm(v)
-
-    alive = np.ones(len(A), bool)
-    for _ in range(400):
-        P = np.array(nodes)
-        idx = np.where(alive)[0]
-        if not len(idx):
-            break
-        d, near = cKDTree(P).query(A[idx], distance_upper_bound=DI)
-        grow = {}
-        for a_i, dd, n in zip(idx, d, near):
-            if np.isfinite(dd):
-                grow.setdefault(n, []).append((A[a_i] - P[n]) / max(dd, 1e-6))
-        added = 0
-        for n in sorted(grow):
-            v = np.sum(grow[n], 0)
-            if np.linalg.norm(v) < 1e-6:
-                continue
-            v = v / np.linalg.norm(v) + 0.55 * lean(P[n])
-            v /= np.linalg.norm(v)
-            ang = rng.normal(0, 0.12)
-            c, s = math.cos(ang), math.sin(ang)
-            q = P[n] + np.array([c * v[0] - s * v[1], s * v[0] + c * v[1]]) * STEP
-            qi = np.clip(q.astype(int), 0, N - 1)
-            if mask[qi[1], qi[0]]:
-                nodes.append(q)
-                parent.append(n)
-                added += 1
-        dd, _ = cKDTree(np.array(nodes)).query(A[idx])
-        alive[idx[dd < DK]] = False
-        if not added:
-            break
-    P = np.array(nodes)
-    par = np.array(parent)
-    n = len(P)
-    kids = np.bincount(par[par >= 0], minlength=n)
-    leaves = (kids == 0).astype(float)
-    for i in range(n - 1, -1, -1):
-        if par[i] >= 0:
-            leaves[par[i]] += leaves[i]
-    rad = np.minimum(0.4 + 0.3 * leaves ** 0.47, 2.7) * N / 512
-    layers = []
-    for extra, scale in ((1.2, 1.0), (0.0, 1.0), (0.0, 0.42)):     # groove, vein, ridge
-        im = Image.new('L', (big, big), 0)
-        dr = ImageDraw.Draw(im)
-        for i in range(n):
-            j = par[i]
-            if j < 0:
-                continue
-            w = (rad[i] * scale + extra) * 2 * SS
-            a, b = P[j] * SS, P[i] * SS
-            dr.line([tuple(a), tuple(b)], fill=255, width=max(1, int(round(w))))
-            dr.ellipse([b[0] - w / 2, b[1] - w / 2, b[0] + w / 2, b[1] + w / 2], fill=255)
-        layers.append(np.asarray(im.resize((N, N), Image.BOX)).astype(float) / 255)
-    groove, vein, ridge = layers
-    # near-black leather with a fine grain (no gradient), darker along the bones and at the trailing edge
-    yy, xx = np.mgrid[0:N, 0:N]
     grain = ndimage.gaussian_filter(rng.normal(0, 1.0, (N, N)), 0.7) * 2.2
-    col = MEMBRANE[None, None] + grain[..., None]
-    bd = bone_dist(np.c_[xx.ravel() + 0.5, yy.ravel() + 0.5]).reshape(N, N)
-    col = col * (0.78 + 0.22 * np.clip(bd / 6.0, 0, 1))[..., None]
-    col = col * (0.62 + 0.38 * np.clip(edge_d / 5.0, 0, 1))[..., None]
-    col = col * (1 - 0.55 * groove)[..., None]
-    col = mix(col, VEIN, vein)
-    col = mix(col, VEIN_HI, ridge)
     out = np.zeros((N, N, 4))
-    out[..., :3] = np.clip(col, 0, 255)
+    out[..., :3] = np.clip(MEMBRANE[None, None] + grain[..., None], 0, 255)
     out[..., 3] = 255
     return Image.fromarray(np.round(out).astype(np.uint8), 'RGBA')
 
@@ -1819,6 +1735,38 @@ def fix_original(by):
         c['size'][0] = STRUT_STUB
 
 
+def shorten_neck(bones, by, at_skull):
+    """Moves the head NECK_SHORTEN nearer the chest (see nz): drogon2 and every bone under it, with all their cubes
+    (old and new), and the cubes in at_skull (the curled horns on Neck4, built where they leave the skull). The
+    neck bones' pivots are squeezed toward the chest with nz. The neck's own cubes are built on the shorter neck
+    already (NECK_Z0, NECK_JOINTS), so they stay. Every cube has its own pivot, so moving origin and pivot is a
+    plain shift."""
+    head = {'drogon2'}
+    grown = True
+    while grown:
+        grown = False
+        for b in bones:
+            if b.get('parent') in head and b['name'] not in head:
+                head.add(b['name'])
+                grown = True
+
+    def shift(c):
+        c['origin'][2] = round(c['origin'][2] + NECK_SHORTEN, 5)
+        if 'pivot' in c:
+            c['pivot'][2] = round(c['pivot'][2] + NECK_SHORTEN, 5)
+
+    for name in head:
+        by[name]['pivot'][2] = round(by[name]['pivot'][2] + NECK_SHORTEN, 5)
+        for c in by[name].get('cubes', []):
+            shift(c)
+    for c in at_skull:
+        shift(c)
+    for name in ('Neck3', 'Neck2', 'Neck4', 'neckfins1', 'neckfins2', 'neckfins3'):
+        by[name]['pivot'][2] = round(nz(by[name]['pivot'][2]), 5)
+    for name, z in zip(('Neck4', 'Neck2'), NECK_JOINTS):
+        assert abs(by[name]['pivot'][2] - z) < 1e-4, (name, by[name]['pivot'][2], z)
+
+
 # ======================================================================== main
 
 def main():
@@ -1839,6 +1787,7 @@ def main():
     build_spike_table()
     new = []          # (bone, cube)
     hmap = []
+    at_skull = []
     new += head_boxes()
     new += face_plates()
     new += eye_boxes()
@@ -1849,6 +1798,8 @@ def main():
             for c in build_horn(spec, side):
                 new.append((spec['bone'], c))
                 hmap.append((spec['name'], side))
+                if spec['bone'] == 'Neck4':
+                    at_skull.append(c)          # the curled horns: they move back with the head (shorten_neck)
         for bone, c in fang_boxes(side):
             new.append((bone, c))
     new += neck_boxes(np.random.default_rng(11))
@@ -1886,13 +1837,14 @@ def main():
     for bone, c in new:
         c.pop('_paint')
         by[bone].setdefault('cubes', []).append(c)
+    # painted where they were built; now the head moves back onto the shorter neck
+    shorten_neck(bones, by, at_skull)
     tex = Image.fromarray(big, 'RGBA')
     out = out_dir.rstrip('/') + '/'
     json.dump(geo, open(out + 'cannibal.geo.json', 'w'), separators=(',', ':'))
     tex.save(out + 'cannibal.png', optimize=True)
     Image.fromarray(glow.astype(np.uint8), 'RGBA').save(out + 'cannibal_glow.png', optimize=True)
-    plan = json.load(open(__file__.rsplit('/', 1)[0] + '/wing_planform.json'))
-    paint_membrane(plan, Image.open(min_).size[0]).save(out + 'cannibal_wing_membrane.png', optimize=True)
+    paint_membrane(Image.open(min_).size[0]).save(out + 'cannibal_wing_membrane.png', optimize=True)
     if mout:
         json.dump(hmap, open(mout, 'w'))
     total = sum(len(b.get('cubes', [])) for b in bones)

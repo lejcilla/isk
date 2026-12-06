@@ -132,7 +132,8 @@ public final class DragonProfile {
     public static final DragonProfile CANNIBAL = hotd("cannibal", 2.5F, 6.2F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
-        .head(28.38F, -72.67F, 33.65F, -78.12F)
+        // a shorter neck than the shared skeleton's: the head sits 12 units nearer the chest (cannibal_build.py)
+        .head(28.38F, -60.67F, 33.65F, -66.12F)
         .seat(43.4F, 1.06F)
         .flank(8.2F, 39.0F, 15.6F)
         .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F)
@@ -140,7 +141,9 @@ public final class DragonProfile {
         .wingEdges(CannibalWings.TIP_FREE, CannibalWings.OUTLINE)
         // blinks (the eye plates are the only cubes of 'drogon'); eyes and throat glow green in the dark
         .eyes(DragonProfile.Eyes.OVERLAY)
-        .glow("cannibal_glow", "drogon", "tongue", "tongue2");
+        .glow("cannibal_glow", "drogon", "tongue", "tongue2")
+        // slow, heavy wingbeats with a deep heave of the body: a huge old beast, not a darting young dragon
+        .flight(0.78F, 1.1F, 1.3F, 0.0F);
     public static final DragonProfile TYRAXES = hotd("tyraxes", 0.69F, 1.69F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
