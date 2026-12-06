@@ -31,6 +31,11 @@ The header of `cannibal_build.py` describes what is removed and added.
 - The traced crest list in `build_spike_table` holds the crest blades in pixels on reference image 4 (the side
   render: head seen from the left, snout to the left, 1080 x 1064). `refmap.py` maps those pixels to model
   units, pinned on the front of the snout and the eye.
+- The neck (pictures 9-11: the profile drawing, the dark render in the cave, the painting with the flying
+  Cannibal) is built by `neck_boxes` and `neck_spikes`: `neck_profile` gives its half width, bottom and top
+  along z, everything else (scale plates, crest, fringe, hooks) is placed on that surface. The game bends the
+  neck bones' cubes smoothly by their z (`SpineSkin`), so every neck piece is put on the bone (`Neck4`, `Neck2`,
+  `Neck`) whose stretch of z holds it.
 
 ## Check
 
