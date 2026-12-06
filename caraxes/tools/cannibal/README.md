@@ -39,8 +39,9 @@ The header of `cannibal_build.py` describes what is removed and added.
 - The head is a loft over reference image 4: `head_section(z)` and `jaw_section(z)` give each slice's widths,
   heights and bevels (tables in model units, from the picture's outline), and `head_boxes` stacks boxes on them
   segment by segment, then adds the brow, cheeks, jowls and nostrils. Each layer's ends are shifted a little in
-  z so no two box faces share a plane. The snout tusks (`T`) and cheek hooks (`C`) in `HORNS` are traced on the
-  same picture and lifted with `refmap.py`.
+  z so no two box faces share a plane. The cheek hooks (`C`) and the curled horns behind the head (`U`, `L`) in
+  `HORNS` are traced on the same picture and lifted with `refmap.py`. The curled horns lie along the neck, so
+  they are put on the neck bone `Neck4` and bend with it.
 - The wing veins are grown on the wing's outline in membrane-texture space, `wing_planform.json`. To remake it
   after a change to the wings, dump the rest pose with the mod's own code (`tools/preview/PoseDump.java`; from
   the mod folder after `./gradlew compileJava`, with the run classpath on `-cp`) and read the dump:

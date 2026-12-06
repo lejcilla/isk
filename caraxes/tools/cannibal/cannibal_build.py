@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Rebuild the Cannibal (caraxes:cannibal): his horns after the reference art, a sculpted demon head with forward
-tusks and cheek hooks, a thick armoured neck with a crest of spikes, a fanged grin, a near-black repaint with
-veined wings, glowing green eyes.
+"""Rebuild the Cannibal (caraxes:cannibal): his horns after the reference art, a sculpted demon head with cheek
+hooks and curled horns behind it, a thick armoured neck with a crest of spikes, a fanged grin, a near-black
+repaint with veined wings, glowing green eyes.
 
 usage: cannibal_build.py <orig.geo.json> <orig.png> <orig_membrane.png> <out_dir> [<map.json>]
 
@@ -31,15 +31,18 @@ What it does
     a slit pupil (everything else on it cut out), glowing; the game hides that bone to blink, so the socket shows
   * horns (HORNS). H and H2 traced on the HOTD still (reference picture 1, see ref1map.py: a camera fitted to
     the head, each traced horn lifted onto a plane rising toward the tail, the picture's two horns averaged into
-    one symmetric pair); T and C traced on the side render (reference image 4, see refmap.py):
+    one symmetric pair); C, U and L traced on the side render (reference image 4, see refmap.py):
       H  the great horns: long, slender, pale; from the outer back corner of the brow they rise up and back in a
          wide V (about 40 degrees up, 30 out), nearly straight, the tip turning up; about 13.6 units long
       H2 the second horns: shorter (about 5 units), beside and below the great horns, along the same line
-      T  the snout tusks: thick, pale, from the front corner of the upper snout down and forward in front of the
-         chin, the tip turning forward again (about 8.3 units, 2.45 thick at the root)
       C  the cheek hooks: massive, pale, from the cheek behind the jaw hinge forward and down past the lower
          jaw, the tip turning straight down and in (about 11.6 units, 3.3 thick at the root); wide enough
          apart that the jaw opens between them
+      U  the upper curled horns, darker grey: from the back of the skull back and down along the upper side of
+         the neck, the end curling up (about 18 units, 2.7 thick at the base)
+      L  the lower curled horns, darker grey: from under the cheek hook's root back along the lower side of
+         the neck, the tip turning up and in (about 11.5 units, 2.2 thick at the root)
+    U and L lie along the neck, so they sit on the neck bone Neck4 and bend with it (their roots follow the head)
     Every horn is a smooth spline cut into short segments; each segment is two or three boxes turned about the
     horn's axis (a star in section), all rotations exact (x, y, z). The root collar (flare) is placed so none
     of its faces lands in the plane of a segment's end
@@ -211,13 +214,26 @@ HORNS = [
          ref1=dict(R=[(850, 400), (855, 355), (860, 305), (861, 265)],
                    L=[(510, 447), (480, 420), (455, 400), (430, 382)], elev=40.0),
          wu=[(0.0, 0.85), (0.5, 0.6), (1.0, 0.08)]),
-    # the tusks (picture 4): a big pale tusk at each front corner of the snout, just above the lip, curving down
-    # and forward in front of the chin (the jaw opens down and back, away from it)
-    dict(name='T', bone='drogon2', ramp='tusk', rolls=(0, 30, 60), rho=6, seg=0.42, flare=0.62, root_blend=0.0,
-         root=(1.8, 35.25, -80.95),
-         model=[(1.8, 35.25, -80.95), (1.92, 34.01, -82.4), (2.05, 32.47, -83.26), (2.18, 31.17, -84.02),
-                (2.3, 30.07, -85.03), (2.4, 29.09, -86.35)],
-         wu=[(0.0, 2.45), (0.3, 2.25), (0.6, 1.8), (0.82, 1.1), (0.95, 0.45), (1.0, 0.12)]),
+    # the curled horns behind the head (picture 4), darker than the cheek hooks. The upper one grows from the back
+    # of the skull, sweeps back and down along the upper side of the neck and curls up at the end; the lower one
+    # comes out from under the cheek hook's root and runs back along the lower side of the neck, the tip turning
+    # up and in. (z, y) traced on the picture with refmap; x keeps them outside the neck (half width about 5.4
+    # there). They lie along the neck, so they sit on the neck bone Neck4: the game bends them with the neck
+    # (SpineSkin blends each vertex by its z, all head at the skull, so the roots follow the head) and they
+    # never cut into it when the head turns or rears
+    dict(name='U', bone='Neck4', ramp='curl', rolls=(0, 30, 60), rho=5, seg=0.5, flare=0.8,
+         root=(3.4, 42.1, -59.0),
+         model=[(3.4, 42.1, -59.0), (4.3, 42.09, -55.9), (5.3, 41.18, -53.91), (6.1, 40.09, -52.2),
+                (6.7, 39.0, -50.49), (7.05, 38.07, -48.98), (7.2, 37.66, -47.61), (7.2, 37.99, -46.33),
+                (7.05, 38.92, -45.53), (6.85, 40.2, -45.25), (6.6, 41.43, -45.36)],
+         wu=[(0.0, 2.5), (0.176, 2.7), (0.308, 2.26), (0.427, 2.14), (0.542, 1.95), (0.641, 1.9), (0.719, 1.75),
+             (0.791, 1.55), (0.859, 1.3), (0.931, 1.0), (1.0, 0.15)]),
+    dict(name='L', bone='Neck4', ramp='curl', rolls=(0, 30, 60), rho=5, seg=0.45, flare=0.8,
+         root=(4.0, 30.2, -62.2),
+         model=[(4.0, 30.2, -62.2), (4.9, 29.79, -60.09), (5.7, 29.46, -58.34), (6.2, 29.07, -56.48),
+                (6.45, 28.63, -54.63), (6.5, 28.4, -53.23), (6.4, 28.35, -52.17), (6.2, 28.5, -51.39)],
+         wu=[(0.0, 2.2), (0.203, 2.14), (0.373, 1.97), (0.545, 1.55), (0.712, 0.95), (0.836, 0.65), (0.929, 0.4),
+             (1.0, 0.1)]),
     # the cheek hooks (pictures 4 and 9): massive pale hooks from a broad base plate on the jaw hinge, behind and
     # below the eye, curving forward and down past the lower jaw, the tip pointing down by the corner of the mouth.
     # They stay outside the lower jaw, so it opens inside their curve
@@ -564,7 +580,7 @@ JAW_BEVEL = _table([(-80.3, 0.7), (-79.0, 1.1), (-75.0, 1.3), (-70.0, 1.2), (JAW
 # segment ends: short at the nose, which rounds off quickly; one segment holds the eye
 HEAD_EDGES = [-81.0, -80.55, -80.05, -79.5, -78.9, -78.25, -77.5, -76.5, -75.3, -74.1, -72.85, -71.6, -70.35,
               -68.85, -66.15, -64.9, -63.4, -61.2]
-JAW_FRONT = -80.3                        # the lower jaw is shorter than the upper: the snout and tusks overhang it
+JAW_FRONT = -80.3                        # the lower jaw is shorter than the upper: the snout overhangs it
 JAW_EDGES = [JAW_FRONT, -79.95, -79.38, -78.73, -78.08, -77.24, -76.17, -75.1, -73.82, -72.57, -71.24, -69.96,
              -68.62, -67.14, JAW_BACK]
 
@@ -1164,6 +1180,8 @@ RAMPS = {   # root -> tip
     'pale': [(0.0, (24, 24, 25)), (0.25, (70, 73, 68)), (0.6, (138, 142, 130)), (1.0, (182, 186, 172))],
     'spike': [(0.0, (12, 12, 13)), (0.45, (20, 20, 22)), (0.75, (42, 43, 42)), (1.0, (98, 100, 94))],
     'tusk': [(0.0, (88, 92, 84)), (0.15, (128, 133, 121)), (0.5, (164, 169, 154)), (1.0, (200, 203, 188))],
+    'curl': [(0.0, (20, 20, 21)), (0.12, (36, 38, 36)), (0.4, (66, 70, 64)), (0.75, (92, 97, 89)),
+             (1.0, (118, 122, 112))],
     'dark': [(0.0, (12, 12, 14)), (0.5, (22, 23, 24)), (0.85, (52, 54, 50)), (1.0, (100, 102, 95))],
 }
 TOOTH = [(0.0, (168, 160, 138)), (0.35, (212, 205, 184)), (1.0, (240, 236, 220))]
