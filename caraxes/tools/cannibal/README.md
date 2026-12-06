@@ -36,6 +36,22 @@ The header of `cannibal_build.py` describes what is removed and added.
   along z, everything else (scale plates, crest, fringe, hooks) is placed on that surface. The game bends the
   neck bones' cubes smoothly by their z (`SpineSkin`), so every neck piece is put on the bone (`Neck4`, `Neck2`,
   `Neck`) whose stretch of z holds it.
+- The head is a loft over reference image 4: `head_section(z)` and `jaw_section(z)` give each slice's widths,
+  heights and bevels (tables in model units, from the picture's outline), and `head_boxes` stacks boxes on them
+  segment by segment, then adds the brow, cheeks, jowls and nostrils. Each layer's ends are shifted a little in
+  z so no two box faces share a plane. The snout tusks (`T`) and cheek hooks (`C`) in `HORNS` are traced on the
+  same picture and lifted with `refmap.py`.
+- The wing veins are grown on the wing's outline in membrane-texture space, `wing_planform.json`. To remake it
+  after a change to the wings, dump the rest pose with the mod's own code (`tools/preview/PoseDump.java`; from
+  the mod folder after `./gradlew compileJava`, with the run classpath on `-cp`) and read the dump:
+
+  ```bash
+  java -cp "<PoseDump classes>:build/classes/java/main:<runClient classpath>" PoseDump src/main/resources cannibal rest 0 /tmp/rest.json
+  ```
+
+  ```bash
+  python3 tools/cannibal/wing_planform.py /tmp/rest.json tools/cannibal/wing_planform.json
+  ```
 
 ## Check
 
@@ -44,8 +60,8 @@ The header of `cannibal_build.py` describes what is removed and added.
 - `overlay.py <geo> <png> <reference-4.png> <out.png> [alpha]`: the head's left side drawn in the reference
   picture's own pixels, so each horn can be compared with the art.
 - `zfight.py <geo> [--all]`: lists pairs of faces that lie in one plane and overlap in the rest pose (they
-  flicker in game). `--all` also lists back-to-back pairs. The remaining pairs on the current model are
-  faces on the centre line inside the crest and neck, which are never seen.
+  flicker in game). The current model has none; `--all` also lists back-to-back pairs, where two solid boxes
+  meet end to end and neither face can be seen.
 
 ## Patch a release jar
 
