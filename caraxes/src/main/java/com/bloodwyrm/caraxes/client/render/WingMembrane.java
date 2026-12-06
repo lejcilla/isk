@@ -190,6 +190,9 @@ public final class WingMembrane {
         final int[] arm = new int[19];
         final int[] flank = new int[11];
         final int[] trail = new int[19];
+        /** The inner panel's side along the last finger: that finger's own points, or with bare tips its own column
+         * from the finger's base to where the membrane leaves it. */
+        final int[] innerEdge = new int[11];
         final int[][][] panel = new int[3][][];
         int[][] plagio;
         final List<int[][]> patches = new ArrayList<>();
@@ -233,6 +236,21 @@ public final class WingMembrane {
         private float efy;
         private float efz;
         private float ecl;
+        /** This dragon's own trailing-edge profiles (lead, rear1, rear2, inner), or null for the shared ones. Unlike
+         * the shared ones (depths across the edge, in edge lengths), each depth here is the fraction of the mesh
+         * column cut away: the edge point lies on the line from the column's root (between the finger bases, or on
+         * the arm) to the straight edge, that far in. Every edge point stays on its own column, so the membrane can
+         * never fold over a finger however deep the cut. */
+        float[][] outline;
+        /** Fraction of each finger left bare at the tip: the panel edges run between the points this far short of
+         * the tips, so the finger ends poke out past the membrane. 0 = the edges run from tip to tip. */
+        float tipFree;
+        private float eax;
+        private float eay;
+        private float eaz;
+        private float ebx;
+        private float eby;
+        private float ebz;
 
         private Wing(
             String side,
@@ -294,6 +312,8 @@ public final class WingMembrane {
                 Vector3f root = model.profile.flankRoot;
                 Vector3f hipPoint = new Vector3f(s * root.x / 16.0F, root.y / 16.0F, root.z / 16.0F);
                 WingMembrane.Wing w = new WingMembrane.Wing(side, hum, fore, hand, hip, f, shoulder, elbow, wrist, hipPoint, base, tip);
+                w.outline = model.profile.wingOutline;
+                w.tipFree = model.profile.wingTipFree;
                 w.buildTopology();
                 w.initRest();
                 return w;
@@ -392,7 +412,13 @@ public final class WingMembrane {
                 this.flank[v] = n++;
             }
 
-            this.trail[0] = this.fIdx[3][10];
+            this.innerEdge[0] = this.fIdx[3][0];
+
+            for (int v = 1; v <= 10; v++) {
+                this.innerEdge[v] = this.tipFree > 0.0F ? n++ : this.fIdx[3][v];
+            }
+
+            this.trail[0] = this.innerEdge[10];
             this.trail[18] = this.flank[10];
 
             for (int u = 1; u < 18; u++) {
@@ -424,7 +450,7 @@ public final class WingMembrane {
                     } else if (v == 10) {
                         this.plagio[v][u] = this.trail[u];
                     } else if (u == 0) {
-                        this.plagio[v][u] = this.fIdx[3][v];
+                        this.plagio[v][u] = this.innerEdge[v];
                     } else if (u == 18) {
                         this.plagio[v][u] = this.flank[v];
                     } else {
@@ -459,7 +485,7 @@ public final class WingMembrane {
             }
 
             for (int v = 0; v <= 10; v++) {
-                this.restChord[v] = this.dist(this.fIdx[3][v], this.flank[v]);
+                this.restChord[v] = this.dist(this.innerEdge[v], this.flank[v]);
             }
 
             this.dorsalNatural = new boolean[this.patches.size()];
@@ -562,6 +588,21 @@ public final class WingMembrane {
                 }
             }
 
+            if (this.tipFree > 0.0F) {
+                int b3 = this.fIdx[3][0];
+                float k = 1.0F - this.tipFree;
+
+                for (int v = 1; v <= 10; v++) {
+                    int f3 = this.fIdx[3][v];
+                    this.put(
+                        this.innerEdge[v],
+                        this.px[b3] + (this.px[f3] - this.px[b3]) * k,
+                        this.py[b3] + (this.py[f3] - this.py[b3]) * k,
+                        this.pz[b3] + (this.pz[f3] - this.pz[b3]) * k
+                    );
+                }
+            }
+
             this.transform(this.mFore, this.wristL, this.wrist);
             this.transform(this.mFore, this.elbowL, this.elbow);
             this.transform(this.mHum, this.shoulderL, this.shoulder);
@@ -613,14 +654,32 @@ public final class WingMembrane {
             int elbowIdx = this.arm[9];
             this.edgeFrame(this.trail[0], this.trail[18], this.px[elbowIdx], this.py[elbowIdx], this.pz[elbowIdx]);
 
+            float[] innerProf = this.outline != null ? this.outline[3] : WingOutline.INNER;
+
             for (int u = 1; u < 18; u++) {
-                WingOutline.at(WingOutline.INNER, this.armFrac[u], this.td);
-                this.put(
-                    this.trail[u],
-                    this.edgePoint(this.trail[0], this.trail[18], this.td[0], this.td[1], 0),
-                    this.edgePoint(this.trail[0], this.trail[18], this.td[0], this.td[1], 1),
-                    this.edgePoint(this.trail[0], this.trail[18], this.td[0], this.td[1], 2)
-                );
+                WingOutline.at(innerProf, this.armFrac[u], this.td);
+                if (this.outline != null) {
+                    // this dragon's own outline: in from the straight edge toward the arm, along the column
+                    int a0 = this.trail[0];
+                    int a1 = this.trail[18];
+                    int au = this.arm[u];
+                    float cx = this.px[a0] + (this.px[a1] - this.px[a0]) * this.td[0];
+                    float cy = this.py[a0] + (this.py[a1] - this.py[a0]) * this.td[0];
+                    float cz = this.pz[a0] + (this.pz[a1] - this.pz[a0]) * this.td[0];
+                    this.put(
+                        this.trail[u],
+                        cx + (this.px[au] - cx) * this.td[1],
+                        cy + (this.py[au] - cy) * this.td[1],
+                        cz + (this.pz[au] - cz) * this.td[1]
+                    );
+                } else {
+                    this.put(
+                        this.trail[u],
+                        this.edgePoint(this.trail[0], this.trail[18], this.td[0], this.td[1], 0),
+                        this.edgePoint(this.trail[0], this.trail[18], this.td[0], this.td[1], 1),
+                        this.edgePoint(this.trail[0], this.trail[18], this.td[0], this.td[1], 2)
+                    );
+                }
             }
 
             for (int p = 0; p < 3; p++) {
@@ -629,17 +688,57 @@ public final class WingMembrane {
                 int bj = g[0][16];
                 int ti = g[10][0];
                 int tj = g[10][16];
-                float[] prof = p == 0 ? WingOutline.LEAD : (p == 1 ? WingOutline.REAR1 : WingOutline.REAR2);
-                this.edgeFrame(ti, tj, (this.px[bi] + this.px[bj]) * 0.5F, (this.py[bi] + this.py[bj]) * 0.5F, (this.pz[bi] + this.pz[bj]) * 0.5F);
+                float[] prof = this.outline != null
+                    ? this.outline[p]
+                    : (p == 0 ? WingOutline.LEAD : (p == 1 ? WingOutline.REAR1 : WingOutline.REAR2));
+                // with bare finger tips the edge runs between the points where the membrane leaves the fingers
+                boolean bare = this.tipFree > 0.0F;
+                float k = 1.0F - this.tipFree;
+                this.edgeFrameAt(
+                    bare ? this.px[bi] + (this.px[ti] - this.px[bi]) * k : this.px[ti],
+                    bare ? this.py[bi] + (this.py[ti] - this.py[bi]) * k : this.py[ti],
+                    bare ? this.pz[bi] + (this.pz[ti] - this.pz[bi]) * k : this.pz[ti],
+                    bare ? this.px[bj] + (this.px[tj] - this.px[bj]) * k : this.px[tj],
+                    bare ? this.py[bj] + (this.py[tj] - this.py[bj]) * k : this.py[tj],
+                    bare ? this.pz[bj] + (this.pz[tj] - this.pz[bj]) * k : this.pz[tj],
+                    (this.px[bi] + this.px[bj]) * 0.5F,
+                    (this.py[bi] + this.py[bj]) * 0.5F,
+                    (this.pz[bi] + this.pz[bj]) * 0.5F
+                );
 
                 for (int t = 1; t < 16; t++) {
                     float f = (float)t / 16.0F;
                     float sinT = (float)Math.sin(Math.PI * (double)f);
-                    WingOutline.at(prof, f, this.td);
-                    float ecx = this.edgePoint(ti, tj, this.td[0], this.td[1], 0);
-                    float ecy = this.edgePoint(ti, tj, this.td[0], this.td[1], 1);
-                    float ecz = this.edgePoint(ti, tj, this.td[0], this.td[1], 2);
-                    float fb = Math.max(0.0F, Math.min(1.0F, this.td[0]));
+                    float ecx;
+                    float ecy;
+                    float ecz;
+                    float fb;
+                    // bare tips: the first and last columns lie on the fingers (from the base to where the membrane
+                    // leaves them), so the strips next to the fingers have no area; the edge curve uses the rest
+                    boolean onFinger = bare && (t == 1 || t == 15);
+                    if (onFinger) {
+                        boolean first = t == 1;
+                        ecx = first ? this.eax : this.ebx;
+                        ecy = first ? this.eay : this.eby;
+                        ecz = first ? this.eaz : this.ebz;
+                        fb = first ? 0.0F : 1.0F;
+                    } else {
+                        WingOutline.at(prof, bare ? (float)(t - 1) / 14.0F : f, this.td);
+                        fb = Math.max(0.0F, Math.min(1.0F, this.td[0]));
+                        if (this.outline != null) {
+                            // this dragon's own outline: in from the straight edge toward the column's root
+                            float cx = this.eax + (this.ebx - this.eax) * this.td[0];
+                            float cy = this.eay + (this.eby - this.eay) * this.td[0];
+                            float cz = this.eaz + (this.ebz - this.eaz) * this.td[0];
+                            ecx = cx + (this.px[bi] + (this.px[bj] - this.px[bi]) * fb - cx) * this.td[1];
+                            ecy = cy + (this.py[bi] + (this.py[bj] - this.py[bi]) * fb - cy) * this.td[1];
+                            ecz = cz + (this.pz[bi] + (this.pz[bj] - this.pz[bi]) * fb - cz) * this.td[1];
+                        } else {
+                            ecx = this.edgePointAt(this.td[0], this.td[1], 0);
+                            ecy = this.edgePointAt(this.td[0], this.td[1], 1);
+                            ecz = this.edgePointAt(this.td[0], this.td[1], 2);
+                        }
+                    }
                     float blx = this.px[bi] + (this.px[bj] - this.px[bi]) * fb;
                     float bly = this.py[bi] + (this.py[bj] - this.py[bi]) * fb;
                     float blz = this.pz[bi] + (this.pz[bj] - this.pz[bi]) * fb;
@@ -656,8 +755,8 @@ public final class WingMembrane {
                         float wr = this.restWidth == null ? w : this.restWidth[p][s];
                         float taut = wr > 1.0E-5F ? Math.min(1.0F, w / wr) : 1.0F;
                         float slack = (float)Math.sqrt((double)Math.max(0.0F, wr * wr - w * w)) * 0.5F;
-                        float off = rest ? 0.0F : WingMembrane.CAMBER * w * sinT * taut * handSign;
-                        if (!rest) {
+                        float off = rest || onFinger ? 0.0F : WingMembrane.CAMBER * w * sinT * taut * handSign;
+                        if (!rest && !onFinger) {
                             off += WingMembrane.PLEAT * WingMembrane.folded(taut) * slack / WingMembrane.PLEATS * pat;
                             if (flying) {
                                 off += WingMembrane.FLUTTER * w * fs * fs * fs * taut * (float)Math.sin((double)(time * 1.9F + f * 4.0F + (float)p * 1.3F));
@@ -684,7 +783,7 @@ public final class WingMembrane {
 
             for (int v = 1; v <= 10; v++) {
                 float b = (float)v / 10.0F;
-                int fv = this.fIdx[3][v];
+                int fv = this.innerEdge[v];
                 int bv = this.flank[v];
                 float chord = this.dist(fv, bv);
                 float chordRest = this.restChord[v];
@@ -758,9 +857,20 @@ public final class WingMembrane {
         }
 
         private void edgeFrame(int p, int q, float rx, float ry, float rz) {
-            float cx = this.px[q] - this.px[p];
-            float cy = this.py[q] - this.py[p];
-            float cz = this.pz[q] - this.pz[p];
+            this.edgeFrameAt(this.px[p], this.py[p], this.pz[p], this.px[q], this.py[q], this.pz[q], rx, ry, rz);
+        }
+
+        /** Frame of the edge from a to b: its length and the unit direction across it toward r. */
+        private void edgeFrameAt(float ax, float ay, float az, float bx, float by, float bz, float rx, float ry, float rz) {
+            this.eax = ax;
+            this.eay = ay;
+            this.eaz = az;
+            this.ebx = bx;
+            this.eby = by;
+            this.ebz = bz;
+            float cx = bx - ax;
+            float cy = by - ay;
+            float cz = bz - az;
             float cl = (float)Math.sqrt((double)(cx * cx + cy * cy + cz * cz));
             this.ecl = cl;
             if (cl < 1.0E-6F) {
@@ -769,9 +879,9 @@ public final class WingMembrane {
                 float ux = cx / cl;
                 float uy = cy / cl;
                 float uz = cz / cl;
-                float wx = rx - this.px[p];
-                float wy = ry - this.py[p];
-                float wz = rz - this.pz[p];
+                float wx = rx - ax;
+                float wy = ry - ay;
+                float wz = rz - az;
                 float dot = wx * ux + wy * uy + wz * uz;
                 wx -= ux * dot;
                 wy -= uy * dot;
@@ -785,6 +895,14 @@ public final class WingMembrane {
                     this.efz = wz / wl;
                 }
             }
+        }
+
+        /** Point at t along the last edge given to edgeFrameAt and d edge lengths across it. */
+        private float edgePointAt(float t, float d, int axis) {
+            float a = axis == 0 ? this.eax : (axis == 1 ? this.eay : this.eaz);
+            float b = axis == 0 ? this.ebx : (axis == 1 ? this.eby : this.ebz);
+            float n = axis == 0 ? this.efx : (axis == 1 ? this.efy : this.efz);
+            return a + (b - a) * t + d * this.ecl * n;
         }
 
         private float edgePoint(int p, int q, float t, float d, int axis) {

@@ -33,17 +33,24 @@ The header of `cannibal_build.py` describes what is removed and added.
   units, pinned on the front of the snout and the eye.
 - The neck (pictures 9-11: the profile drawing, the dark render in the cave, the painting with the flying
   Cannibal) is built by `neck_boxes` and `neck_spikes`: `neck_profile` gives its half width, bottom and top
-  along z, everything else (scale plates, crest, fringe, hooks) is placed on that surface. The game bends the
-  neck bones' cubes smoothly by their z (`SpineSkin`), so every neck piece is put on the bone (`Neck4`, `Neck2`,
-  `Neck`) whose stretch of z holds it.
+  along z, everything else (scale plates, crest, mane, fringe, hooks) is placed on that surface. The game bends
+  the neck bones' cubes smoothly by their z (`SpineSkin`), so every neck piece is put on the bone (`Neck4`,
+  `Neck2`, `Neck`) whose stretch of z holds it.
+- The spiked club at the end of the tail (the concept art of him flying) is the centre-line horn `T` in `HORNS`
+  (built once, `center=True`) with the spikes of `tail_spikes` around it, all on the last tail bone `Tail5`.
+  Behind z 198 that bone is not blended with the one before it, so the club swings rigidly with the tail tip.
 - The head is a loft over reference image 4: `head_section(z)` and `jaw_section(z)` give each slice's widths,
   heights and bevels (tables in model units, from the picture's outline), and `head_boxes` stacks boxes on them
   segment by segment, then adds the brow, cheeks, jowls and nostrils. Each layer's ends are shifted a little in
   z so no two box faces share a plane. The cheek hooks (`C`) and the curled horns behind the head (`U`, `L`) in
   `HORNS` are traced on the same picture and lifted with `refmap.py`. The curled horns lie along the neck, so
   they are put on the neck bone `Neck4` and bend with it.
+- The wings' outline is cut in the mod, not here: `CannibalWings.java` holds the trailing-edge profiles (deep U
+  scallops between the fingers, a wide arch on the inner panel) and how much of each finger is left bare, and
+  `DragonProfile.CANNIBAL` hands them to `WingMembrane` through `wingEdges`. Each depth is the fraction of the
+  membrane's mesh column cut away, so even a deep cut never folds the membrane over a finger.
 - The wing veins are grown on the wing's outline in membrane-texture space, `wing_planform.json`. To remake it
-  after a change to the wings, dump the rest pose with the mod's own code (`tools/preview/PoseDump.java`; from
+  after a change to the wings (`CannibalWings` included), dump the rest pose with the mod's own code (`tools/preview/PoseDump.java`; from
   the mod folder after `./gradlew compileJava`, with the run classpath on `-cp`) and read the dump:
 
   ```bash

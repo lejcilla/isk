@@ -1,6 +1,7 @@
 package com.bloodwyrm.caraxes.client;
 
 import com.bloodwyrm.caraxes.DragonSizes;
+import com.bloodwyrm.caraxes.client.render.CannibalWings;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -135,7 +136,9 @@ public final class DragonProfile {
         .seat(43.4F, 1.06F)
         .flank(8.2F, 39.0F, 15.6F)
         .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F)
-        // blinks (the eye shell over the head is the only cube of 'drogon'); eyes and throat glow green in the dark
+        // the wings' outline from the art: deep scallops, the finger ends bare past the membrane, no tears
+        .wingEdges(CannibalWings.TIP_FREE, CannibalWings.OUTLINE)
+        // blinks (the eye plates are the only cubes of 'drogon'); eyes and throat glow green in the dark
         .eyes(DragonProfile.Eyes.OVERLAY)
         .glow("cannibal_glow", "drogon", "tongue", "tongue2");
     public static final DragonProfile TYRAXES = hotd("tyraxes", 0.69F, 1.69F)
@@ -213,6 +216,11 @@ public final class DragonProfile {
     public final Vector3f flankRoot = new Vector3f();
     public float[][] tailEnd = new float[0][];
     public float[] tailRadius = new float[0];
+    /** Optional trailing-edge profiles of the wing membrane (lead, rear1, rear2, inner, as (t, d) pairs like the
+     * shared ones in WingOutline); null = the shared profiles. */
+    public float[][] wingOutline;
+    /** Fraction of each wing finger left bare at the tip, poking out past the membrane (0 = none). */
+    public float wingTipFree = 0.0F;
     public DragonProfile.Eyes eyes = DragonProfile.Eyes.LIDS;
     /** Optional emissive texture drawn full-bright over {@link #glowBones} (same UV layout as {@link #texture}). */
     public ResourceLocation glowTexture;
@@ -307,6 +315,12 @@ public final class DragonProfile {
 
     private DragonProfile flank(float x, float y, float z) {
         this.s(this.flankRoot, x, y, z);
+        return this;
+    }
+
+    private DragonProfile wingEdges(float tipFree, float[][] outline) {
+        this.wingTipFree = tipFree;
+        this.wingOutline = outline;
         return this;
     }
 

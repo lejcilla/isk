@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild the Cannibal (caraxes:cannibal): his horns after the reference art, a sculpted demon head with cheek
-hooks and curled horns behind it, a thick armoured neck with a crest of spikes, a fanged grin, a near-black
-repaint with veined wings, glowing green eyes.
+hooks and curled horns behind it, a thick armoured neck with a crest of spikes and a mane, a spiked club at the
+end of the tail, a fanged grin, a near-black repaint with veined wings, glowing green eyes.
 
 usage: cannibal_build.py <orig.geo.json> <orig.png> <orig_membrane.png> <out_dir> [<map.json>]
 
@@ -50,10 +50,16 @@ What it does
     out of the back of the skull, flaring into the chest (about 15 wide and 20 deep at the shoulders); a rounded
     section of a wide and a tall box per 2-unit segment plus a keel; rows of heavy scale plates (one along each
     upper and lower edge, three staggered rows down each side, the lowest the biggest) and transverse belly plates
-    under the throat; a dense crest of dark blades down the top (tall behind the head, shorter at the shoulders),
-    a ragged fringe of dark spines along the throat, a row of pale hooked thorns along each lower side and dark
-    frill spikes behind the jaw hinge. Every piece sits on the neck bone whose stretch of z holds it, so the
-    game bends it with the neck
+    under the throat; a crest of tall dark spikes standing up along the top (tall behind the head, lower
+    mid-neck, tallest and nearly upright at its base), a mane of long thin spines lying back along each upper
+    side (two staggered rows), a ragged fringe of dark spines along the throat, a row of pale hooked thorns along
+    each lower side and dark frill spikes behind the jaw hinge. Every piece sits on the neck bone whose stretch
+    of z holds it, so the game bends it with the neck
+  * the end of the tail (horn T and tail_spikes, after the concept art of him flying): the tail swells into a
+    round club and runs out into a long point that turns up a little; around it a crown of spikes along the top
+    (the front one tall and nearly upright, the others leaning back), two under it and three splayed out on each
+    side. All on the last tail bone (Tail5), so it swings with the tail. The tail's last box and its two flat fin
+    planes are shortened (fix_original) so they end inside the club and where it begins
   * spikes on the head: a row of brow blades along each brow, rooted on the new head's upper bevel; a mohawk
     crest traced blade by blade from reference image 4 on the bony keel along the top of the head (pale and
     leaning forward over the snout, tall dark blades up to ~9 units behind the eyes); a beard under the jaw.
@@ -65,7 +71,10 @@ What it does
   * the wing membranes (paint_membrane): near-black skin with a network of veins grown by space colonization on
     the wing's own outline (wing_planform.json, made by wing_planform.py from a PoseDump of the rest pose). Veins
     start at the wrist, along the finger bones and at the body, branch and thin out toward the trailing edge;
-    each is painted as a dark groove with a raised dark-red vein and a light ridge
+    each is painted as a dark groove with a raised dark-red vein and a light ridge. The outline itself is cut by
+    the mod (CannibalWings.java, through DragonProfile.wingEdges): deep U-shaped scallops between the fingers,
+    the finger ends bare, a wide arch on the inner panel, no tears or holes. The wing's spare strut at the hand,
+    which is no finger of the membrane, is cut to a stub (fix_original)
   * writes a glow texture (the eyes and the throat's green fire-glow) for the renderer's emissive pass
 """
 import json
@@ -242,6 +251,14 @@ HORNS = [
          model=[(5.0, 34.95, -60.75), (5.6, 32.78, -62.98), (6.0, 31.32, -65.23), (6.15, 29.98, -66.97),
                 (6.15, 28.74, -67.97), (6.05, 27.57, -68.21), (5.95, 26.88, -68.36)],
          wu=[(0.0, 3.3), (0.2, 3.1), (0.45, 2.8), (0.65, 2.45), (0.8, 1.7), (0.92, 0.8), (1.0, 0.15)]),
+    # the end of the tail (the concept art of him flying): the tail swells into a club and runs out into a long
+    # point that turns up a little, ringed with spikes (tail_spikes). It lies on the centre line, so it is built
+    # once (center). The tail's last box ends inside its widest part (fix_original)
+    dict(name='T', bone='Tail5', ramp='spike', rolls=(0, 30, 60), rho=4, seg=1.1, flare=0, center=True,
+         root=(0.0, 35.15, 196.0),
+         model=[(0.0, 35.15, 196.0), (0.0, 35.3, 202.0), (0.0, 35.6, 208.0), (0.0, 36.2, 213.0), (0.0, 37.0, 217.5),
+                (0.0, 38.0, 221.5)],
+         wu=[(0.0, 4.1), (0.2, 5.6), (0.38, 6.2), (0.55, 5.2), (0.72, 3.4), (0.88, 1.6), (1.0, 0.15)]),
 ]
 
 # Spikes: (bone, root (x, y, z) left side, direction (dx, dy, dz) unnormalised, length, root width, ramp, curve)
@@ -306,6 +323,7 @@ def build_spike_table():
         add_spike_row('jaw', [(s['yb'] + 0.3, z)], [L], [0.62], [180 - 30], 14, 'spike', curve=-16,
                       x=min(1.7 if z < -71.4 else 2.5, 0.8 * s['bw']))
     neck_spikes()
+    tail_spikes()
 
 
 def add_spike(bone, root, d, L, W, ramp, curve, blade=0.0, lite=False):
@@ -317,31 +335,47 @@ def add_spike(bone, root, d, L, W, ramp, curve, blade=0.0, lite=False):
 
 def neck_spikes():
     """The neck's spikes, rooted on the new neck (neck_profile):
-    crest   (pictures 9, 10) a dense crest of dark blades down the top of the neck, carrying on from the head's
-            mohawk: tall behind the head, shorter toward the shoulders; a middle row on the keel and a lower row on
-            each side of it, the side rows alternating near and far from the middle
+    crest   (pictures 9, 10 and the neck render) a crest of tall dark spikes standing up along the top of the neck,
+            carrying on from the head's mohawk: tall behind the head, lower along the middle of the neck and
+            tallest at its base, where they stand nearly upright; spaced so each reads as a spike of its own
+    mane    (the neck render) a mane of long thin spines lying back along each upper side of the neck: a row along
+            the upper edge plates and a row down the side, staggered
     fringe  (pictures 9, 10) a ragged fringe of dark spines hanging down and back along the throat, from behind
             the jaw to the chest: a middle row and a row along each side of the throat
     hooks   (picture 9) a row of pale hooked thorns along each lower side of the neck, pointing out and back with
             the tip curling toward the tail, larger toward the shoulders; they start well behind the jaw hinge
     frill   dark spikes behind the jaw hinge, out, down and back, on the lower edge plates"""
+    crest_len = _table([(0.0, 8.0), (0.25, 7.0), (0.5, 6.3), (0.75, 7.8), (1.0, 9.8)])
     k = 0
     z = -60.2
-    while z < -14.0:
+    while z < -13.5:
         hw, yb, yt = neck_profile(z)
         f = (z + 60.2) / 46.2                       # 0 behind the head, 1 at the shoulders
-        bone = neck_bone(z)
-        L = 8.2 - 4.4 * f ** 0.8 + 0.6 * math.sin(k * 2.1)
-        a = math.radians(36 + 12 * f)
-        add_spike(bone, (0.0, yt + 0.25, z), (0.0, math.cos(a), math.sin(a)), L, 1.6 - 0.2 * f, 'spike', 22, 0.6)
-        zs = z + 0.95
-        hs, _, ts = neck_profile(zs)
-        xs = (0.3 if k % 2 else 0.47) * hs
-        a, sp = math.radians(42 + 6 * f), math.radians(20 if k % 2 else 30)
-        add_spike(neck_bone(zs), (xs, ts - 0.25, zs),
-                  (math.sin(sp) * math.cos(a), math.cos(sp) * math.cos(a), math.sin(a)),
-                  L * (0.6 if k % 2 else 0.45), 0.95 - 0.1 * f, 'spike', 18, 0.6, lite=True)
-        z += 1.9
+        L = crest_len(f) + (0.45 if k % 2 else -0.35)
+        a = math.radians(26 - 9 * f)                # from upright, toward the tail
+        add_spike(neck_bone(z), (0.0, yt + 0.25, z), (0.0, math.cos(a), math.sin(a)), L, 1.9 + 0.25 * f, 'spike',
+                  14, 0.6)
+        z += 2.3
+        k += 1
+    # the mane: spines about 35 degrees off the skin, pointing back and a little down, bending further back
+    back = np.array([0.0, 0.0, 1.0])
+    k = 0
+    z = -57.8
+    while z < -15.0:
+        f = (z + 57.8) / 42.8
+        hw, yb, yt = neck_section(z)
+        pc, pa, n = neck_notch(hw, yb, yt, upper=True)
+        p = pc + (pa - pc) * (0.35 if k % 2 else 0.6) + n * 0.35
+        d = 0.58 * np.array([n[0], n[1], 0.0]) + 0.8 * back - np.array([0.0, 0.12, 0.0])
+        add_spike(neck_bone(z), (p[0], p[1], z), d, 6.4 + 1.8 * f + (0.6 if k % 2 else 0.0), 0.95 + 0.15 * f,
+                  'spike', 12, 0.6, lite=True)
+        zs = z + 1.0
+        hs, bs, ts = neck_section(zs)
+        H = ts - bs
+        d = 0.52 * np.array([1.0, 0.2, 0.0]) + 0.82 * back - np.array([0.0, 0.2, 0.0])
+        add_spike(neck_bone(zs), (hs + 0.3, ts - (0.32 if k % 2 else 0.42) * H, zs), d,
+                  5.0 + 1.6 * f + (0.5 if k % 2 else 0.0), 0.85 + 0.15 * f, 'spike', 12, 0.6, lite=True)
+        z += 2.0
         k += 1
     k = 0
     z = -59.6
@@ -370,6 +404,38 @@ def neck_spikes():
         pc, pa, n = neck_notch(hw, yb, yt, upper=False)
         p = (pc + pa) / 2 + n * 0.3
         add_spike(neck_bone(z), (p[0], p[1], z), (0.75, -0.5, 0.42), L, 0.7, 'spike', -20, lite=True)
+
+
+def tail_spikes():
+    """The spikes around the club at the end of the tail (horn T; the concept art of him flying): a crown along its
+    top, the front one standing tall and nearly upright, the ones behind it lower and leaning back more and more;
+    two pointing down and back under it; three on each side splayed out and back, so it reads as a fan of points
+    from the side and from above. club(z): the club's axis height and radius at z."""
+    spec = next(h for h in HORNS if h['name'] == 'T')
+    P = np.array(spec['model'])
+    zs, ys = P[:, 2], P[:, 1]
+    span = zs[-1] - zs[0]
+
+    def club(z):
+        t = (z - zs[0]) / span
+        w = float(np.interp(t, [a for a, _ in spec['wu']], [b for _, b in spec['wu']]))
+        return float(np.interp(z, zs, ys)), w / 2
+
+    for z, L, W, lean in ((199.5, 8.4, 1.7, 10), (203.4, 5.8, 1.55, 28), (207.0, 6.6, 1.6, 38),
+                          (210.6, 5.6, 1.45, 48), (214.2, 4.2, 1.2, 56)):
+        y, r = club(z)
+        a = math.radians(lean)
+        add_spike('Tail5', (0.0, y + r - 0.35, z), (0.0, math.cos(a), math.sin(a)), L, W, 'spike', 10, 0.5)
+    for z, L, W, ang in ((207.6, 6.0, 1.55, 46), (212.8, 4.4, 1.25, 56)):
+        y, r = club(z)
+        a = math.radians(ang)
+        add_spike('Tail5', (0.0, y - r + 0.35, z), (0.0, -math.cos(a), math.sin(a)), L, W, 'spike', -12, 0.5)
+    for z, L, W, elev, d in ((201.8, 5.4, 1.45, 15, (0.85, 0.25, 0.45)), (206.4, 6.2, 1.5, -10, (0.8, -0.1, 0.6)),
+                             (211.0, 5.0, 1.3, 20, (0.65, 0.3, 0.7))):
+        y, r = club(z)
+        e = math.radians(elev)
+        add_spike('Tail5', ((r - 0.35) * math.cos(e), y + (r - 0.35) * math.sin(e), z), d, L, W, 'spike', 10,
+                  0.5)
 
 
 def build_horn(spec, side):
@@ -1578,7 +1644,8 @@ def paint_membrane(plan, N, seed=3):
     SS = 4
     big = N * SS
     mimg = Image.new('L', (big, big), 0)
-    ImageDraw.Draw(mimg).polygon([(u * big, v * big) for u, v in plan['outline']], fill=255)
+    for loop in plan['outline']:                    # the hand's panels and the inner panel
+        ImageDraw.Draw(mimg).polygon([(u * big, v * big) for u, v in loop], fill=255)
     mask = np.asarray(mimg.resize((N, N), Image.BOX)) > 127
     Wr = np.array(plan['wrist']) * N
     fingers = [np.array(t) * N for t in plan['fingers']]
@@ -1690,6 +1757,11 @@ def paint_membrane(plan, N, seed=3):
     return Image.fromarray(np.round(out).astype(np.uint8), 'RGBA')
 
 
+STRUT_STUB = 4.0                         # length left of the wing's spare strut (fix_original)
+TAIL5_LEN = 27.5                         # length left of the tail's last box: it ends inside the club (fix_original)
+TAIL5_FIN = 18.3                         # length left of the tail's last fin planes: they end where the club begins
+
+
 def fix_original(by):
     """Faces of the original model that lie in one plane and would flicker (z-fight) in game."""
     # the tongue is modelled curled up 1-2 units above the floor of the jaw with its forked tip out past the snout:
@@ -1715,6 +1787,36 @@ def fix_original(by):
     # dorsal fin planes on the spine that overlap where body parts meet: move one of each pair off the centre line
     by['Tail']['cubes'][1]['origin'][0] += 0.04
     by['drogon3']['cubes'][1]['origin'][0] -= 0.04
+    # the wing's spare strut (wing10 cube 0, from the hand back toward the body) is no finger of the membrane; the
+    # Cannibal's deep inner scallop (CannibalWings) would leave it sticking out bare into the air, and the art has
+    # four fingers. Cut it to a stub at the hand. It stays cube 0 with its turn, which WingFold reads as the
+    # folding reference
+    # the tail's last box ends inside the club at the tip (horn T): its square end would show through the club's
+    # round sides where they narrow toward the point
+    c = by['Tail5']['cubes'][0]
+    assert c['size'][2] == 35
+    c['size'][2] = TAIL5_LEN
+    for face, i in (('east', 0), ('west', 0), ('up', 1), ('down', 1)):
+        u = c['uv'][face]['uv_size']
+        u[i] = math.copysign(TAIL5_LEN, u[i])
+    # its two fin planes (the flat fringe of spikes cut out of the texture, a fan widening to the tip) end where the
+    # club begins: their square cut-out spikes would stick out all over it. The front of each plane keeps its strip
+    # of the texture, shortened in proportion
+    for c in by['Tail5']['cubes'][1:3]:
+        assert c['size'][1] == 0 and c['size'][2] == 46
+        f = TAIL5_FIN / c['size'][2]
+        for face, i in (('east', 0), ('west', 0), ('up', 1), ('down', 1)):
+            c['uv'][face]['uv_size'][i] *= f
+        c['size'][2] = TAIL5_FIN
+    for side, s in (('left', 1), ('right', -1)):
+        c = by[side + 'wing10']['cubes'][0]
+        assert c['size'][0] == 98 and abs(c['rotation'][1]) == 100
+        if s < 0:                       # mirrored: the hand end is at origin + size
+            c['origin'][0] += c['size'][0] - STRUT_STUB
+        for face in ('north', 'south', 'up', 'down'):      # the long faces: same texture start, shorter strip
+            u = c['uv'][face]['uv_size']
+            u[0] = math.copysign(STRUT_STUB, u[0])
+        c['size'][0] = STRUT_STUB
 
 
 # ======================================================================== main
@@ -1742,6 +1844,8 @@ def main():
     new += eye_boxes()
     for side in (1, -1):
         for spec in HORNS:
+            if spec.get('center') and side < 0:
+                continue                        # on the centre line: one is enough
             for c in build_horn(spec, side):
                 new.append((spec['bone'], c))
                 hmap.append((spec['name'], side))
@@ -1792,7 +1896,7 @@ def main():
     if mout:
         json.dump(hmap, open(mout, 'w'))
     total = sum(len(b.get('cubes', [])) for b in bones)
-    print(f'removed {removed} old boxes, added {len(new)} ({len(HORNS) * 2} horns, {k} spikes); total {total} boxes; '
+    print(f'removed {removed} old boxes, added {len(new)} ({sum(1 if h.get("center") else 2 for h in HORNS)} horns, {k} spikes); total {total} boxes; '
           f'texture rows used up to y={packer.y + packer.row}')
 
 
