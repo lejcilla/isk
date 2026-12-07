@@ -303,15 +303,18 @@ def add_spike_traced(bone, base_px, tip_px, w, x, ramp, curve=12.0, splay=0.0, s
                        mirror=abs(x) > 1e-6, blade=blade))
 
 
+NOSE_THORNS = [(-79.75, 1.1, 0.6), (-78.65, 1.45, 0.68), (-77.5, 1.8, 0.76), (-76.3, 2.15, 0.85), (-75.1, 2.5, 0.93),
+               (-73.95, 2.85, 1.02)]        # (z, length, root width) from the tip of the nose back
+NOSE_THORN_LEAN = -8.0                      # degrees from upright toward the tail (a hair forward: square to the sloping nose)
+NOSE_THORN_CURL = 62.0                      # how far the tip curls further back
+
+
 def build_spike_table():
     SPIKES.clear()
     # --- head crest, traced spike by spike from picture 4: a mohawk of tall dark blades rising off a bony keel
     # behind the brow (tips up to ~9 units over the skull), shorter blades on the snout leaning forward.
     # Middle row on the keel's ridge, the in-between blades on the keel's flanks (mirrored, splayed out).
     for base, tip, w, xx, ramp in (
-            ((302, 452), (262, 428), 0.62, 0.95, 'pale'),     # snout: forward-pointing
-            ((306, 448), (276, 358), 0.74, 0.0, 'pale'),
-            ((336, 440), (332, 368), 0.68, 1.15, 'pale'),
             ((365, 425), (352, 327), 0.86, 0.0, 'spike'),     # behind the brow: tall, leaning back more and more
             ((405, 416), (405, 300), 0.82, 1.3, 'spike'),
             ((430, 405), (422, 267), 0.98, 0.0, 'spike'),
@@ -321,6 +324,12 @@ def build_spike_table():
             ((530, 366), (535, 185), 1.14, 0.0, 'spike'),
             ((570, 356), (600, 200), 1.08, 1.45, 'spike')):
         add_spike_traced('drogon2', base, tip, w * 1.35, xx, ramp, curve=12, splay=14 if xx > 0.5 else 0)
+    # --- nose thorns (in place of the tall blades the snout had): a row of small hooked thorns along the ridge of
+    # the nose, leaning back and curling toward the brow, growing from the tip of the nose to the crest
+    for z, L, W in NOSE_THORNS:
+        a = math.radians(NOSE_THORN_LEAN)
+        add_spike('drogon2', (0.0, crest_top(z) - 0.3, z), (0.0, math.cos(a), math.sin(a)), L, W, 'spike',
+                  NOSE_THORN_CURL, 0.6)
     # --- brow blades (picture 1): a row of small blades along each brow ridge, from the bridge of the nose
     # back to the great horn, growing toward it and pointing the same way (up, back and out); rooted on the top of
     # the brow (the head's upper bevel)
@@ -1021,8 +1030,8 @@ def tooth_boxes(bone, root, d0, d1, L, W, th, nseg=3):
 
 
 # Teeth (after the Whispering / Screaming Death: a mouth full of rows of needles). Outer rows along the lips: the
-# upper teeth hang down the outside of the lower jaw's tooth band, the lower ones rise up the outside of the upper
-# jaw's, interleaved, so the closed mouth shows a dense grin; each curves back toward the throat at the tip. Inner
+# upper teeth hang just inside the lips, the lower ones rise just inside them, interleaved; with the mouth shut each
+# row lies inside the other jaw (no teeth show), open they make a dense grin. Each curves back toward the throat. Inner
 # rows: two more rows on each jaw inside the lips, raked back and in, shorter further in; with the mouth shut they
 # lie inside the other jaw, open they fill it. Around the gullet at the back of the mouth a ring of teeth points in
 # and forward. Each row as (z, length) along the jaw, left side.
@@ -1034,24 +1043,28 @@ TEETH_LOW = [(-79.6, 1.3), (-78.7, 0.95), (-77.7, 1.3), (-76.75, 1.0), (-75.8, 1
 TEETH_IN = [  # (bone, inset from the lip edge, z from, z to, count, length from, length to)
     ('drogon2', 0.6, -78.0, -66.0, 11, 1.2, 0.9), ('drogon2', 1.2, -75.6, -66.4, 9, 1.0, 0.75),
     ('jaw', 0.6, -78.4, -66.3, 11, 1.1, 0.85), ('jaw', 1.2, -75.9, -66.7, 9, 0.95, 0.7)]
+TOOTH_INSET = 0.1                               # how far inside the lips the outer rows stand
 GULLET = (0.0, 30.95, -65.7, 2.65, 1.85, 12)    # centre x, y, z (the throat's front), radii, teeth around it
 
 
 def fang_boxes(side):
     """Every tooth of one side (+1 left, -1 right): (bone, box). See TEETH_UP."""
     out = []
+
+    def x_out(z, W):
+        # outer face of an outer-row tooth: inside both jaws' lips, so with the mouth shut it lies in the other jaw
+        return min(band_width(jaw_section, z, W), band_width(head_section, z, W)) - TOOTH_INSET
+
     for z, L in TEETH_UP:
         W = 0.34 + 0.12 * L / 2.1
         th = max(0.26, 0.42 * W)
-        x_in = band_width(jaw_section, z, W) - 0.05
-        out += tooth_boxes('drogon2', (side * (x_in + th / 2), LIP_UP, z), (side * 0.07, -1, 0), (side * 0.1, -1, 0.32),
-                           L, W, th)
+        out += tooth_boxes('drogon2', (side * (x_out(z, W) - th / 2), LIP_UP, z), (-side * 0.02, -1, 0),
+                           (-side * 0.04, -1, 0.32), L, W, th)
     for z, L in TEETH_LOW:
         W = 0.32 + 0.12 * L / 1.3
         th = max(0.26, 0.42 * W)
-        x_in = band_width(head_section, z, W) - 0.07
-        out += tooth_boxes('jaw', (side * (x_in + th / 2), LIP_LOW, z), (side * 0.07, 1, 0), (side * 0.1, 1, 0.3),
-                           L, W, th)
+        out += tooth_boxes('jaw', (side * (x_out(z, W) - th / 2), LIP_LOW, z), (-side * 0.02, 1, 0),
+                           (-side * 0.04, 1, 0.3), L, W, th)
     for bone, inset, za, zb, n, La, Lb in TEETH_IN:
         sec, sgn, lip = (head_section, -1, LIP_UP) if bone == 'drogon2' else (jaw_section, 1, LIP_LOW)
         for k in range(n):
