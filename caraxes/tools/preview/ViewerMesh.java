@@ -4,6 +4,7 @@ import com.bloodwyrm.caraxes.client.model.BedrockModel;
 import com.bloodwyrm.caraxes.client.model.BedrockModelLoader;
 import com.bloodwyrm.caraxes.client.model.ModelBone;
 import com.bloodwyrm.caraxes.client.model.ModelCube;
+import com.bloodwyrm.caraxes.client.model.ModelMesh;
 import com.bloodwyrm.caraxes.client.render.WingMembrane;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -158,6 +159,19 @@ public final class ViewerMesh {
                             skin.add(new int[]{own, 0, 0, 0, 0});
                         }
                     }
+                }
+            }
+        }
+        // free meshes (poly_mesh: smooth horns): corners as they are, blended by their z like the cube corners
+        for (ModelMesh mesh : bone.meshes) {
+            if (mesh.hidden) continue;
+            for (int k : mesh.faces) {
+                verts.add(new float[]{mesh.x[k], mesh.y[k], mesh.z[k], mesh.u[k], mesh.v[k]});
+                if (seg != null) {
+                    seg.weights(mesh.z[k] * 16.0F, wt);
+                    skin.add(new int[]{own, pb, nb, Math.round(wt[0] * 255.0F), Math.round(wt[1] * 255.0F)});
+                } else {
+                    skin.add(new int[]{own, 0, 0, 0, 0});
                 }
             }
         }
