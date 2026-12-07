@@ -73,17 +73,20 @@ The header of `cannibal_build.py` describes what is removed and added.
   scallops between the fingers, a wide arch on the inner panel) and how much of each finger is left bare, and
   `DragonProfile.CANNIBAL` hands them to `WingMembrane` through `wingEdges`. Each depth is the fraction of the
   membrane's mesh column cut away, so even a deep cut never folds the membrane over a finger.
-- The torso (`torso_boxes`) replaces the old two plain boxes (the chest `drogon3` and the hips `Lowerbody`): a
-  rounded loft along z, `TORSO_TOP`, `TORSO_BOT` and `TORSO_W` giving the back, the belly line and the half width
-  (a barrel chest wider than the neck and deepest under the shoulders, the belly rising toward the hips, a gentle
-  rise over the withers and a taper into the tail). `torso_section` turns those into a rounded rectangle and
-  `torso_strips` into its strips (back, belly, side band, two chords round each corner); each strip of a segment
-  is one box running straight from where the strip lies at the segment's front to where it lies at its back, so
-  the surface runs on from segment to segment without steps. The chest segments are on `drogon3`, the hips' on
-  `Lowerbody`, overlapping by `TORSO_LAP` at `TORSO_JOINT`. Everywhere along the flank the torso is wider than the
-  line where the wing membrane meets it (`WingMembrane`: from the humerus to `DragonProfile.CANNIBAL.flank`), so
-  the membrane runs into the body's side with no gap. The back over the saddle is higher than the old box's top,
-  so `DragonProfile.CANNIBAL.seat` is raised by the same amount, and the dorsal fin planes are lifted onto it.
+- The torso (`torso_boxes`) replaces the old two plain boxes (the chest `drogon3` and the hips `Lowerbody`). It is
+  blocky, Minecraft style: built of square blocks (`TORSO_VOX`, 2 x 2 x 2.2 units) like pixel art in three
+  dimensions, so its outline steps instead of running smooth. `TORSO_TOP`, `TORSO_BOT` and `TORSO_W` give the
+  smooth shape it follows along z (a massive barrel chest, widest and deepest under the shoulders, a keel, a waist
+  behind the ribs, the haunches swelling again over the thighs, a taper into the tail; the back high over the
+  withers, the belly rising toward the hips), `torso_halfwidth` its section (flatter over the back than under the
+  belly, `TORSO_ROUND`); `torso_grid` fills a block wherever that shape holds its centre, and `torso_boxes` merges
+  the blocks into as few boxes as it can (runs of slices with the same width, rows with the same run). The chest's
+  slices are on `drogon3`, the hips' on `Lowerbody` (split at `TORSO_JOINT`), and a filler on the hips reaches
+  `TORSO_LAP` into the chest, just inside the surface, so no gap opens when the body bends. Everywhere along the
+  flank the torso is wider than the line where the wing membrane meets it (`WingMembrane`: from the humerus to
+  `DragonProfile.CANNIBAL.flank`), so the membrane runs into the body's side with no gap. The back over the saddle
+  is higher than the old box's top, so `DragonProfile.CANNIBAL.seat` is raised by the same amount (`torso_top`),
+  and the dorsal fin planes are lifted onto it. Make `TORSO_VOX` bigger for chunkier steps, smaller for finer ones.
 - He is dark charcoal all over but for his horns: plain, no painted scales and no bands, a shade darker on faces
   turned up and a shade lighter on faces turned down (`skin_colour`: `DORSAL`, `COAL`, `BELLY`). Besides the horns
   the only colours are his green eyes, his green fire, the ivory teeth and the pink inside of his mouth. The horns

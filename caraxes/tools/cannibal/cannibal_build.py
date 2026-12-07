@@ -32,11 +32,11 @@ What it does
   * the eye (eye_boxes): a thin plate on the eye bone (drogon) in the socket, painted Minecraft style as a few big
     square pixels of green with a black slit pupil (EYE_LAYOUT; everything else on it cut out), glowing; the game
     hides that bone to blink, so the socket shows
-  * a new torso (torso_boxes) in place of the old chest and hip boxes (drogon3 0, Lowerbody 0): a rounded loft,
-    a barrel chest deepest under the shoulders and wider than the neck, the belly rising toward the hips, a gentle
-    rise over the withers, a taper into the tail; each strip of each segment a box tilted to run from where the
-    strip lies at the segment's front to where it lies at its back, so the surface has no steps. It is wider than
-    the line where the wing membrane meets the flank, so there is no gap between wing and body
+  * a new torso (torso_boxes) in place of the old chest and hip boxes (drogon3 0, Lowerbody 0): blocky, Minecraft
+    style, built of square blocks (TORSO_VOX) so its outline steps like pixel art; a massive barrel chest deepest
+    and widest under the shoulders, a keel, a waist behind the ribs, haunches swelling over the thighs, a taper
+    into the tail, the back high over the withers. It is wider than the line where the wing membrane meets the
+    flank, so there is no gap between wing and body
   * horns (HORNS). H and H2 traced on the HOTD still (reference picture 1, see ref1map.py: a camera fitted to
     the head, each traced horn lifted onto a plane rising toward the tail, the picture's two horns averaged into
     one symmetric pair); C, U and L traced on the side render (reference image 4, see refmap.py):
@@ -1330,104 +1330,121 @@ def neck_boxes(rng):
 # The old torso was two plain boxes (drogon3 0: the chest, Lowerbody 0: the hips), narrower than the neck at the
 # shoulders, and the hips narrower than the line where the wing membrane meets the flank (WingMembrane: from the
 # inner end of the humerus to DragonProfile.flankRoot, x 8.2), so the ground showed between wing and body. The new
-# one is a rounded loft like the head's: a barrel chest, deepest under the shoulders and wider than the neck, the
-# belly line rising toward the hips (the chest hangs lower than the waist), a gentle rise over the withers and a
-# taper into the tail; everywhere along the flank it is wider than the membrane's root line, so the membrane runs
-# into the body's side.
-TORSO_EDGES = [-17.6, -16.2, -14.6, -12.8, -10.6, -8.0, -5.2, -2.2, 1.0, 4.2, 7.4, 10.4, 13.2, 16.0, 19.0, 22.0,
-               25.0, 28.0, 30.8, 33.4, 36.0]
-TORSO_JOINT = 13.2           # chest (drogon3) in front, hips (Lowerbody) behind; the two overlap TORSO_LAP each way
-TORSO_LAP = 1.0
-TORSO_TOP = _table([(-17.6, 35.0), (-16.2, 38.6), (-14.6, 41.0), (-12.8, 42.6), (-10.6, 43.4), (-7.0, 43.7),
-                    (-2.0, 43.6), (4.0, 43.3), (10.0, 43.0), (16.0, 42.7), (22.0, 42.3), (27.0, 41.6),
-                    (31.0, 41.0), (36.0, 40.6)])
-TORSO_BOT = _table([(-17.6, 23.5), (-16.2, 19.8), (-14.6, 17.2), (-12.8, 15.8), (-10.0, 14.9), (-5.0, 14.4),
-                    (0.0, 14.8), (5.0, 16.0), (10.0, 18.3), (15.0, 21.0), (20.0, 23.2), (25.0, 24.6),
-                    (30.0, 27.0), (36.0, 30.0)])
-TORSO_W = _table([(-17.6, 6.6), (-16.2, 8.8), (-14.6, 10.4), (-12.8, 11.4), (-10.0, 12.1), (-5.0, 12.6),
-                  (0.0, 12.7), (5.0, 12.4), (10.0, 11.5), (15.0, 10.5), (20.0, 10.0), (25.0, 9.7), (30.0, 8.4),
-                  (36.0, 6.2)])
+# one is blocky, Minecraft style: built of square blocks (TORSO_VOX) like pixel art in three dimensions, so its
+# outline steps instead of running smooth. Its shape: a massive barrel chest, deepest and widest under the
+# shoulders, a keel hanging below it, a waist behind the ribs, the haunches swelling again over the thighs and a
+# taper into the tail; the back is high over the withers and drops toward the tail, the belly rises toward the
+# hips. Everywhere along the flank it is wider than the membrane's root line, so the membrane runs into the body.
+TORSO_VOX = (2.0, 2.0, 2.2)  # one block of the torso: across (x), up (y), along (z)
+TORSO_Y0 = 12.0              # bottom of the lowest row of blocks
+TORSO_Z0 = -17.6             # front of the first slice (inside the neck's root)
+TORSO_SLICES = 25            # slices of TORSO_VOX[2] along z: to 37.4, inside the root of the tail
+TORSO_MIN_HW = 6.0           # rows narrower than this are left out (the tail root is 5 wide a side)
+TORSO_JOINT = 13.2           # chest (drogon3) in front, hips (Lowerbody) behind: a slice boundary
+TORSO_LAP = 1.0              # how far the hips' filler reaches into the chest (so bending shows no gap)
+TORSO_FILL_IN = 0.15         # how far that filler sits inside the surface
+TORSO_TOP = _table([(-17.6, 36.0), (-15.0, 41.0), (-12.0, 43.2), (-8.0, 44.2), (-2.0, 44.3), (4.0, 43.9),
+                    (10.0, 43.4), (16.0, 43.0), (22.0, 42.6), (28.0, 41.8), (32.0, 41.2), (37.4, 40.8)])
+TORSO_BOT = _table([(-17.6, 24.0), (-16.0, 19.0), (-14.0, 16.0), (-12.0, 14.4), (-8.0, 13.4), (-4.0, 13.2),
+                    (0.0, 13.6), (4.0, 14.8), (8.0, 16.8), (12.0, 19.2), (16.0, 21.2), (20.0, 22.6),
+                    (24.0, 23.6), (28.0, 25.2), (32.0, 27.4), (37.4, 30.4)])
+TORSO_W = _table([(-17.6, 8.0), (-16.0, 10.4), (-14.0, 12.4), (-12.0, 13.8), (-9.0, 14.8), (-5.0, 15.3),
+                  (-1.0, 15.1), (3.0, 14.5), (7.0, 13.4), (11.0, 12.2), (14.0, 11.6), (17.0, 11.6),
+                  (21.0, 12.2), (25.0, 12.4), (29.0, 11.2), (33.0, 9.0), (37.4, 6.8)])
+TORSO_ROUND = (3.2, 2.3)     # how square the section is above / below its widest height (higher: squarer)
 TORSO_SEAT_Z = 1.06          # where the rider sits (DragonProfile.CANNIBAL.seat)
-TORSO_OVERLAP = 0.2          # how much wider each strip's box is than the strip
 
 
-def torso_section(z):
-    """The torso's cross-section at z: a rounded rectangle, flat on top (the back) and underneath (the belly),
-    straight down the side around the widest height ym, the corners quarter ellipses."""
-    hw, yt, yb = TORSO_W(z), TORSO_TOP(z), TORSO_BOT(z)
-    H = yt - yb
-    ym = yb + 0.46 * H
-    hs = 0.14 * H
-    return dict(hw=hw, yt=yt, yb=yb, ym=ym, yu=ym + hs, yl=ym - hs, tw=0.52 * hw, bw=0.42 * hw)
+def torso_halfwidth(z, y):
+    """Half width of the smooth torso at (z, y): TORSO_TOP, TORSO_BOT and TORSO_W along z; across, a superellipse
+    round the widest height (a little below the middle), flatter over the back than under the belly."""
+    yt, yb, hw = TORSO_TOP(z), TORSO_BOT(z), TORSO_W(z)
+    if y > yt or y < yb:
+        return 0.0
+    ym = yb + 0.46 * (yt - yb)
+    t, p = ((y - ym) / (yt - ym), TORSO_ROUND[0]) if y >= ym else ((ym - y) / (ym - yb), TORSO_ROUND[1])
+    return hw * max(0.0, 1.0 - t ** p) ** (1.0 / p)
 
 
-def corner_arc(x0, y0, x1, y1, n):
-    """n chords along the quarter ellipse from (x0, y0) (the end of the flat top or bottom) to (x1, y1) (the end
-    of the straight side), centred on (x0, y1)."""
-    return [(x0 + (x1 - x0) * math.sin(math.pi / 2 * k / n), y1 + (y0 - y1) * math.cos(math.pi / 2 * k / n))
-            for k in range(n + 1)]
+def torso_grid():
+    """The torso in blocks: rows (y0, y1), slices (z0, z1) and per row and slice the half width (0: empty), on
+    the block grid: a block is solid where the smooth torso holds its centre, each row of a slice as wide as the
+    smooth one at its centre, rounded to whole blocks (columns centred on x = 0)."""
+    vx, vy, vz = TORSO_VOX
+    rows = [(TORSO_Y0 + vy * i, TORSO_Y0 + vy * (i + 1)) for i in range(int(round((48.0 - TORSO_Y0) / vy)))]
+    slices = [(round(TORSO_Z0 + vz * k, 4), round(TORSO_Z0 + vz * (k + 1), 4)) for k in range(TORSO_SLICES)]
+    grid = []
+    for y0, y1 in rows:
+        line = []
+        for z0, z1 in slices:
+            h = torso_halfwidth((z0 + z1) / 2, (y0 + y1) / 2)
+            h = vx / 2 + vx * round((h - vx / 2) / vx) if h >= vx / 2 else 0.0
+            line.append(h if h >= TORSO_MIN_HW else 0.0)
+        grid.append(line)
+    return rows, slices, grid
 
 
-def torso_strips(S):
-    """The outer faces of one cross-section S (left side and the middle): per strip (centre (x, y), direction
-    across the face (unit), width, inward direction (unit), depth). Strips: the back, the belly, the side band
-    (one box a side, from the middle out) and the chords round the corners, each as deep as it takes to reach the
-    corner of the boxes it covers."""
-    hw, yt, yb, ym, yu, yl, tw, bw = (S[k] for k in ('hw', 'yt', 'yb', 'ym', 'yu', 'yl', 'tw', 'bw'))
-    out = [((0.0, yt), (1.0, 0.0), 2 * tw, (0.0, -1.0), yt - ym),
-           ((0.0, yb), (1.0, 0.0), 2 * bw, (0.0, 1.0), ym - yb),
-           ((hw, (yl + yu) / 2), (0.0, 1.0), yu - yl, (-1.0, 0.0), hw - 0.2)]   # its two halves clear of each other
-    for corner, pts in ((np.array([tw, yu]), corner_arc(tw, yt, hw, yu, 2)),
-                        (np.array([bw, yl]), corner_arc(bw, yb, hw, yl, 2))):
-        for pa, pb in zip(pts, pts[1:]):
-            pa, pb = np.array(pa), np.array(pb)
-            L = float(np.linalg.norm(pb - pa))
-            d = (pb - pa) / L
-            n = np.array([-d[1], d[0]])
-            if n @ (corner - (pa + pb) / 2) < 0:
-                n = -n
-            v = corner - pa
-            out.append((tuple((pa + pb) / 2), tuple(d), L, tuple(n), abs(float(d[0] * v[1] - d[1] * v[0])) + 0.2))
-    return out
+def torso_top(z):
+    """Top of the blocky back over z (the highest solid row of the slice that holds z)."""
+    rows, slices, grid = torso_grid()
+    k = int(np.clip(math.floor((z - TORSO_Z0) / TORSO_VOX[2]), 0, len(slices) - 1))
+    return max(y1 for (y0, y1), line in zip(rows, grid) if line[k] > 0)
 
 
 def torso_boxes():
-    """Every box of the new torso: (bone, cube). The loft is cut into segments along z (TORSO_EDGES); each strip
-    of a segment (torso_strips) is one box running straight from where that strip lies at the segment's front to
-    where it lies at its back, tilted to follow the profile, so the next segment's box starts where this one ends
-    and the surface runs on without a step (only a slight crease). Each kind of box is moved CAP_STEP further
-    along its own length than the one before, so the ends never share a plane."""
-    out = []
+    """Every box of the new torso: (bone, cube), all square to the axes. Each row of blocks is cut into runs of
+    slices with the same half width (never across TORSO_JOINT); rows lying on each other with the same run make
+    one box. The boxes only touch, so no two faces that show lie in one plane. Behind the joint the hips get a
+    filler reaching TORSO_LAP into the chest, TORSO_FILL_IN inside both, which shows only when the body bends."""
+    rows, slices, grid = torso_grid()
     skin = dict(kind='skin', part='body', rho=2, rho_ns=1)
-    E = TORSO_EDGES
-    for i in range(len(E) - 1):
-        z0, z1 = E[i], E[i + 1]
-        bone = 'drogon3' if (z0 + z1) / 2 < TORSO_JOINT else 'Lowerbody'
-        ahead = TORSO_LAP if z1 == TORSO_JOINT else 0.0      # the chest runs on over the front of the hips...
-        behind = TORSO_LAP if z0 == TORSO_JOINT else 0.0     # ...and the hips (smaller there) back inside it
-        A, B = torso_strips(torso_section(z0)), torso_strips(torso_section(z1))
-        for j, (a, b) in enumerate(zip(A, B)):
-            p0 = np.array([a[0][0], a[0][1], z0])
-            p1 = np.array([b[0][0], b[0][1], z1])
-            ez = p1 - p0
-            L = float(np.linalg.norm(ez))
-            ez /= L
-            ex = np.array([a[1][0] + b[1][0], a[1][1] + b[1][1], 0.0])
-            ex -= ez * (ex @ ez)
-            ex /= np.linalg.norm(ex)
-            ey = np.cross(ez, ex)
-            inward = np.array([a[3][0] + b[3][0], a[3][1] + b[3][1], 0.0])
-            if ey @ inward > 0:                               # ey outward, and the frame right-handed
-                ex, ey = -ex, -ey
-            # a little wider than the strip, so neighbouring strips overlap along the crease between them (where
-            # the strip narrows or widens along its length the averaged width would leave hairline slits)
-            width, depth = (a[2] + b[2]) / 2 + TORSO_OVERLAP, (a[4] + b[4]) / 2
-            start, end = -behind, L + ahead
-            c = p0 + ez * ((start + end) / 2 + CAP_STEP * j) - ey * depth / 2
-            box = obox(c, np.column_stack([ex, ey, ez]), [width, depth, end - start], dict(skin))
-            out.append((bone, box))
-            if a[0][0] > 0:
-                out.append((bone, mirror_x(box)))
+    joint = min(range(len(slices) + 1), key=lambda k: abs(TORSO_Z0 + TORSO_VOX[2] * k - TORSO_JOINT))
+    runs = {}
+    for i, line in enumerate(grid):
+        k = 0
+        while k < len(slices):
+            h = line[k]
+            e = k + 1
+            while e < len(slices) and line[e] == h and e != joint:
+                e += 1
+            if h > 0:
+                runs.setdefault((k, e, h), []).append(i)
+            k = e
+    out = []
+    for (k, e, h), ris in sorted(runs.items()):
+        groups = [[ris[0]]]
+        for i in ris[1:]:
+            if i == groups[-1][-1] + 1:
+                groups[-1].append(i)
+            else:
+                groups.append([i])
+        for g in groups:
+            y0, y1 = rows[g[0]][0], rows[g[-1]][1]
+            z0, z1 = slices[k][0], slices[e - 1][1]
+            bone = 'drogon3' if k < joint else 'Lowerbody'
+            out.append((bone, obox(((0.0, (y0 + y1) / 2, (z0 + z1) / 2)), np.eye(3), [2 * h, y1 - y0, z1 - z0],
+                                   dict(skin))))
+    # the filler: per run of rows where both the chest's last slice and the hips' first are solid, as wide as the
+    # narrower of the two, TORSO_FILL_IN inside it; it reaches into the next run up or down (so no slit shows
+    # between them) only where that one is at least as wide, and stays inside the body everywhere else
+    fin = TORSO_FILL_IN
+    col = [min(line[joint - 1], line[joint]) for line in grid]
+    i = 0
+    while i < len(rows):
+        if col[i] <= 0:
+            i += 1
+            continue
+        j = i
+        while j + 1 < len(rows) and col[j + 1] == col[i]:
+            j += 1
+        below = col[i - 1] if i > 0 else 0.0
+        above = col[j + 1] if j + 1 < len(rows) else 0.0
+        y0 = rows[i][0] + (-fin if below >= col[i] else fin)
+        y1 = rows[j][1] + (fin if above >= col[i] else -fin)
+        z0, z1 = TORSO_JOINT - TORSO_LAP, TORSO_JOINT + 2 * fin
+        out.append(('Lowerbody', obox((0.0, (y0 + y1) / 2, (z0 + z1) / 2), np.eye(3),
+                                      [2 * (col[i] - fin), y1 - y0, z1 - z0], dict(skin))))
+        i = j + 1
     return out
 
 
@@ -2010,12 +2027,12 @@ def fix_original(by):
     # the dorsal fin planes stand as far out of the new, higher back (torso_boxes) as out of the old boxes' tops:
     # the chest's over the shoulders, the hips' tilted down with the back toward the tail
     fin = by['drogon3']['cubes'][1]
-    fin['origin'][1] = round(fin['origin'][1] + TORSO_TOP(0.0) - 42.75351, 4)
+    fin['origin'][1] = round(fin['origin'][1] + torso_top(0.0) - 42.75351, 4)
     fin = by['Lowerbody']['cubes'][1]
     z0, z1 = fin['origin'][2], fin['origin'][2] + fin['size'][2]
-    fin['origin'][1] = round(fin['origin'][1] + TORSO_TOP(z0) - 41.55659, 4)
+    fin['origin'][1] = round(fin['origin'][1] + torso_top(z0) - 41.55659, 4)
     fin['pivot'] = [0.0, round(fin['origin'][1], 4), round(z0, 4)]
-    fin['rotation'] = [round(-math.degrees(math.atan2(TORSO_TOP(z0) - TORSO_TOP(z1), z1 - z0)), 3), 0, 0]
+    fin['rotation'] = [round(-math.degrees(math.atan2(torso_top(z0) - torso_top(z1), z1 - z0)), 3), 0, 0]
     # the wing's spare strut (wing10 cube 0, from the hand back toward the body) is no finger of the membrane; the
     # Cannibal's deep inner scallop (CannibalWings) would leave it sticking out bare into the air, and the art has
     # four fingers. Cut it to a stub at the hand. It stays cube 0 with its turn, which WingFold reads as the
