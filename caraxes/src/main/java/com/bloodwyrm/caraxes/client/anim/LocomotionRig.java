@@ -150,7 +150,11 @@ public final class LocomotionRig {
             st.speed = RigMath.approach(st.speed, speed, dt, 0.25F);
             float turn = Math.abs(f.yawRate) * (float) (Math.PI / 180.0);
             float effective = st.speed + turn * 5.0F;
-            st.stride = 3.0F + 0.3F * Math.min(10.0F, st.speed);
+            // a big dragon (DragonProfile.gait) strides further at the same speed: fewer, longer steps, the feet
+            // lifted higher, and it lets them stray further from under it before it shuffles them
+            float k = m.profile.strideScale;
+            float heavy = m.profile.stepWeight;
+            st.stride = (3.0F + 0.3F * Math.min(10.0F, st.speed)) * k;
             float cadence = Math.min(1.9F, effective / st.stride);
             if (st.moving ? effective < 0.25F : effective > 0.45F) {
                 st.moving = !st.moving;
@@ -237,12 +241,12 @@ public final class LocomotionRig {
                             step = true;
                             dur = (1.0F - duty) / Math.max(0.3F, cadence);
                         }
-                    } else if (!anySwinging(st) && (err > (double)(lxx.front ? 1.3F : 0.8F) || Math.abs(lxx.py - gyHome) > 0.45)) {
+                    } else if (!anySwinging(st) && (err > (double)((lxx.front ? 1.3F : 0.8F) * k) || Math.abs(lxx.py - gyHome) > 0.45)) {
                         step = mostDisplaced(st, i, homeX, homeZ, f);
                         dur = lxx.front ? 0.5F : 0.42F;
                     }
 
-                    if (!step && err > (double)(lxx.front ? 4.5F : 2.4F)) {
+                    if (!step && err > (double)((lxx.front ? 4.5F : 2.4F) * k)) {
                         step = true;
                         dur = 0.3F;
                     }
@@ -253,7 +257,7 @@ public final class LocomotionRig {
                             gy = gyHome;
                         }
 
-                        float lift = (lxx.front ? 0.85F : 0.5F) + 0.06F * st.speed;
+                        float lift = ((lxx.front ? 0.85F : 0.5F) + 0.06F * st.speed) * (float)Math.pow((double)k, 0.8);
                         startSwing(lxx, lxx.px, lxx.py, lxx.pz, tx, gy, tz, dur, lift, !st.moving);
                     }
                 }
@@ -264,10 +268,11 @@ public final class LocomotionRig {
                     lxx.cz = lxx.pz;
                 } else if (lxx.swinging) {
                     float s = Math.min(1.0F, lxx.swingT);
-                    float h = RigMath.smooth(s);
+                    // a heavy foot gets over its target a little early and comes straight down onto it
+                    float h = RigMath.smooth(Math.min(1.0F, s / (1.0F - 0.05F * Math.min(2.0F, heavy - 1.0F))));
                     float v = RigMath.smooth(Math.min(1.0F, Math.max(0.0F, s * 1.5F - 0.15F)));
                     double top = Math.max(lxx.sy, lxx.ty);
-                    double arc = Math.sin(Math.PI * (double)s) * (double)lxx.lift;
+                    double arc = swingArc(s, heavy) * (double)lxx.lift;
                     lxx.cx = lxx.sx + (lxx.tx - lxx.sx) * (double)h;
                     lxx.cz = lxx.sz + (lxx.tz - lxx.sz) * (double)h;
                     double base = lxx.ty > lxx.sy
@@ -307,7 +312,7 @@ public final class LocomotionRig {
             for (int i = 0; i < 4; i++) {
                 LocomotionRig.Limb lxxx = st.limbs[i];
                 double foothold = lxxx.weight > 0.01F
-                    ? lxxx.cy - (lxxx.swinging ? Math.sin(Math.PI * (double)Math.min(1.0F, lxxx.swingT)) * (double)lxxx.lift : 0.0)
+                    ? lxxx.cy - (lxxx.swinging ? swingArc(Math.min(1.0F, lxxx.swingT), heavy) * (double)lxxx.lift : 0.0)
                     : f.y;
                 double hgt = (double)lxxx.weight * foothold + (double)(1.0F - lxxx.weight) * f.y;
                 if (lxxx.front) {
@@ -423,6 +428,13 @@ public final class LocomotionRig {
         }
     }
 
+    /** Height of a swinging foot over its path (0..1) at swing time s: a heavy foot (DragonProfile.stepWeight)
+     * goes up sooner and comes down faster, so it lands with a thump instead of easing down. */
+    private static double swingArc(float s, float heavy) {
+        double a = 1.0 / (1.0 + 0.15 * (double)Math.max(0.0F, heavy - 1.0F));
+        return Math.sin(Math.PI * Math.pow((double)Math.max(0.0F, s), a));
+    }
+
     private static void rootOf(Matrix4f base, LimbIK ik, Matrix4f out) {
         out.set(base);
         RigMath.applyChain(out, ik.chain[0].parent);
@@ -496,22 +508,36 @@ public final class LocomotionRig {
             float pace = Math.min(1.0F, st.speed / 3.0F);
             w *= 0.35F + 0.65F * pace;
             float tw = (float)((Math.PI * 2) * st.phase);
+            // DragonProfile.stepWeight: a heavy walker drops onto every footfall (phase 0, 0.25, 0.5, 0.75, just
+            // after it lands), sharply (the dip narrow, the rise slow) and in proportion to its size (poseScale, as
+            // the clips' moves are); it rolls and swings more from side to side and nods its neck deeper. A light
+            // walker (stepWeight 1) keeps the shared small bob, twice a cycle
+            float heavy = Math.max(1.0F, m.profile.stepWeight);
+            float sway = 1.0F + 0.4F * (heavy - 1.0F);
             ModelBone body = m.bone("Body3");
             if (body != null) {
-                body.posY = body.posY + w * -0.9F * (0.5F + 0.5F * (float)Math.cos((double)(2.0F * tw + 0.9F)));
-                body.rotZ = body.rotZ + w * (float)Math.toRadians(2.2 * Math.sin((double)tw));
-                body.rotY = body.rotY + w * (float)Math.toRadians(1.6 * Math.sin((double)tw + 0.4));
-                body.rotX = body.rotX + w * (float)Math.toRadians(0.8 * Math.cos(2.0 * (double)tw));
+                float drop;
+                if (heavy > 1.0F) {
+                    double dip = Math.pow(0.5 + 0.5 * Math.cos((double)(4.0F * tw - 0.75F)), 1.0 + 0.5 * (double)(heavy - 1.0F));
+                    drop = 0.9F * heavy * (float)Math.sqrt((double)Math.max(1.0F, m.profile.poseScale)) * (float)dip;
+                } else {
+                    drop = 0.9F * (0.5F + 0.5F * (float)Math.cos((double)(2.0F * tw + 0.9F)));
+                }
+
+                body.posY = body.posY - w * drop;
+                body.rotZ = body.rotZ + w * sway * (float)Math.toRadians(2.2 * Math.sin((double)tw));
+                body.rotY = body.rotY + w * sway * (float)Math.toRadians(1.6 * Math.sin((double)tw + 0.4));
+                body.rotX = body.rotX + w * heavy * (float)Math.toRadians(0.8 * Math.cos(2.0 * (double)tw));
             }
 
-            addY(m, "Neck", -w * 3.0F * (float)Math.sin((double)tw - 0.3));
-            addY(m, "Neck2", -w * 1.5F * (float)Math.sin((double)tw - 0.7));
-            addY(m, "drogon2", w * 2.8F * (float)Math.sin((double)tw - 0.5));
-            addX(m, "Neck", w * 1.2F * (float)Math.cos((double)(2.0F * tw + 0.4F)));
-            addX(m, "drogon2", -w * 1.0F * (float)Math.cos((double)(2.0F * tw + 0.4F)));
+            addY(m, "Neck", -w * sway * 3.0F * (float)Math.sin((double)tw - 0.3));
+            addY(m, "Neck2", -w * sway * 1.5F * (float)Math.sin((double)tw - 0.7));
+            addY(m, "drogon2", w * sway * 2.8F * (float)Math.sin((double)tw - 0.5));
+            addX(m, "Neck", w * heavy * 1.2F * (float)Math.cos((double)(2.0F * tw + 0.4F)));
+            addX(m, "drogon2", -w * heavy * 1.0F * (float)Math.cos((double)(2.0F * tw + 0.4F)));
 
             for (int i = 0; i < TAIL.length; i++) {
-                addY(m, TAIL[i], w * (2.0F + 1.4F * (float)i) * (float)Math.sin((double)tw - 0.9 - 0.55 * (double)i));
+                addY(m, TAIL[i], w * sway * (2.0F + 1.4F * (float)i) * (float)Math.sin((double)tw - 0.9 - 0.55 * (double)i));
             }
         }
     }

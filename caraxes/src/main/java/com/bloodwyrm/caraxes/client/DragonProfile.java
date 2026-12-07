@@ -134,14 +134,18 @@ public final class DragonProfile {
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
         // a shorter neck than the shared skeleton's: the head sits 12 units nearer the chest (cannibal_build.py)
         .head(28.38F, -60.67F, 33.65F, -66.12F)
-        .seat(43.4F, 1.06F)
+        .seat(44.11F, 1.06F)
         .flank(8.2F, 39.0F, 15.6F)
         .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F)
         // the wings' outline from the art: deep scallops, the finger ends bare past the membrane, no tears
         .wingEdges(CannibalWings.TIP_FREE, CannibalWings.OUTLINE)
-        // blinks (the eye plates are the only cubes of 'drogon'); eyes and throat glow green in the dark
+        // blinks (the eye plates are the only cubes of 'drogon'); the eyes glow green in the dark
         .eyes(DragonProfile.Eyes.OVERLAY)
-        .glow("cannibal_glow", "drogon", "tongue", "tongue2")
+        .glow("cannibal_glow", "drogon")
+        // in flight his legs hang down under him (like Meleys') instead of tucking back
+        .hangLegs(com.bloodwyrm.caraxes.client.render.HangingLegs.CANNIBAL)
+        // long, heavy strides for his size (he walks no faster): fewer, bigger steps, the body dropping onto each one
+        .gait(2.0F, 2.6F)
         // slow, heavy wingbeats with a deep heave of the body: a huge old beast, not a darting young dragon
         .flight(0.78F, 1.1F, 1.3F, 0.0F);
     public static final DragonProfile TYRAXES = hotd("tyraxes", 0.69F, 1.69F)
@@ -229,6 +233,12 @@ public final class DragonProfile {
     public ResourceLocation glowTexture;
     public Set<String> glowBones = Set.of();
     public boolean tuckLegsInFlight = false;
+    /** Optional flight pose of the legs (hip to toes, degrees, as LegTuck's): hanging down instead of tucked back. */
+    public float[][] hangLegs;
+    /** Walking stride as a multiple of the shared one (LocomotionRig): above 1 = longer, slower steps at the same speed. */
+    public float strideScale = 1.0F;
+    /** How heavily the body walks (LocomotionRig.walkLife): the drop at each footfall, the sway, the higher lifted feet. */
+    public float stepWeight = 1.0F;
     /** Wingbeat frequency multiplier (below 1 = slower, heavier beats). */
     public float flapRate = 1.0F;
     /** Wingbeat amplitude multiplier. */
@@ -356,6 +366,17 @@ public final class DragonProfile {
 
     private DragonProfile tuckLegs() {
         this.tuckLegsInFlight = true;
+        return this;
+    }
+
+    private DragonProfile hangLegs(float[][] pose) {
+        this.hangLegs = pose;
+        return this;
+    }
+
+    private DragonProfile gait(float strideScale, float stepWeight) {
+        this.strideScale = strideScale;
+        this.stepWeight = stepWeight;
         return this;
     }
 

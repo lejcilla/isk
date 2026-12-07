@@ -34,6 +34,17 @@ public final class HangingLegs {
         {50.0F, 0.0F, 0.0F},
         {50.0F, 0.0F, 0.0F}
     };
+    /** The Cannibal (shared Caraxes skeleton): legs hanging down under the belly, like Meleys' (the hip a little more upright). */
+    public static final float[][] CANNIBAL = new float[][]{
+        {18.0F, 6.0F, 0.0F},
+        {20.0F, 0.0F, 0.0F},
+        {-8.0F, 0.0F, 0.0F},
+        {25.0F, 0.0F, 0.0F},
+        {45.0F, 0.0F, 0.0F},
+        {45.0F, 0.0F, 0.0F},
+        {45.0F, 0.0F, 0.0F},
+        {45.0F, 0.0F, 0.0F}
+    };
     private static float[][] shared;
     private static float[][] saved;
     private static boolean unavailable;

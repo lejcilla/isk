@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Rebuild the Cannibal (caraxes:cannibal): his horns after the reference art, a sculpted demon head with cheek
 hooks and curled horns behind it, a short, thick armoured neck with a crest of spikes and a mane, a spiked club at
-the end of the tail, a fanged grin; black all over (spikes, claws and wings included) but for his pale horns,
-glowing green eyes.
+the end of the tail, a fanged grin, a deep barrel chest; dark charcoal all over (spikes, claws and wings included)
+but for his pale horns, glowing green eyes and a pink mouth.
 
 usage: cannibal_build.py <orig.geo.json> <orig.png> <orig_membrane.png> <out_dir> [<map.json>]
 
@@ -29,8 +29,14 @@ What it does
     the open mouth shows a palate, gums, the tongue and a dark gullet. On it: a heavy brow and a scowl over a
     deep-set eye, a cheek ridge, cheek and jaw-hinge masses, jowls, a back-of-skull crown, temple bosses,
     nostrils, and bony plates scattered along the brow and beside the keel (face_plates)
-  * the eye (eye_boxes): a thin plate on the eye bone (drogon) in the socket, painted as a green almond eye with
-    a slit pupil (everything else on it cut out), glowing; the game hides that bone to blink, so the socket shows
+  * the eye (eye_boxes): a thin plate on the eye bone (drogon) in the socket, painted Minecraft style as a few big
+    square pixels of green with a black slit pupil (EYE_LAYOUT; everything else on it cut out), glowing; the game
+    hides that bone to blink, so the socket shows
+  * a new torso (torso_boxes) in place of the old chest and hip boxes (drogon3 0, Lowerbody 0): a rounded loft,
+    a barrel chest deepest under the shoulders and wider than the neck, the belly rising toward the hips, a gentle
+    rise over the withers, a taper into the tail; each strip of each segment a box tilted to run from where the
+    strip lies at the segment's front to where it lies at its back, so the surface has no steps. It is wider than
+    the line where the wing membrane meets the flank, so there is no gap between wing and body
   * horns (HORNS). H and H2 traced on the HOTD still (reference picture 1, see ref1map.py: a camera fitted to
     the head, each traced horn lifted onto a plane rising toward the tail, the picture's two horns averaged into
     one symmetric pair); C, U and L traced on the side render (reference image 4, see refmap.py):
@@ -79,18 +85,18 @@ What it does
     upper, 14 lower a side), two more rows inside each jaw and a ring round the gullet. With the mouth shut they
     lie inside the other jaw, but for the crooked ones (CROOKED: ten a side, not mirrored), which lean out past
     the other jaw's lip at their own angles; open, the rows fill the mouth
-  * paints him black all over but for his horns: the body near-black (fine scales in 3D, a little lighter on the
-    belly plates), the spikes, blades, thorns and claws as black as the hide (RAMPS), the wing bones the same flat
-    black as the membranes; the inside of the mouth black with a tinge of green (palate ridges, gums, a black
-    gullet). The horns keep their colours: the great horns and cheek hooks pale, the curled horns darker grey.
-    Besides them the only colours are the green eyes, the green glow of the throat, the green fire and the ivory
-    teeth
-  * the wing membranes (paint_membrane): solid coal black, as black as his hide, with no veins, no gradient and
-    no lighter edge (only a faint leather grain). The outline is cut by the mod (CannibalWings.java, through
+  * paints him dark charcoal all over but for his horns: plain, no painted scales and no bands, a shade darker
+    on faces turned up, a shade lighter on faces turned down (skin_colour); the spikes, blades, thorns and claws a
+    shade darker than the hide (RAMPS), the wing bones the same charcoal as the membranes; the inside of the mouth
+    pink like a person's (palate ridges, gums, a red-pink tongue, a deep red gullet) behind a dark lip line. The
+    horns keep their colours: the great horns and cheek hooks pale, the curled horns darker grey. Besides them the
+    only colours are the green eyes, the green fire, the pink mouth and the ivory teeth
+  * the wing membranes (paint_membrane): solid charcoal, a little darker than his hide, with no veins, no
+    gradient and no lighter edge (only a faint leather grain). The outline is cut by the mod (CannibalWings.java, through
     DragonProfile.wingEdges): deep U-shaped scallops between the fingers, the finger ends bare, a wide arch on the
     inner panel, no tears or holes. The wing's spare strut at the hand, which is no finger of the membrane, is cut
     to a stub (fix_original)
-  * writes a glow texture (the eyes and the throat's green fire-glow) for the renderer's emissive pass
+  * writes a glow texture (the eyes) for the renderer's emissive pass
 """
 import json
 import math
@@ -121,6 +127,9 @@ DROP = {
     # builds the new one
     'Neck': {0, 1, 2, 3, 4}, 'Neck2': {0, 1, 2, 3, 4}, 'Neck4': {0, 1, 2, 3, 4},
     'neckfins1': {0, 1}, 'neckfins2': {0, 1}, 'neckfins3': {0, 1, 2},
+    # the old torso: the chest box (drogon3 0) and the hip box (Lowerbody 0); torso_boxes() builds a rounded one.
+    # Their flat dorsal fin planes (cube 1 of each) stay, lifted onto the new back (fix_original)
+    'drogon3': {0}, 'Lowerbody': {0},
 }
 
 
@@ -811,18 +820,18 @@ def crest_top(z):
 
 
 EYE = (head_section(-67.5)['hu'] + 0.05, 38.5, -67.5)   # left eye centre, on the side of the eye segment
-EYE_R = 0.95                                           # eye radius (model units)
 NOSTRIL = None                                         # left nostril centre (set in head_boxes)
 
 
-def bevel(pa, pb, z0, z1, depth, paint):
-    """A box along z whose outer face runs from pa to pb (x, y; left side) and reaches depth inward."""
+def bevel(pa, pb, z0, z1, depth, paint, inside=(0.0, 36.0)):
+    """A box along z whose outer face runs from pa to pb (x, y; left side) and reaches depth inward (toward the
+    point inside)."""
     pa, pb = np.asarray(pa, float), np.asarray(pb, float)
     d = pb - pa
     L = float(np.linalg.norm(d))
     n = np.array([d[1], -d[0]]) / L
     mid = (pa + pb) / 2
-    if n @ (mid - [0.0, 36.0]) < 0:
+    if n @ (mid - np.asarray(inside, float)) < 0:
         n = -n
     ey = np.array([n[0], n[1], 0.0])
     ez = np.array([0.0, 0.0, 1.0])
@@ -1317,6 +1326,111 @@ def neck_boxes(rng):
     return out
 
 
+# ======================================================================== torso
+# The old torso was two plain boxes (drogon3 0: the chest, Lowerbody 0: the hips), narrower than the neck at the
+# shoulders, and the hips narrower than the line where the wing membrane meets the flank (WingMembrane: from the
+# inner end of the humerus to DragonProfile.flankRoot, x 8.2), so the ground showed between wing and body. The new
+# one is a rounded loft like the head's: a barrel chest, deepest under the shoulders and wider than the neck, the
+# belly line rising toward the hips (the chest hangs lower than the waist), a gentle rise over the withers and a
+# taper into the tail; everywhere along the flank it is wider than the membrane's root line, so the membrane runs
+# into the body's side.
+TORSO_EDGES = [-17.6, -16.2, -14.6, -12.8, -10.6, -8.0, -5.2, -2.2, 1.0, 4.2, 7.4, 10.4, 13.2, 16.0, 19.0, 22.0,
+               25.0, 28.0, 30.8, 33.4, 36.0]
+TORSO_JOINT = 13.2           # chest (drogon3) in front, hips (Lowerbody) behind; the two overlap TORSO_LAP each way
+TORSO_LAP = 1.0
+TORSO_TOP = _table([(-17.6, 35.0), (-16.2, 38.6), (-14.6, 41.0), (-12.8, 42.6), (-10.6, 43.4), (-7.0, 43.7),
+                    (-2.0, 43.6), (4.0, 43.3), (10.0, 43.0), (16.0, 42.7), (22.0, 42.3), (27.0, 41.6),
+                    (31.0, 41.0), (36.0, 40.6)])
+TORSO_BOT = _table([(-17.6, 23.5), (-16.2, 19.8), (-14.6, 17.2), (-12.8, 15.8), (-10.0, 14.9), (-5.0, 14.4),
+                    (0.0, 14.8), (5.0, 16.0), (10.0, 18.3), (15.0, 21.0), (20.0, 23.2), (25.0, 24.6),
+                    (30.0, 27.0), (36.0, 30.0)])
+TORSO_W = _table([(-17.6, 6.6), (-16.2, 8.8), (-14.6, 10.4), (-12.8, 11.4), (-10.0, 12.1), (-5.0, 12.6),
+                  (0.0, 12.7), (5.0, 12.4), (10.0, 11.5), (15.0, 10.5), (20.0, 10.0), (25.0, 9.7), (30.0, 8.4),
+                  (36.0, 6.2)])
+TORSO_SEAT_Z = 1.06          # where the rider sits (DragonProfile.CANNIBAL.seat)
+TORSO_OVERLAP = 0.2          # how much wider each strip's box is than the strip
+
+
+def torso_section(z):
+    """The torso's cross-section at z: a rounded rectangle, flat on top (the back) and underneath (the belly),
+    straight down the side around the widest height ym, the corners quarter ellipses."""
+    hw, yt, yb = TORSO_W(z), TORSO_TOP(z), TORSO_BOT(z)
+    H = yt - yb
+    ym = yb + 0.46 * H
+    hs = 0.14 * H
+    return dict(hw=hw, yt=yt, yb=yb, ym=ym, yu=ym + hs, yl=ym - hs, tw=0.52 * hw, bw=0.42 * hw)
+
+
+def corner_arc(x0, y0, x1, y1, n):
+    """n chords along the quarter ellipse from (x0, y0) (the end of the flat top or bottom) to (x1, y1) (the end
+    of the straight side), centred on (x0, y1)."""
+    return [(x0 + (x1 - x0) * math.sin(math.pi / 2 * k / n), y1 + (y0 - y1) * math.cos(math.pi / 2 * k / n))
+            for k in range(n + 1)]
+
+
+def torso_strips(S):
+    """The outer faces of one cross-section S (left side and the middle): per strip (centre (x, y), direction
+    across the face (unit), width, inward direction (unit), depth). Strips: the back, the belly, the side band
+    (one box a side, from the middle out) and the chords round the corners, each as deep as it takes to reach the
+    corner of the boxes it covers."""
+    hw, yt, yb, ym, yu, yl, tw, bw = (S[k] for k in ('hw', 'yt', 'yb', 'ym', 'yu', 'yl', 'tw', 'bw'))
+    out = [((0.0, yt), (1.0, 0.0), 2 * tw, (0.0, -1.0), yt - ym),
+           ((0.0, yb), (1.0, 0.0), 2 * bw, (0.0, 1.0), ym - yb),
+           ((hw, (yl + yu) / 2), (0.0, 1.0), yu - yl, (-1.0, 0.0), hw - 0.2)]   # its two halves clear of each other
+    for corner, pts in ((np.array([tw, yu]), corner_arc(tw, yt, hw, yu, 2)),
+                        (np.array([bw, yl]), corner_arc(bw, yb, hw, yl, 2))):
+        for pa, pb in zip(pts, pts[1:]):
+            pa, pb = np.array(pa), np.array(pb)
+            L = float(np.linalg.norm(pb - pa))
+            d = (pb - pa) / L
+            n = np.array([-d[1], d[0]])
+            if n @ (corner - (pa + pb) / 2) < 0:
+                n = -n
+            v = corner - pa
+            out.append((tuple((pa + pb) / 2), tuple(d), L, tuple(n), abs(float(d[0] * v[1] - d[1] * v[0])) + 0.2))
+    return out
+
+
+def torso_boxes():
+    """Every box of the new torso: (bone, cube). The loft is cut into segments along z (TORSO_EDGES); each strip
+    of a segment (torso_strips) is one box running straight from where that strip lies at the segment's front to
+    where it lies at its back, tilted to follow the profile, so the next segment's box starts where this one ends
+    and the surface runs on without a step (only a slight crease). Each kind of box is moved CAP_STEP further
+    along its own length than the one before, so the ends never share a plane."""
+    out = []
+    skin = dict(kind='skin', part='body', rho=2, rho_ns=1)
+    E = TORSO_EDGES
+    for i in range(len(E) - 1):
+        z0, z1 = E[i], E[i + 1]
+        bone = 'drogon3' if (z0 + z1) / 2 < TORSO_JOINT else 'Lowerbody'
+        ahead = TORSO_LAP if z1 == TORSO_JOINT else 0.0      # the chest runs on over the front of the hips...
+        behind = TORSO_LAP if z0 == TORSO_JOINT else 0.0     # ...and the hips (smaller there) back inside it
+        A, B = torso_strips(torso_section(z0)), torso_strips(torso_section(z1))
+        for j, (a, b) in enumerate(zip(A, B)):
+            p0 = np.array([a[0][0], a[0][1], z0])
+            p1 = np.array([b[0][0], b[0][1], z1])
+            ez = p1 - p0
+            L = float(np.linalg.norm(ez))
+            ez /= L
+            ex = np.array([a[1][0] + b[1][0], a[1][1] + b[1][1], 0.0])
+            ex -= ez * (ex @ ez)
+            ex /= np.linalg.norm(ex)
+            ey = np.cross(ez, ex)
+            inward = np.array([a[3][0] + b[3][0], a[3][1] + b[3][1], 0.0])
+            if ey @ inward > 0:                               # ey outward, and the frame right-handed
+                ex, ey = -ex, -ey
+            # a little wider than the strip, so neighbouring strips overlap along the crease between them (where
+            # the strip narrows or widens along its length the averaged width would leave hairline slits)
+            width, depth = (a[2] + b[2]) / 2 + TORSO_OVERLAP, (a[4] + b[4]) / 2
+            start, end = -behind, L + ahead
+            c = p0 + ez * ((start + end) / 2 + CAP_STEP * j) - ey * depth / 2
+            box = obox(c, np.column_stack([ex, ey, ez]), [width, depth, end - start], dict(skin))
+            out.append((bone, box))
+            if a[0][0] > 0:
+                out.append((bone, mirror_x(box)))
+    return out
+
+
 # ======================================================================== UVs
 
 class Packer:
@@ -1452,23 +1566,25 @@ def worley(p, scale, seed):
     return d1, d2
 
 
-COAL = np.array((13, 13, 15), float)
-COAL_HI = np.array((31, 31, 34), float)
-COAL_DK = np.array((6, 6, 7), float)
-BELLY = np.array((24, 23, 24), float)
-GREEN_SHEEN = np.array((13, 18, 14), float)
-MEMBRANE = COAL                         # the wings' leather: as black as his hide
+# dark charcoal, not pitch black (he should still show at night): a shade darker along the back, a shade lighter
+# under the belly, no painted scales and no bands
+COAL = np.array((50, 50, 55), float)            # his flanks
+DORSAL = np.array((40, 40, 44), float)          # along the back (faces turned up)
+BELLY = np.array((58, 57, 61), float)           # under the belly (faces turned down)
+COAL_HI = np.array((58, 58, 63), float)         # highlights on the neck's scale plates
+COAL_DK = np.array((26, 26, 29), float)         # the gaps between them
+MEMBRANE = np.array((36, 36, 40), float)        # the wings' leather (and the wing bones): a little darker than his hide
 
-# He is black all over but for his horns: the great horns (H, H2: 'horn') and cheek hooks (C: 'tusk') pale, the
+# He is charcoal all over but for his horns: the great horns (H, H2: 'horn') and cheek hooks (C: 'tusk') pale, the
 # curled horns (U, L: 'curl') darker grey, each ramp from the skin at the root. Every spike, blade and thorn
-# ('pale', 'spike', 'dark', the tail club included) is as black as his hide, no lighter than its highlights
-# (COAL_HI), only a shade glossier toward the tip
-_SPIKE_BLACK = [(0.0, (12, 12, 13)), (0.6, (17, 17, 19)), (1.0, (26, 26, 28))]
+# ('pale', 'spike', 'dark', the tail club included) is a shade darker than his hide at the root, only a little
+# glossier toward the tip
+_SPIKE_BLACK = [(0.0, (34, 34, 37)), (0.6, (42, 42, 46)), (1.0, (56, 56, 61))]
 RAMPS = {   # root -> tip
-    'horn': [(0.0, (26, 26, 27)), (0.12, (48, 50, 47)), (0.32, (86, 92, 84)), (0.55, (124, 132, 119)),
+    'horn': [(0.0, (44, 44, 48)), (0.12, (58, 60, 57)), (0.32, (88, 94, 86)), (0.55, (124, 132, 119)),
              (0.8, (160, 167, 151)), (1.0, (186, 191, 176))],
     'tusk': [(0.0, (88, 92, 84)), (0.15, (128, 133, 121)), (0.5, (164, 169, 154)), (1.0, (200, 203, 188))],
-    'curl': [(0.0, (20, 20, 21)), (0.12, (36, 38, 36)), (0.4, (66, 70, 64)), (0.75, (92, 97, 89)),
+    'curl': [(0.0, (40, 40, 44)), (0.12, (48, 50, 48)), (0.4, (70, 74, 68)), (0.75, (94, 99, 91)),
              (1.0, (118, 122, 112))],
     'pale': _SPIKE_BLACK, 'spike': _SPIKE_BLACK, 'dark': _SPIKE_BLACK,
 }
@@ -1494,27 +1610,17 @@ def mc_shade(n):
 
 
 def skin_colour(pos, nrm, part='body'):
-    """Coal-black skin with fine scales. pos, nrm: (k,3) model space."""
+    """Charcoal hide: plain, no scales and no bands; a shade darker on faces turned up (the back), a shade lighter on
+    faces turned down (the belly), with a soft mottling over large patches and a faint grain. pos, nrm: (k,3)
+    model space."""
     pos = np.atleast_2d(pos)
     nrm = np.atleast_2d(nrm)
     ny = nrm[:, 1]
-    scale = 0.85 if part in ('head', 'skull', 'jaw', 'palate', 'jawfloor', 'throat') else (
-        1.05 if part in ('neck', 'belly') else 1.25)
-    d1, d2 = worley(pos, scale, 21)
-    edge = smooth(0.0, 0.22, d2 - d1)          # 0 on scale borders, 1 inside
-    bump = 1 - smooth(0.0, 0.8, d1)            # raised centre of each scale
-    patch = fbm(pos, 14.0, 3)
-    col = mix(COAL, COAL_HI, 0.35 * bump * (0.6 + 0.6 * patch))
-    col = mix(COAL_DK, col, 0.35 + 0.65 * edge)          # dark gaps between scales
-    col = mix(col, GREEN_SHEEN, 0.35 * smooth(0.55, 0.85, fbm(pos, 9.0, 8)) * smooth(0.2, 0.9, ny))
-    belly = smooth(-0.3, -0.9, ny)
-    if part not in ('membrane',):
-        # transverse belly plates: bands across the underside
-        plates = 0.5 + 0.5 * np.cos(pos[:, 2] * 2 * math.pi / 1.9)
-        bcol = mix(BELLY * 0.8, BELLY, smooth(0.15, 0.6, plates))
-        col = mix(col, bcol, belly * 0.8)
-    col = col * (0.88 + 0.24 * fbm(pos, 5.0, 11))[:, None]
-    return col
+    up = smooth(0.15, 0.85, ny)[:, None]
+    down = smooth(-0.15, -0.85, ny)[:, None]
+    col = COAL[None] * (1 - up - down) + DORSAL[None] * up + BELLY[None] * down
+    col = col * (0.95 + 0.1 * fbm(pos, 12.0, 3))[:, None]
+    return col * (0.975 + 0.05 * fbm(pos, 0.9, 11))[:, None]
 
 
 def paint_horn_texels(info, pos, n_face, along_t, rng):
@@ -1618,10 +1724,13 @@ def box_texels(c, tw_geo, res):
         yield X.ravel(), Y.ravel(), pos.reshape(-1, 3) * [-1, 1, 1], n * [-1, 1, 1]
 
 
-# the inside of the mouth: black with a tinge of green (no red), so the green glow of the throat stands out
-MOUTH = np.array((14, 22, 15), float)
-MOUTH_DK = np.array((5, 8, 5), float)
-GUM = np.array((18, 28, 19), float)
+# the inside of the mouth: plain pink, like a person's (palate and gums), deeper red toward the throat
+MOUTH = np.array((204, 112, 122), float)
+MOUTH_DK = np.array((120, 48, 58), float)
+GUM = np.array((222, 138, 146), float)
+LIP = np.array((58, 34, 38), float)          # the lips' outer edge: a dark line when the mouth is shut
+TONGUE = np.array((196, 86, 100), float)
+GULLET_RED = np.array((52, 14, 20), float)
 
 
 def mouth_texels(pos, n, part):
@@ -1638,7 +1747,7 @@ def mouth_texels(pos, n, part):
         return mix(col, GUM, 0.7 * edge)
     if part == 'throat' and n[2] < -0.7:
         r = np.hypot(pos[:, 0] / 3.9, (pos[:, 1] - 31.6) / 2.6)
-        return mix(np.array((2.0, 4, 2)), MOUTH_DK * 1.2, smooth(0.2, 0.9, r) * (0.7 + 0.3 * ridge))
+        return mix(GULLET_RED, MOUTH_DK, smooth(0.2, 0.9, r) * (0.7 + 0.3 * ridge))
     if part == 'palate' and abs(n[0]) > 0.7:
         gum = smooth(LIP_UP + 0.42, LIP_UP + 0.12, pos[:, 1])
     elif part == 'jawfloor' and abs(n[0]) > 0.7:
@@ -1648,7 +1757,7 @@ def mouth_texels(pos, n, part):
     if not gum.any():
         return None
     base = skin_colour(pos, np.repeat(n[None], k, 0), 'head')
-    return mix(base, mix(MOUTH_DK, GUM, 0.5 + 0.3 * ridge), gum)
+    return mix(base, LIP * (0.9 + 0.2 * ridge)[:, None], gum)
 
 
 def nostril_dark(pos, col):
@@ -1661,37 +1770,45 @@ def nostril_dark(pos, col):
     return mix(col, np.array((4.0, 3, 3)), smooth(0.48, 0.22, r))
 
 
+# the eye, Minecraft style: a few big square pixels (EYE_BLOCK texels each) of toxic green with a black slit pupil,
+# front (toward the snout) to back, top row first. B bright, G green, D dark green, P the pupil
+EYE_LAYOUT = ('DBPG', 'DGPD')
+EYE_BLOCK = 5
+EYE_COLOURS = {'B': (178, 255, 96), 'G': (92, 214, 44), 'D': (40, 128, 24), 'P': (10, 16, 8)}
+
+
 def paint_eye_box(img, glow, c):
-    """The eye plate: on its outer face a toxic green almond eye with a black slit pupil and a dark lid rim, the
-    rest of the plate see-through; the iris also goes into the glow texture."""
+    """The eye plate: on its outer face a blocky green eye (EYE_LAYOUT) in the middle, the rest of the plate
+    see-through (the socket shows); the green also goes into the glow texture, the pupil stays dark."""
     info = c['_paint']
     side = info['side']
+
+    def index(v):
+        u = np.unique(np.round(v, 4))
+        step = float(np.min(np.diff(u))) if len(u) > 1 else 1.0
+        return np.round((v - v.min()) / step).astype(int), len(u)
+
     for X, Y, pos, n in box_texels(c, 1024, RES):
         if n[0] * side < 0.9:
             img[Y, X, 3] = 0
             continue
-        dz = pos[:, 2] - EYE[2]
-        dy = pos[:, 1] - EYE[1]
-        dyy = dy - 0.2 * dz                          # the outer (back) corner lifted: an angry slant
-        r = np.sqrt((dz / (EYE_R * 1.36)) ** 2 + (dyy / (EYE_R * 0.8)) ** 2)
-        inside = r < 0.86
-        rim = (r >= 0.86) & (r < 1.0)
-        iris = mix(np.array((40, 150, 24.0)), np.array((150, 255, 70.0)), smooth(0.85, 0.15, r))
-        iris = mix(iris, np.array((22, 70, 12.0)), smooth(0.62, 0.84, r))         # dark ring at the iris' edge
-        slit = np.abs(dz) < 0.16 * (1 - 0.55 * np.clip(np.abs(dyy) / (0.8 * EYE_R), 0, 1))
-        pupil = slit & inside
-        halo = (np.abs(dz) < 0.32) & inside & ~pupil
+        iz, nz_ = index(pos[:, 2])               # 0 at the front
+        iy, ny_ = index(pos[:, 1])
+        iy = ny_ - 1 - iy                        # 0 at the top
+        rows, cols = len(EYE_LAYOUT), len(EYE_LAYOUT[0])
+        bz = np.floor_divide(iz - (nz_ - cols * EYE_BLOCK) // 2, EYE_BLOCK)
+        by = np.floor_divide(iy - (ny_ - rows * EYE_BLOCK) // 2, EYE_BLOCK)
+        inside = (bz >= 0) & (bz < cols) & (by >= 0) & (by < rows)
         col = np.zeros((len(X), 3))
-        col[rim] = (6, 6, 7)
-        col[inside] = iris[inside]
-        col[halo] = col[halo] * 0.7
-        col[pupil] = (4, 6, 3)
-        img[Y, X, :3] = np.clip(col, 0, 255)
-        img[Y, X, 3] = np.where(inside | rim, 255, 0)
+        key = np.array([EYE_LAYOUT[r][q] if ok else ' ' for r, q, ok in zip(by, bz, inside)])
+        for k, rgb in EYE_COLOURS.items():
+            col[key == k] = rgb
+        img[Y, X, :3] = col
+        img[Y, X, 3] = np.where(inside, 255, 0)
         gl = np.zeros((len(X), 4))
-        gl[inside, :3] = col[inside] * 0.95
-        gl[inside, 3] = 255
-        gl[pupil] = (0, 0, 0, 0)
+        lit = inside & (key != 'P')
+        gl[lit, :3] = col[lit]
+        gl[lit, 3] = 255
         glow[Y, X] = np.maximum(glow[Y, X], gl)
 
 
@@ -1763,7 +1880,7 @@ def part_of(bone, c):
 
 def repaint_old(geo, big, orig_big):
     """Repaint every texel of the old boxes (upscaled) from its 3D position: coal skin; keep mouth, teeth, nostrils
-    and tongue (turned black-green); claws and wing bones black."""
+    and tongue (pink); claws a shade darker, wing bones the charcoal of the membranes."""
     g = geo['minecraft:geometry'][0]
     W = gr.bone_transforms(g['bones'])
     a = big
@@ -1783,6 +1900,9 @@ def repaint_old(geo, big, orig_big):
                 Rc[:3, 3] = p - R @ p
             T = M @ Rc
             quads = gr.cube_quads(c, 1024, 1024)
+            # the box's centre: a face's normal from its corner order can point into the box (then the top of the
+            # chest read as belly and got the belly's bands: the grey stripes along his back)
+            ctr = np.mean([(T[:3, :3] @ P.T).T + T[:3, 3] for P, _ in quads], axis=(0, 1)) if quads else None
             for P, UV in quads:
                 Pw = (T[:3, :3] @ P.T).T + T[:3, 3]
                 ua, va = UV[0] * TEX
@@ -1805,7 +1925,10 @@ def repaint_old(geo, big, orig_big):
                 n = np.cross(Pw[1] - Pw[0], Pw[3] - Pw[0])
                 if np.linalg.norm(n) < 1e-9:
                     continue
-                n = n / np.linalg.norm(n) * [-1, 1, 1]
+                n = n / np.linalg.norm(n)
+                if min(c['size']) > 0 and n @ (Pw.mean(0) - ctr) < 0:
+                    n = -n
+                n = n * [-1, 1, 1]
                 if min(c['size']) == 0 and n[1] < 0:
                     n = -n
                 new = ~done[Y, X]
@@ -1824,36 +1947,21 @@ def repaint_old(geo, big, orig_big):
                 if part == 'tongue':
                     keep_mouth |= True
                 if part == 'claw':
-                    col = mix(col, COAL, 0.6)
+                    col = mix(col, np.array((30, 30, 33.0)), 0.6)
                 if part == 'wingarm':
                     # the wing bones: the same flat black as the membrane (no scales, no lighter belly bands)
                     col = MEMBRANE[None] * (0.94 + 0.12 * fbm(pos, 5.0, 11))[:, None]
                 if part == 'tailfin':
-                    col = mix(col, np.array((8, 8, 9.0)), 0.3)
-                # mouth: black-green gums and tongue (the tongue glows green through the glow texture)
+                    col = mix(col, DORSAL * 0.8, 0.3)
+                # mouth: pink gums, a red-pink tongue
                 mouth = mix(MOUTH_DK, GUM, np.clip(lum / 150.0, 0, 1))
+                if part == 'tongue':
+                    mouth = mix(TONGUE * 0.78, TONGUE, np.clip(lum / 150.0, 0, 1))
                 col = np.where(keep_mouth[:, None], mouth, col)
                 col = np.where(teeth[:, None], np.array((214, 206, 184.0)) * (lum / 200.0)[:, None] ** 0.3, col)
                 a[Y, X, :3] = np.clip(col, 0, 255)
                 a[Y, X, 3] = al
     return done
-
-
-def paint_throat_glow(glow, big, geo):
-    """A faint green fire-glow on the inside of the mouth (the gums and tongue texels of the head and jaw)."""
-    g = geo['minecraft:geometry'][0]
-    for bn in g['bones']:
-        if bn['name'] not in ('tongue', 'tongue2'):
-            continue
-        for c in bn.get('cubes', []):
-            for P, UV in gr.cube_quads(c, 1024, 1024):
-                ua, va = UV[0] * TEX
-                w, h = (UV[1][0] - UV[0][0]) * TEX, (UV[3][1] - UV[0][1]) * TEX
-                if abs(w) < 0.5 or abs(h) < 0.5:
-                    continue
-                x0, x1 = sorted((ua, ua + w))
-                y0, y1 = sorted((va, va + h))
-                glow[int(round(y0)):int(round(y1)), int(round(x0)):int(round(x1))] = (30, 120, 26, 255)
 
 
 def paint_membrane(N, seed=3):
@@ -1899,6 +2007,15 @@ def fix_original(by):
     # dorsal fin planes on the spine that overlap where body parts meet: move one of each pair off the centre line
     by['Tail']['cubes'][1]['origin'][0] += 0.04
     by['drogon3']['cubes'][1]['origin'][0] -= 0.04
+    # the dorsal fin planes stand as far out of the new, higher back (torso_boxes) as out of the old boxes' tops:
+    # the chest's over the shoulders, the hips' tilted down with the back toward the tail
+    fin = by['drogon3']['cubes'][1]
+    fin['origin'][1] = round(fin['origin'][1] + TORSO_TOP(0.0) - 42.75351, 4)
+    fin = by['Lowerbody']['cubes'][1]
+    z0, z1 = fin['origin'][2], fin['origin'][2] + fin['size'][2]
+    fin['origin'][1] = round(fin['origin'][1] + TORSO_TOP(z0) - 41.55659, 4)
+    fin['pivot'] = [0.0, round(fin['origin'][1], 4), round(z0, 4)]
+    fin['rotation'] = [round(-math.degrees(math.atan2(TORSO_TOP(z0) - TORSO_TOP(z1), z1 - z0)), 3), 0, 0]
     # the wing's spare strut (wing10 cube 0, from the hand back toward the body) is no finger of the membrane; the
     # Cannibal's deep inner scallop (CannibalWings) would leave it sticking out bare into the air, and the art has
     # four fingers. Cut it to a stub at the hand. It stays cube 0 with its turn, which WingFold reads as the
@@ -1999,6 +2116,7 @@ def main():
         for bone, c in fang_boxes(side):
             new.append((bone, c))
     new += neck_boxes(np.random.default_rng(11))
+    new += torso_boxes()
     k = 0
     for sp in SPIKES:
         for side in ((1, -1) if sp['mirror'] else (1,)):
@@ -2012,7 +2130,6 @@ def main():
     big = big0.copy()
     repaint_old(geo, big, big0)
     glow = np.zeros_like(big)
-    paint_throat_glow(glow, big, geo)
     # free texture: transparent, and outside every old box's faces (see-through faces included: the old wing
     # panels and the saddle are never drawn, but nothing new is painted where an old face could show it)
     used = big[..., 3] > 0

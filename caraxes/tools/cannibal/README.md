@@ -73,13 +73,27 @@ The header of `cannibal_build.py` describes what is removed and added.
   scallops between the fingers, a wide arch on the inner panel) and how much of each finger is left bare, and
   `DragonProfile.CANNIBAL` hands them to `WingMembrane` through `wingEdges`. Each depth is the fraction of the
   membrane's mesh column cut away, so even a deep cut never folds the membrane over a finger.
-- He is black all over but for his horns; besides them the only colours are his green eyes, the green glow in his
-  throat, his green fire and the ivory teeth. The horns keep their colours (`RAMPS`: the great horns `horn` and
-  cheek hooks `tusk` pale, the curled horns `curl` darker grey). The wing membranes are solid coal black, the same
-  black as the hide (`paint_membrane`): no veins, no gradient, no lighter edge, only a faint leather grain. The
-  wing bones get the same flat black (`repaint_old`, part `wingarm`); spikes, blades, thorns, the tail club and the
-  claws are no lighter than the hide's highlights, and the inside of the mouth is black with a tinge of green
-  (`MOUTH`, `GUM`).
+- The torso (`torso_boxes`) replaces the old two plain boxes (the chest `drogon3` and the hips `Lowerbody`): a
+  rounded loft along z, `TORSO_TOP`, `TORSO_BOT` and `TORSO_W` giving the back, the belly line and the half width
+  (a barrel chest wider than the neck and deepest under the shoulders, the belly rising toward the hips, a gentle
+  rise over the withers and a taper into the tail). `torso_section` turns those into a rounded rectangle and
+  `torso_strips` into its strips (back, belly, side band, two chords round each corner); each strip of a segment
+  is one box running straight from where the strip lies at the segment's front to where it lies at its back, so
+  the surface runs on from segment to segment without steps. The chest segments are on `drogon3`, the hips' on
+  `Lowerbody`, overlapping by `TORSO_LAP` at `TORSO_JOINT`. Everywhere along the flank the torso is wider than the
+  line where the wing membrane meets it (`WingMembrane`: from the humerus to `DragonProfile.CANNIBAL.flank`), so
+  the membrane runs into the body's side with no gap. The back over the saddle is higher than the old box's top,
+  so `DragonProfile.CANNIBAL.seat` is raised by the same amount, and the dorsal fin planes are lifted onto it.
+- He is dark charcoal all over but for his horns: plain, no painted scales and no bands, a shade darker on faces
+  turned up and a shade lighter on faces turned down (`skin_colour`: `DORSAL`, `COAL`, `BELLY`). Besides the horns
+  the only colours are his green eyes, his green fire, the ivory teeth and the pink inside of his mouth. The horns
+  keep their colours (`RAMPS`: the great horns `horn` and cheek hooks `tusk` pale, the curled horns `curl` darker
+  grey). The wing membranes are a solid charcoal a little darker than the hide (`MEMBRANE`, `paint_membrane`): no
+  veins, no gradient, no lighter edge, only a faint leather grain; the wing bones get the same (`repaint_old`,
+  part `wingarm`); spikes, blades, thorns, the tail club and the claws are a shade darker than the hide. The inside
+  of the mouth is pink like a person's (`MOUTH`, `GUM`, `TONGUE`), deeper red toward the throat, with a dark lip
+  line (`LIP`) so the shut mouth shows no pink. The eyes are Minecraft style: a few big square pixels of green
+  with a black slit pupil (`EYE_LAYOUT`), glowing.
 
 ## Check
 

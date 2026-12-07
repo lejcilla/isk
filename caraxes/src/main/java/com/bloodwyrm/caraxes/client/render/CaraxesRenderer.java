@@ -34,6 +34,21 @@ public class CaraxesRenderer extends EntityRenderer<CaraxesEntity> {
     }
 
     public void render(CaraxesEntity entity, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
+        if (this.profile.hangLegs == null) {
+            this.renderModel(entity, entityYaw, partialTick, pose, buffers, packedLight);
+            return;
+        }
+
+        HangingLegs.begin(this.profile.hangLegs);
+
+        try {
+            this.renderModel(entity, entityYaw, partialTick, pose, buffers, packedLight);
+        } finally {
+            HangingLegs.end();
+        }
+    }
+
+    private void renderModel(CaraxesEntity entity, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
         BedrockModel model = CaraxesAssets.model(this.profile);
         if (model != null && CaraxesAssets.animator() != null) {
             CaraxesAssets.animator().animate(entity, model, partialTick);

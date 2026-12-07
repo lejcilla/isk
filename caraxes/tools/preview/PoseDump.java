@@ -61,6 +61,12 @@ public final class PoseDump {
         JsonObject geo = read(raw ? Path.of(name.substring(5)) : res.resolve("assets/caraxes/" + profile.geometry.getPath()));
         BedrockModel model = BedrockModelLoader.load(geo, raw ? 1.0 : profile.geometryScale);
         model.profile = profile;
+        if (System.getProperty("stride") != null) {          // -Dstride=1 -Dheavy=1: the shared gait, to compare
+            profile.strideScale = Float.parseFloat(System.getProperty("stride"));
+        }
+        if (System.getProperty("heavy") != null) {
+            profile.stepWeight = Float.parseFloat(System.getProperty("heavy"));
+        }
         if (System.getProperty("poseScale") != null) {
             profile.poseScale = Float.parseFloat(System.getProperty("poseScale")) * com.bloodwyrm.caraxes.DragonSizes.mult(profile.name);
         }
@@ -71,6 +77,11 @@ public final class PoseDump {
         boolean air = state.equals("air") || state.equals("glide") || state.equals("hover") || state.equals("climb");
         double vx = state.equals("walk") ? 0.12 : (state.equals("air") || state.equals("climb") ? 0.9 : (state.equals("glide") ? 1.3 : 0.0));
         double vy = state.equals("glide") ? -0.2 : (state.equals("climb") ? 0.25 : 0.0);
+        // -Dsim: walk for real (the body travels at the walk speed, -Dspeed blocks a second, and the feet are planted
+        // on flat ground by LocomotionRig, as GroundFooting does in game); the dump is centred on where he is
+        boolean sim = state.equals("walk") && System.getProperty("sim") != null;
+        double speed = Double.parseDouble(System.getProperty("speed", "1.54"));
+        double travelled = 0.0;
         if (!state.equals("rest")) {
             int ticks = (int) Math.round(seconds * 20.0);
             for (int t = 0; t <= ticks; t++) {
@@ -79,6 +90,10 @@ public final class PoseDump {
                     in.partialTicks = sub / 4.0F;
                     in.xo = 0; in.x = 0;
                     in.zo = 0; in.z = vx;
+                    if (sim) {
+                        in.zo = t * speed / 20.0;
+                        in.z = (t + 1) * speed / 20.0;
+                    }
                     in.yo = 0; in.y = vy;
                     in.onGround = !air;
                     in.noGravity = air;
@@ -88,6 +103,21 @@ public final class PoseDump {
                     in.stamina = 1.0F;
                     resetPose(model);
                     animator.animate(in, st, model);
+                    if (sim) {
+                        com.bloodwyrm.caraxes.client.anim.LocomotionRig.Frame f = new com.bloodwyrm.caraxes.client.anim.LocomotionRig.Frame();
+                        f.z = in.zo + (in.z - in.zo) * in.partialTicks;
+                        f.vz = (in.z - in.zo) * 20.0;
+                        travelled = f.z;
+                        com.bloodwyrm.caraxes.client.anim.LocomotionRig.apply(model, st, f, (x, y, z) -> 0.0,
+                            (t + in.partialTicks) / 20.0);
+                        if (System.getProperty("trace") != null && sub == 0) {     // -Dtrace: feet (world) per tick
+                            double[][] ft = st.loco.debugTargets;
+                            ModelBone b3 = model.bone("Body3");
+                            System.out.println(String.format(Locale.ROOT, "T %.2f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f",
+                                t / 20.0, st.loco.phase, f.z, ft[0][1], ft[0][2], ft[1][1], ft[1][2], ft[2][1], ft[2][2], ft[3][1], ft[3][2],
+                                b3 == null ? 0.0 : b3.posY, b3 == null ? 0.0 : Math.toDegrees(b3.rotZ)));
+                        }
+                    }
                 }
             }
         }
@@ -100,9 +130,20 @@ public final class PoseDump {
         WingShape.apply(model, 1.0F - folded);
         SleepDrape.apply(model, folded);
         boolean vh = profile.name.equals("vhagar");
+        float[][] hang = profile.hangLegs;
+        if (System.getProperty("hang") != null) {          // -Dhang=a,b,c;a,b,c;... (8 segments) to try a pose
+            String[] segs = System.getProperty("hang").split(";");
+            hang = new float[segs.length][];
+            for (int i = 0; i < segs.length; i++) {
+                String[] v = segs[i].split(",");
+                hang[i] = new float[]{Float.parseFloat(v[0]), Float.parseFloat(v[1]), Float.parseFloat(v[2])};
+            }
+        }
         if (vh) {
             HangingLegs.begin(HangingLegs.VHAGAR);
             VhagarWings.begin();
+        } else if (hang != null) {
+            HangingLegs.begin(hang);
         }
         LegTuck.apply(st, model);
         if (System.getProperty("jaw") != null) {
@@ -126,6 +167,8 @@ public final class PoseDump {
         if (vh) {
             HangingLegs.end();
             VhagarWings.end();
+        } else if (hang != null) {
+            HangingLegs.end();
         }
 
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(Path.of(args[4])))) {
