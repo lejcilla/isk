@@ -1043,6 +1043,16 @@ TEETH_LOW = [(-79.6, 1.3), (-78.7, 0.95), (-77.7, 1.3), (-76.75, 1.0), (-75.8, 1
 TEETH_IN = [  # (bone, inset from the lip edge, z from, z to, count, length from, length to)
     ('drogon2', 0.6, -78.0, -66.0, 11, 1.2, 0.9), ('drogon2', 1.2, -75.6, -66.4, 9, 1.0, 0.75),
     ('jaw', 0.6, -78.4, -66.3, 11, 1.1, 0.85), ('jaw', 1.2, -75.9, -66.7, 9, 0.95, 0.7)]
+# Crooked teeth: a few of the outer rows (no two alike, the sides not mirrored) lean out past the other jaw's lip, so
+# they stick out of the shut mouth. (side, row 0 upper / 1 lower, index in TEETH_UP / TEETH_LOW):
+# (lean out from the jaw's plane, rake toward the throat (+) or the nose (-), length factor, tip curl), degrees
+CROOKED = {
+    (1, 0, 1): (18, -8, 1.1, 14), (1, 0, 5): (26, 14, 1.0, 10), (1, 0, 9): (16, 4, 1.05, 18),
+    (1, 1, 2): (24, -12, 1.15, 12),
+    (-1, 0, 3): (17, 6, 1.1, 16), (-1, 0, 7): (28, -10, 1.0, 8),
+    (-1, 1, 0): (21, 10, 1.1, 14), (-1, 1, 5): (27, -6, 1.2, 10),
+}
+CROOKED_ROOT = 0.45                             # how deep in its own jaw a crooked tooth's root starts
 TOOTH_INSET = 0.1                               # how far inside the lips the outer rows stand
 GULLET = (0.0, 30.95, -65.7, 2.65, 1.85, 12)    # centre x, y, z (the throat's front), radii, teeth around it
 
@@ -1055,16 +1065,22 @@ def fang_boxes(side):
         # outer face of an outer-row tooth: inside both jaws' lips, so with the mouth shut it lies in the other jaw
         return min(band_width(jaw_section, z, W), band_width(head_section, z, W)) - TOOTH_INSET
 
-    for z, L in TEETH_UP:
-        W = 0.34 + 0.12 * L / 2.1
-        th = max(0.26, 0.42 * W)
-        out += tooth_boxes('drogon2', (side * (x_out(z, W) - th / 2), LIP_UP, z), (-side * 0.02, -1, 0),
-                           (-side * 0.04, -1, 0.32), L, W, th)
-    for z, L in TEETH_LOW:
-        W = 0.32 + 0.12 * L / 1.3
-        th = max(0.26, 0.42 * W)
-        out += tooth_boxes('jaw', (side * (x_out(z, W) - th / 2), LIP_LOW, z), (-side * 0.02, 1, 0),
-                           (-side * 0.04, 1, 0.3), L, W, th)
+    for row, (bone, teeth, sgn, lip, Wf, Lf) in enumerate((('drogon2', TEETH_UP, -1, LIP_UP, 0.34, 2.1),
+                                                          ('jaw', TEETH_LOW, 1, LIP_LOW, 0.32, 1.3))):
+        for i, (z, L) in enumerate(teeth):
+            W = Wf + 0.12 * L / Lf
+            th = max(0.26, 0.42 * W)
+            x = side * (x_out(z, W) - th / 2)
+            bent = CROOKED.get((side, row, i))
+            if bent is None:
+                out += tooth_boxes(bone, (x, lip, z), (-side * 0.02, sgn, 0), (-side * 0.04, sgn, 0.3 + 0.02 * (row == 0)),
+                                   L, W, th)
+                continue
+            # a crooked one: rooted a little deeper in its own jaw, it leans out past the other jaw's lip
+            lean, rake, grow, curl = (math.radians(v) if k != 2 else v for k, v in enumerate(bent))
+            d0 = np.array([side * math.sin(lean) * math.cos(rake), sgn * math.cos(lean) * math.cos(rake), math.sin(rake)])
+            d1 = d0 * math.cos(curl) + np.array([side * 0.25, 0.0, 1.0]) / math.hypot(0.25, 1.0) * math.sin(curl)
+            out += tooth_boxes(bone, (x, lip - sgn * CROOKED_ROOT, z), d0, d1, L * grow + CROOKED_ROOT, W * 1.3, th * 1.25)
     for bone, inset, za, zb, n, La, Lb in TEETH_IN:
         sec, sgn, lip = (head_section, -1, LIP_UP) if bone == 'drogon2' else (jaw_section, 1, LIP_LOW)
         for k in range(n):
