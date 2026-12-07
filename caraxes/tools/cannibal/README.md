@@ -55,8 +55,10 @@ The header of `cannibal_build.py` describes what is removed and added.
   in `HORNS`) are cut into few, long segments, shorter only where the horn bends (`turn` degrees at most from one
   segment to the next) or thins fast (`HORN_LEDGE`) and toward the point (`horn_stations`); each segment's boxes
   are square to the ones before but for a slight twist (`HORN_TWIST`), so the faces run on down the horn as long
-  facets with a small step at each joint. That is about half the boxes of evenly cut, alternately turned
-  segments, and a much calmer surface. Make `seg` smaller or `turn` lower for more, shorter segments.
+  facets with a small step at each joint. Two boxes a segment (an octagon in section) and one root collar:
+  about a quarter of the boxes of evenly cut, alternately turned segments (91 instead of 332 per side), and a
+  much calmer surface. Make `seg` smaller or `turn` lower for more, shorter segments, or lower `HORN_LEDGE`
+  and `HORN_STRAY` for smaller steps.
 - The wings' outline is cut in the mod, not here: `CannibalWings.java` holds the trailing-edge profiles (deep U
   scallops between the fingers, a wide arch on the inner panel) and how much of each finger is left bare, and
   `DragonProfile.CANNIBAL` hands them to `WingMembrane` through `wingEdges`. Each depth is the fraction of the

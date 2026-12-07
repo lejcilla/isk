@@ -49,7 +49,8 @@ What it does
     of its faces lands in the plane of a segment's end. The horns of the head are lined up (turn, see
     horn_stations): few, long segments, cut shorter only where the horn bends or thins fast and toward the point,
     their boxes square to the ones before (but for a slight HORN_TWIST), so the faces run on down the horn as long
-    facets with a small step at each joint: about half the boxes the evenly cut horns had
+    facets with a small step at each joint: two boxes a segment (an octagon in section), the last one slimmer for
+    a sharp point, a single root collar; about a quarter of the boxes the evenly cut horns had
   * a shorter neck: the head (drogon2 and everything under it, with the curled horns U and L) sits NECK_SHORTEN
     (12 units) nearer the chest than on the shared skeleton, so the neck is about 37 units long instead of 49; the
     neck bones' pivots in between are squeezed evenly toward the chest (nz, shorten_neck). The head is built
@@ -221,7 +222,7 @@ def catmull(P, n_out):
 HORNS = [
     # the great horns: long, slender, pale, from the outer back corner of the brow; rise up and back in a wide V,
     # nearly straight, the tip turning up
-    dict(name='H', bone='drogon2', ramp='horn', rolls=(0, 30, 60), rho=6, seg=1.6, turn=18, flare=1.0,
+    dict(name='H', bone='drogon2', ramp='horn', rolls=(0, 45), rho=6, seg=3.0, turn=20, flare=1.0,
          root=(3.6, 41.4, -65.2),
          ref1=dict(R=[(795, 390), (807, 300), (815, 275), (823, 250), (831, 225), (842, 200), (849, 175),
                       (854, 150), (854, 117)],
@@ -229,7 +230,7 @@ HORNS = [
                       (311, 218)], elev=40.0),
          wu=[(0.0, 1.6), (0.3, 1.4), (0.6, 1.05), (0.85, 0.55), (1.0, 0.1)]),
     # the second horns: shorter, beside and below the great horns, along the same line
-    dict(name='H2', bone='drogon2', ramp='horn', rolls=(0, 45), rho=5, seg=1.2, turn=18, flare=0.9,
+    dict(name='H2', bone='drogon2', ramp='horn', rolls=(0, 45), rho=5, seg=2.2, turn=20, flare=0.9,
          root=(4.25, 40.1, -64.4),
          ref1=dict(R=[(850, 400), (855, 355), (860, 305), (861, 265)],
                    L=[(510, 447), (480, 420), (455, 400), (430, 382)], elev=40.0),
@@ -241,14 +242,14 @@ HORNS = [
     # there). They lie along the neck, so they sit on the neck bone Neck4: the game bends them with the neck
     # (SpineSkin blends each vertex by its z, all head at the skull, so the roots follow the head) and they
     # never cut into it when the head turns or rears
-    dict(name='U', bone='Neck4', ramp='curl', rolls=(0, 30, 60), rho=5, seg=1.2, turn=24, flare=0.8,
+    dict(name='U', bone='Neck4', ramp='curl', rolls=(0, 45), rho=5, seg=2.2, turn=20, flare=0.8,
          root=(3.4, 42.1, -59.0),
          model=[(3.4, 42.1, -59.0), (4.3, 42.09, -55.9), (5.3, 41.18, -53.91), (6.1, 40.09, -52.2),
                 (6.7, 39.0, -50.49), (7.05, 38.07, -48.98), (7.2, 37.66, -47.61), (7.2, 37.99, -46.33),
                 (7.05, 38.92, -45.53), (6.85, 40.2, -45.25), (6.6, 41.43, -45.36)],
          wu=[(0.0, 2.5), (0.176, 2.7), (0.308, 2.26), (0.427, 2.14), (0.542, 1.95), (0.641, 1.9), (0.719, 1.75),
              (0.791, 1.55), (0.859, 1.3), (0.931, 1.0), (1.0, 0.15)]),
-    dict(name='L', bone='Neck4', ramp='curl', rolls=(0, 30, 60), rho=5, seg=1.1, turn=24, flare=0.8,
+    dict(name='L', bone='Neck4', ramp='curl', rolls=(0, 45), rho=5, seg=2.0, turn=20, flare=0.8,
          root=(4.0, 30.2, -62.2),
          model=[(4.0, 30.2, -62.2), (4.9, 29.79, -60.09), (5.7, 29.46, -58.34), (6.2, 29.07, -56.48),
                 (6.45, 28.63, -54.63), (6.5, 28.4, -53.23), (6.4, 28.35, -52.17), (6.2, 28.5, -51.39)],
@@ -257,7 +258,7 @@ HORNS = [
     # the cheek hooks (pictures 4 and 9): massive pale hooks from a broad base plate on the jaw hinge, behind and
     # below the eye, curving forward and down past the lower jaw, the tip pointing down by the corner of the mouth.
     # They stay outside the lower jaw, so it opens inside their curve
-    dict(name='C', bone='drogon2', ramp='tusk', rolls=(0, 30, 60), rho=5, seg=1.2, turn=20, flare=0.62, root_blend=0.0,
+    dict(name='C', bone='drogon2', ramp='tusk', rolls=(0, 45), rho=5, seg=2.2, turn=20, flare=0.62, root_blend=0.0,
          root=(5.0, 34.95, -60.75),
          model=[(5.0, 34.95, -60.75), (5.6, 32.78, -62.98), (6.0, 31.32, -65.23), (6.15, 29.98, -66.97),
                 (6.15, 28.74, -67.97), (6.05, 27.57, -68.21), (5.95, 26.88, -68.36)],
@@ -457,16 +458,17 @@ def tail_spikes():
                   0.5)
 
 
-HORN_TURN_TIP = 2.6     # near the point a lined-up horn's segments are at most this many times as long as thick
+HORN_TURN_TIP = 3.0     # near the point a lined-up horn's segments are at most this many times as long as thick
 HORN_STEP = 0.05        # least difference in thickness between two segments of a lined-up horn
-HORN_LEDGE = 0.22       # most a lined-up horn thins along one segment, as a share of its thickness
+HORN_LEDGE = 0.4        # most a lined-up horn thins along one segment, as a share of its thickness
+HORN_STRAY = 0.33       # most the centre line strays from a lined-up horn's segment, as a share of its thickness
 HORN_TWIST = 5.0        # degrees every other segment of a lined-up horn is turned about its axis
 
 
 def horn_stations(P, spec, width):
     """Where a lined-up horn (one with turn) is cut into segments, as fractions of its length. Each segment as
     long as it can be up to seg, but: it turns at most turn degrees from the one before (so a bend stays round),
-    the curve strays from it by at most a fifth of its thickness, the horn thins along it by at most HORN_LEDGE of
+    the curve strays from it by at most HORN_STRAY of its thickness, the horn thins along it by at most HORN_LEDGE of
     its thickness (so the step at each joint stays small) and toward the point it is at most HORN_TURN_TIP times
     as long as thick (so the point stays sharp)."""
     dense, _ = catmull(P, 1201)
@@ -489,7 +491,7 @@ def horn_stations(P, spec, width):
             return False
         mid = dense[(sd > s0) & (sd < s1)] - a
         stray = np.linalg.norm(mid - np.outer(mid @ d, d), axis=1).max() if len(mid) else 0.0
-        return stray <= 0.2 * w
+        return stray <= HORN_STRAY * w
 
     out, s, prev = [0.0], 0.0, None
     while True:
@@ -552,6 +554,8 @@ def build_horn(spec, side):
     # more, or their sides would lie in one plane where they overlap on a straight stretch
     seg_w = [max(width((tseg[i] + tseg[i + 1]) / 2), 0.12) for i in range(nseg)]
     if spec.get('turn'):
+        # the point: the last segment as thick as the horn two thirds of the way along it, so it ends sharp
+        seg_w[-1] = max(width((tseg[-2] + 2 * tseg[-1]) / 3), 0.12)
         for i in range(1, nseg):
             if abs(seg_w[i] - seg_w[i - 1]) < HORN_STEP:
                 seg_w[i] = max(seg_w[i - 1] - HORN_STEP, 0.1)
@@ -574,7 +578,9 @@ def build_horn(spec, side):
             ov = min(0.3 * w, 0.45 * L) if i else bury
             s0, s1 = (C[i] - d_ * ov - C[0]) @ d0, (C[i + 1] - C[0]) @ d0
             caps += [v for j in range(len(spec['rolls'])) for v in (s0 + CAP_STEP * j, s1 - CAP_STEP * j)]
-        for fw, fl, off in ((1.5, 0.75, -0.23), (1.22, 1.15, 0.12)):
+        # boxed horns: a wide short collar and a narrower longer one; lined-up horns: one, between the two
+        collars = ((1.36, 0.95, -0.06),) if spec.get('turn') else ((1.5, 0.75, -0.23), (1.22, 1.15, 0.12))
+        for fw, fl, off in collars:
             o = off * w0
             for _ in range(40):
                 ends = [o + sgn * (fl * w0 / 2 - CAP_STEP * j) for j in (0, 1) for sgn in (-1, 1)]
