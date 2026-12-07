@@ -28,15 +28,6 @@ def main():
     V = np.array([[v[:3] for v in q['v']] for q in quads], dtype=np.float64)  # n,4,3
     UV = np.array([[v[3:5] for v in q['v']] for q in quads], dtype=np.float64)
     SH = np.array([[v[5] for v in q['v']] for q in quads], dtype=np.float64)
-    # corner normals (newer dumps): light every corner like the game's entity shader (two fixed lights and an
-    # ambient floor, minecraft_mix_light) and blend across the face, so smooth meshes look as they do in game
-    NV = None
-    if quads and len(quads[0]['v'][0]) >= 9:
-        NV = np.array([[v[6:9] for v in q['v']] for q in quads], dtype=np.float64)
-        NV /= np.maximum(np.linalg.norm(NV, axis=2, keepdims=True), 1e-9)
-        L0 = np.array([0.2, 1.0, -0.7]); L0 /= np.linalg.norm(L0)
-        L1 = np.array([-0.2, 1.0, 0.7]); L1 /= np.linalg.norm(L1)
-        VL = np.minimum(1.0, 0.6 * (np.maximum(0, NV @ L0) + np.maximum(0, NV @ L1)) + 0.4)
     T = [q['t'] for q in quads]
     # camera
     cy, sy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
@@ -79,7 +70,6 @@ def main():
                 n = -n
             shade = 0.45 + 0.55 * max(0.0, np.dot(n, light))
         shade *= SH[qi, 0]
-        gouraud = NV is not None and T[qi] != 'membrane'
         for tri in ((0, 1, 2), (0, 2, 3)):
             px = sx[qi, list(tri)]; py = syy[qi, list(tri)]; pz = cz_[qi, list(tri)]
             x0, x1 = int(max(0, math.floor(px.min()))), int(min(W - 1, math.ceil(px.max())))
@@ -109,12 +99,7 @@ def main():
             if not m.any():
                 continue
             sub[m] = z[m]
-            if gouraud:
-                lv = VL[qi, list(tri)] * SH[qi, list(tri)]
-                lit = (w0 * lv[0] / pz[0] + w1 * lv[1] / pz[1] + w2 * lv[2] / pz[2]) * z
-                img[y0:y1 + 1, x0:x1 + 1][m] = col[..., :3][m] * lit[m][:, None]
-            else:
-                img[y0:y1 + 1, x0:x1 + 1][m] = col[..., :3][m] * shade
+            img[y0:y1 + 1, x0:x1 + 1][m] = col[..., :3][m] * shade
     Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(out)
     print(out)
 

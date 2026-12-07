@@ -51,13 +51,6 @@ The header of `cannibal_build.py` describes what is removed and added.
   z so no two box faces share a plane. The cheek hooks (`C`) and the curled horns behind the head (`U`, `L`) in
   `HORNS` are traced on the same picture and lifted with `refmap.py`. The curled horns lie along the neck, so
   they are put on the neck bone `Neck4` and bend with it.
-- The horns of the head (`MESH_HORNS`: `H`, `H2`, `C`, `U`, `L`) are each one smooth piece instead of a stack of
-  boxes: `build_horn_mesh` lofts a round tube along the same centre line with the same thickness (`wu`), and
-  `paint_horn_strip` paints one texture strip per horn pair. They go into the geometry as a Bedrock `poly_mesh`
-  on their bone (`drogon2`, or `Neck4` for the curled ones), with a normal at every corner so the game shades
-  them smoothly; the mod's loader reads it (`BedrockModelLoader.buildMesh`, drawn by
-  `BedrockModelRenderer.renderMesh`, bent with the neck like the cubes). Tune the look with the `MESH_*` and
-  `RING_*` constants (corners round, ring spacing, ridge spacing and depth).
 - The wings' outline is cut in the mod, not here: `CannibalWings.java` holds the trailing-edge profiles (deep U
   scallops between the fingers, a wide arch on the inner panel) and how much of each finger is left bare, and
   `DragonProfile.CANNIBAL` hands them to `WingMembrane` through `wingEdges`. Each depth is the fraction of the
@@ -73,15 +66,12 @@ The header of `cannibal_build.py` describes what is removed and added.
 ## Check
 
 - `preview.py <geo> <png> <out.png> name:yaw:pitch:ortho:x,y,z[:head|all] ...`: software render of the rest
-  pose (same face and UV conventions as the mod's own loader). It draws the cubes only, so not the smooth horns:
-  for those use `../preview/PoseDump.java` and `../preview/render.py`, which run the mod's own loader and
-  renderer (and `-DneckYaw` / `-DneckPitch` on PoseDump bend the neck).
+  pose (same face and UV conventions as the mod's own loader).
 - `overlay.py <geo> <png> <reference-4.png> <out.png> [alpha]`: the head's left side drawn in the reference
   picture's own pixels, so each horn can be compared with the art.
 - `zfight.py <geo> [--all]`: lists pairs of faces that lie in one plane and overlap in the rest pose (they
   flicker in game). The current model has none; `--all` also lists back-to-back pairs, where two solid boxes
   meet end to end and neither face can be seen.
-- `overlay.py` and `zfight.py` look at the cubes only, like `preview.py`.
 
 ## Patch a release jar
 

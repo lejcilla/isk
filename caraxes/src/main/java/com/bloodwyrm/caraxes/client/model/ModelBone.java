@@ -8,8 +8,6 @@ public final class ModelBone {
     public final ModelBone parent;
     public final List<ModelBone> children = new ArrayList<>();
     public final List<ModelCube> cubes = new ArrayList<>();
-    /** Free meshes (Bedrock poly_mesh), drawn after the cubes; usually none. */
-    public final List<ModelMesh> meshes = new ArrayList<>();
     public int index;
     public final float pivotX;
     public final float pivotY;

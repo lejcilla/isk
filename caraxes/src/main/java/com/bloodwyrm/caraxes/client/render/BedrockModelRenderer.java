@@ -3,7 +3,6 @@ package com.bloodwyrm.caraxes.client.render;
 import com.bloodwyrm.caraxes.client.model.BedrockModel;
 import com.bloodwyrm.caraxes.client.model.ModelBone;
 import com.bloodwyrm.caraxes.client.model.ModelCube;
-import com.bloodwyrm.caraxes.client.model.ModelMesh;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -88,12 +87,6 @@ public final class BedrockModelRenderer {
                     }
 
                     poseStack.popPose();
-                }
-            }
-
-            for (ModelMesh mesh : bone.meshes) {
-                if (draw && !mesh.hidden) {
-                    renderMesh(mesh, segment != null && prevPose != null ? segment : null, prevPose, nextPose, poseStack, ctx);
                 }
             }
 
@@ -208,32 +201,6 @@ public final class BedrockModelRenderer {
                     }
                 }
             }
-        }
-    }
-
-    /**
-     * A free mesh: every corner with its own normal, so the lighting blends smoothly across the faces. On a bone that
-     * the spine skin bends (segment not null) each corner is blended between the neighbouring bones by its z, like
-     * the cubes' corners; the normals follow the bone itself.
-     */
-    private static void renderMesh(
-        ModelMesh mesh, SpineSkin.Segment segment, Matrix4f prevPose, Matrix4f nextPose, PoseStack poseStack, BedrockModelRenderer.Ctx ctx
-    ) {
-        Matrix4f own = poseStack.last().pose();
-        Matrix3f normalMat = poseStack.last().normal();
-        BedrockModelRenderer.Blender blend = segment == null ? null : new BedrockModelRenderer.Blender(segment, prevPose, own, nextPose);
-        Vector3f p = new Vector3f();
-        Vector3f n = new Vector3f();
-
-        for (int k : mesh.faces) {
-            if (blend != null) {
-                p.set(blend.apply(mesh.x[k], mesh.y[k], mesh.z[k]));
-            } else {
-                own.transformPosition(mesh.x[k], mesh.y[k], mesh.z[k], p);
-            }
-
-            normalMat.transform(n.set(mesh.nx[k], mesh.ny[k], mesh.nz[k]));
-            ctx.buffer.vertex(p.x, p.y, p.z, ctx.r, ctx.g, ctx.b, ctx.a, mesh.u[k], mesh.v[k], ctx.overlay, ctx.light, n.x, n.y, n.z);
         }
     }
 

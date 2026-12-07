@@ -28,26 +28,25 @@ import java.util.Map;
 
 /**
  * Offline pose dump for the preview renderer: runs the mod's own animator, wing shape and wing membrane code on a
- * dragon profile and writes every emitted quad (model space, blocks) with its UVs, shade and corner normals as JSON.
+ * dragon profile and writes every emitted quad (model space, blocks) with its UVs as JSON.
  *
  * usage: PoseDump <resources dir> <profile> <state> <seconds> <out.json>  (-Djaw=degrees opens the mouth)
  *   state: rest | idle | walk | air | glide | hover | sleep | fire
- *   -DneckYaw=degrees / -DneckPitch=degrees bend the neck (spread over Neck, Neck2, Neck4)
  */
 public final class PoseDump {
     static final class Rec implements VertexConsumer {
         final List<float[]> verts = new ArrayList<>();
         final List<String> tex = new ArrayList<>();
         String cur = "body";
-        float x, y, z, u, v, r = 1, g = 1, b = 1, nx, ny = 1, nz;
+        float x, y, z, u, v, r = 1, g = 1, b = 1;
 
         public VertexConsumer vertex(double x, double y, double z) { this.x = (float) x; this.y = (float) y; this.z = (float) z; return this; }
         public VertexConsumer color(int r, int g, int b, int a) { this.r = r / 255f; this.g = g / 255f; this.b = b / 255f; return this; }
         public VertexConsumer uv(float u, float v) { this.u = u; this.v = v; return this; }
         public VertexConsumer overlayCoords(int u, int v) { return this; }
         public VertexConsumer uv2(int u, int v) { return this; }
-        public VertexConsumer normal(float x, float y, float z) { this.nx = x; this.ny = y; this.nz = z; return this; }
-        public void endVertex() { verts.add(new float[]{x, y, z, u, v, r, g, b, nx, ny, nz}); tex.add(cur); }
+        public VertexConsumer normal(float x, float y, float z) { return this; }
+        public void endVertex() { verts.add(new float[]{x, y, z, u, v, r, g, b}); tex.add(cur); }
         public void defaultColor(int r, int g, int b, int a) {}
         public void unsetDefaultColor() {}
     }
@@ -110,16 +109,6 @@ public final class PoseDump {
             ModelBone jawBone = model.bone("jaw");
             if (jawBone != null) jawBone.rotX += (float) Math.toRadians(Double.parseDouble(System.getProperty("jaw")));
         }
-        // -DneckYaw / -DneckPitch (degrees): bend the neck, spread over its three bones (tests the neck's skinning)
-        for (String[] p : new String[][]{{"neckYaw", "y"}, {"neckPitch", "x"}}) {
-            if (System.getProperty(p[0]) == null) continue;
-            float a = (float) Math.toRadians(Double.parseDouble(System.getProperty(p[0]))) / 3.0F;
-            for (String n : new String[]{"Neck", "Neck2", "Neck4"}) {
-                ModelBone b = model.bone(n);
-                if (b == null) continue;
-                if (p[1].equals("y")) b.rotY += a; else b.rotX += a;
-            }
-        }
         ModelBone torso = model.bone("drogon3");
         if (torso != null) {
             org.joml.Matrix4f sm = new org.joml.Matrix4f().scale(2.0F);
@@ -147,8 +136,7 @@ public final class PoseDump {
                 for (int k = 0; k < 4; k++) {
                     float[] v = rec.verts.get(i + k);
                     if (k > 0) w.print(',');
-                    w.print(String.format(Locale.ROOT, "[%.4f,%.4f,%.4f,%.5f,%.5f,%.3f,%.4f,%.4f,%.4f]", v[0], v[1], v[2], v[3], v[4], v[5],
-                        v[8], v[9], v[10]));
+                    w.print(String.format(Locale.ROOT, "[%.4f,%.4f,%.4f,%.5f,%.5f,%.3f]", v[0], v[1], v[2], v[3], v[4], v[5]));
                 }
                 w.print("]}");
             }

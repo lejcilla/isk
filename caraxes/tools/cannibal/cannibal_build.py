@@ -10,8 +10,8 @@ writes into <out_dir>: cannibal.geo.json, cannibal.png (2048 x 2048), cannibal_w
 
 The geometry keeps texture_width/height 1024. The texture is stored at twice that size (2048 x 2048): the game
 maps UVs as a fraction of texture_width, so every old box keeps its look (each old texel becomes 2 x 2 pixels)
-and the new boxes get per-face UVs at up to 6 pixels per model unit, in half-texel steps. The smooth horns get a
-strip each (MESH_RHO pixels per model unit along the horn, MESH_COLS once around it).
+and the new boxes get per-face UVs at up to 6 pixels per model unit, in half-texel steps. That is the detail on
+the horns: growth rings, grooves and wear along each horn, painted pixel by pixel from where it sits.
 
 Model space: Bedrock units, front = -z, up = +y. None of the head and neck bones are rotated in the rest pose, so
 every coordinate here is plain model space. The dragon's left side is +x; everything is built on the left side
@@ -44,15 +44,9 @@ What it does
       L  the lower curled horns, darker grey: from under the cheek hook's root back along the lower side of
          the neck, the tip turning up and in (about 11.5 units, 2.2 thick at the root)
     U and L lie along the neck, so they sit on the neck bone Neck4 and bend with it (their roots follow the head)
-    These five (MESH_HORNS) are each one smooth piece, not boxes: a tube lofted along the traced centre line
-    (build_horn_mesh: MESH_SIDES corners round, rings closer together where the horn bends, a round flare at the
-    root sunk into the skin, low slanted growth ridges near the root, closing to a sharp point), with normals
-    taken from the surface so the game shades it smoothly. Each horn pair shares one texture strip
-    (paint_horn_strip: the colour ramp, the root fading into the hide, darker valleys between the ridges, soft
-    grooves and hairline streaks along the horn, a faint mottling; no texel noise). They are written as a Bedrock
-    poly_mesh on their bone (drogon2 for H, H2 and C; Neck4 for U and L), which the mod's loader reads
-    (BedrockModelLoader.buildMesh). The tail club T is still built of boxes: each segment two or three boxes
-    turned about the axis (a star in section), all rotations exact (x, y, z)
+    Every horn is a smooth spline cut into short segments; each segment is two or three boxes turned about the
+    horn's axis (a star in section), all rotations exact (x, y, z). The root collar (flare) is placed so none
+    of its faces lands in the plane of a segment's end
   * a shorter neck: the head (drogon2 and everything under it, with the curled horns U and L) sits NECK_SHORTEN
     (12 units) nearer the chest than on the shared skeleton, so the neck is about 37 units long instead of 49; the
     neck bones' pivots in between are squeezed evenly toward the chest (nz, shorten_neck). The head is built
@@ -219,8 +213,7 @@ def catmull(P, n_out):
 # picture px, root first (R = the picture's right horn = the dragon's left), elev: the rise of the horn's plane
 # toward the tail. model: a centre line given directly in model units (left side). root: where the horn leaves
 # the skull (model units, left side); wu: thickness in model units along the horn as (fraction, units); rolls:
-# box turns about the horn's axis per segment; rho: texture pixels per model unit; seg: segment length (rolls, rho
-# and seg only matter for a horn built of boxes, the tail club; the others are smooth meshes, see MESH_HORNS).
+# box turns about the horn's axis per segment; rho: texture pixels per model unit; seg: segment length.
 HORNS = [
     # the great horns: long, slender, pale, from the outer back corner of the brow; rise up and back in a wide V,
     # nearly straight, the tip turning up
@@ -558,220 +551,6 @@ def build_horn(spec, side):
                               dict(kind='horn', t0=ta, t1=t1, seg_n=n_.tolist(), seg_b=b_.tolist(),
                                    seg_c=centre.tolist(), seg_d=d_.tolist(), **common)))
     return boxes
-
-
-# ------------------------------------------------------------------------ smooth horns (poly_mesh)
-
-MESH_HORNS = ('H', 'H2', 'C', 'U', 'L')  # built as one smooth mesh each; the rest of HORNS (the tail club) as boxes
-MESH_SIDES = 14                          # corners around a horn
-MESH_STEP = 0.32                         # most model units between rings along a horn
-MESH_TURN = math.radians(7.0)            # most the centre line turns between two rings
-MESH_RHO = 10                            # texture pixels per model unit along a horn's strip
-MESH_COLS = 48                           # texture pixels around a horn
-RING_PERIOD = 0.9                        # model units between the growth ridges near a horn's root
-RING_DEPTH = 0.022                       # how far a ridge stands out, as a share of the radius
-
-
-def horn_curve(spec, side):
-    """Centre-line points of a horn (model space, the side's own x)."""
-    if 'ref1' in spec:
-        r = spec['ref1']
-        P, _, _ = ref1map.lift_pair(r['R'], r['L'], spec['root'], r.get('elev', 40.0))
-    else:
-        P = np.array(spec['model'], float)
-    return P * [side, 1, 1]
-
-
-def horn_width(spec, t):
-    wprof = spec['wu']
-    return float(np.interp(t, [a for a, _ in wprof], [b for _, b in wprof]))
-
-
-def ring_weight(t):
-    """How strongly the growth ridges show at t along a horn: full at the root, gone by about a third of the way."""
-    return 1.0 - smooth(0.08, 0.38, t)
-
-
-def ring_wave(s, a):
-    """The growth ridges at s model units from the root and angle a around the horn: +1 on a ridge, -1 between two.
-    A little uneven in spacing and slanted round the horn, as grown rings are."""
-    return np.cos(2 * math.pi * s / RING_PERIOD + 0.6 * np.sin(1.3 * s + 0.5) + 0.45 * np.cos(a + 0.4))
-
-
-def build_horn_mesh(spec, side):
-    """One horn as a single smooth tube (a loft of rings along the traced centre line): the same centre line and
-    thickness (wu) as the box horns had, a round flare at the root sunk into the skin, low growth ridges near the
-    root, closing to a sharp point. Returns the ring grid: positions (R, S+1, 3) with the last column repeating the
-    first (the texture seam), normals, the distance s of each ring from the root along the horn, and the root's
-    burial depth; the root end is closed by a cap."""
-    P = horn_curve(spec, side)
-    _, length = catmull(P, 400)
-    dense, _ = catmull(P, 1201)
-    sd = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(dense, axis=0), axis=1))])
-    w0 = horn_width(spec, 0.0)
-    # ring positions along the horn: at most MESH_STEP apart, closer where the centre line bends (MESH_TURN), near
-    # the root's flare, and five to a ridge where the growth ridges are
-    tng = np.gradient(dense, sd, axis=0)
-    curv = np.linalg.norm(np.gradient(tng / np.linalg.norm(tng, axis=1, keepdims=True), sd, axis=0), axis=1)
-    s_list, s = [], 0.0
-    while s < length - 0.05:
-        s_list.append(s)
-        k = float(np.interp(s, sd, curv))
-        step = min(MESH_STEP, MESH_TURN / max(k, 1e-6))
-        if ring_weight(s / length) > 0.03:
-            step = min(step, RING_PERIOD / 5)
-        if s < 0.6 * w0:
-            step = min(step, 0.12 * w0)
-        s += step
-    s_list.append(length)
-    bury = 0.55 * w0
-    s_all = np.array([-bury, -0.5 * bury] + s_list)
-    # centre and parallel-transport frame of every ring; behind the root the tube runs straight back into the skull
-    cen = np.stack([np.interp(np.clip(s_all, 0, length), sd, dense[:, k]) for k in range(3)], 1)
-    tan = np.stack([np.interp(np.clip(s_all, 0, length), sd, np.gradient(dense[:, k], sd)) for k in range(3)], 1)
-    tan /= np.linalg.norm(tan, axis=1, keepdims=True)
-    d0 = tan[2]
-    for i in (0, 1):
-        tan[i] = d0
-        cen[i] = cen[2] + d0 * s_all[i]
-    n, b, d = frame_from(d0, up=(side * 0.6, 0.8, 0.0))
-    frames = []
-    for i in range(len(s_all)):
-        d_new = tan[i]
-        v = np.cross(d, d_new)
-        sv, cv = np.linalg.norm(v), float(d @ d_new)
-        if sv > 1e-9:
-            ax = v / sv
-            ang = math.atan2(sv, cv)
-            K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
-            R = np.eye(3) + math.sin(ang) * K + (1 - math.cos(ang)) * K @ K
-            n, b = R @ n, R @ b
-        d = d_new
-        frames.append((n.copy(), b.copy(), d.copy()))
-    # radius: the box horns' thickness (a star of rolled boxes about 0.51 w across), a round flare at the root
-    # (as wide as the old collar boxes, fading out within about one root width), low ridges near the root, a point
-    t_all = np.clip(s_all / length, 0, 1)
-    rad = np.array([0.51 * max(horn_width(spec, t), 0.02) for t in t_all])
-    flare = spec.get('flare', 0.0)
-    rad *= 1 + 0.5 * flare * np.exp(-((np.maximum(s_all, 0) + 0.1 * w0) / (0.45 * w0)) ** 2)
-    rad[-1] = 0.0
-    S = MESH_SIDES
-    ang = np.arange(S + 1) / S * 2 * math.pi
-    ridge = (ring_weight(t_all) * (s_all > 0.3 * w0))[:, None] * ring_wave(s_all[:, None], ang[None, :])
-    rr = rad[:, None] * (1 + RING_DEPTH * ridge)                     # (rings, corners)
-    pos = np.zeros((len(s_all), S + 1, 3))
-    rad_dir = np.zeros_like(pos)
-    for i, (n_, b_, d_) in enumerate(frames):
-        e = np.cos(ang)[:, None] * n_ + np.sin(ang)[:, None] * b_
-        rad_dir[i] = e
-        pos[i] = cen[i] + rr[i][:, None] * e
-    # normals from the surface itself (along and around), turned outward; at the point from the cone's slope
-    nrm = np.zeros_like(pos)
-    for i in range(len(s_all)):
-        ia, ib = max(i - 1, 0), min(i + 1, len(s_all) - 1)
-        along = pos[ib] - pos[ia]
-        around = np.roll(pos[i][:-1], -1, 0) - np.roll(pos[i][:-1], 1, 0)
-        around = np.vstack([around, around[:1]])
-        nn = np.cross(around, along)
-        flip = np.sum(nn * rad_dir[i], 1) < 0
-        nn[flip] *= -1
-        ln = np.linalg.norm(nn, axis=1)
-        if i == len(s_all) - 1 or np.any(ln < 1e-9):
-            dr = (rad[i] - rad[ia]) / max(s_all[i] - s_all[ia], 1e-6)
-            nn = rad_dir[i] - dr * frames[i][2]
-            ln = np.linalg.norm(nn, axis=1)
-        nrm[i] = nn / ln[:, None]
-    return dict(pos=pos, nrm=nrm, s=s_all, length=length, bury=bury, w0=w0, cap=(cen[0], -d0))
-
-
-def horn_strip_size(spec):
-    """(width, height) in texture pixels of a horn's strip, its 1 px border included; both sides of the dragon
-    share it. The strip lies along the texture's x (root at the left), once around the horn down its y."""
-    m = build_horn_mesh(spec, 1)
-    return int(math.ceil((m['length'] + m['bury']) * MESH_RHO)) + 2, MESH_COLS + 2
-
-
-def paint_horn_strip(img, rect, spec):
-    """A horn's texture strip: down the strip from the buried root to the point, across it once around. Smooth
-    colour only (no texel noise): the horn's colour ramp, the root blending into the hide, soft darker bands in
-    the valleys between the growth ridges, faint fluting along the horn and a gentle mottling."""
-    x0, y0, W, H = rect
-    m = build_horn_mesh(spec, 1)
-    L, bury, w0 = m['length'], m['bury'], m['w0']
-    W, H = W - 2, H - 2                               # inside the border
-    s = -bury + (np.arange(W) + 0.5) / W * (L + bury)  # model units from the root
-    a = (np.arange(H) + 0.5) / H * 2 * math.pi
-    A, S = np.meshgrid(a, s, indexing='ij')          # (H, W): around down the strip, along across it
-    T = np.clip(S / L, 0, 1)
-    col = ramp(RAMPS[spec['ramp']], T.ravel()).reshape(H, W, 3)
-    rw = ring_weight(T) * (S > 0.3 * w0)
-    valley = 0.5 - 0.5 * ring_wave(S, A)                             # 1 between two ridges
-    f = 1 - 0.12 * rw * valley
-    # the horn's grain: soft grooves along it, wavering, and a few darker hairline streaks
-    cyl = lambda r, k: np.stack([np.cos(A).ravel() * r, np.sin(A).ravel() * r, S.ravel() * k], 1)
-    warp = fbm(cyl(1.0, 0.3), 1.0, 67).reshape(H, W)
-    groove = 0.5 + 0.5 * np.cos(9 * A + 2.4 * warp + 0.8 * np.sin(0.5 * S))
-    f *= 1 - 0.07 * groove * smooth(0.06, 0.25, T)
-    streak = np.abs(fbm(cyl(1.6, 0.12), 1.0, 31).reshape(H, W) - 0.5)
-    f *= 1 - (0.1 if spec['ramp'] == 'tusk' else 0.18) * (1 - smooth(0.0, 0.03, streak)) * smooth(0.1, 0.35, T)
-    mott = fbm(cyl(1.3, 0.45), 1.0, 61).reshape(H, W)
-    f *= 0.95 + 0.1 * mott
-    col = col * f[..., None]
-    tb = spec.get('root_blend')
-    if tb is None:
-        tb = min(0.35, 1.3 * w0 / L)
-    skin = mix(COAL, COAL_HI, 0.3)
-    wskin = (1 - smooth(0.1 * tb, tb, T)) if tb > 0 else np.zeros_like(T)
-    wskin = np.where(S < 0, 1.0, wskin) if tb > 0 else wskin
-    col = col * (1 - wskin[..., None]) + skin * wskin[..., None]
-    col = np.clip(np.round(col), 0, 255).astype(np.uint8)
-    # the border: around the horn it wraps, at the ends it repeats the end column
-    col = np.concatenate([col[-1:], col, col[:1]], 0)
-    col = np.concatenate([col[:, :1], col, col[:, -1:]], 1)
-    img[y0:y0 + H + 2, x0:x0 + W + 2, :3] = col
-    img[y0:y0 + H + 2, x0:x0 + W + 2, 3] = 255
-
-
-def horn_mesh_part(spec, side, rect):
-    """One horn's corners and faces for a bone's poly_mesh: positions, normals, uvs (fractions of the texture, v
-    counted up from the bottom as Bedrock has it) and quads (the root cap as triangles)."""
-    m = build_horn_mesh(spec, side)
-    x0, y0, W, H = rect
-    x0, y0, W, H = x0 + 1, y0 + 1, W - 2, H - 2      # inside the border
-    R, C = m['pos'].shape[:2]
-    along = (m['s'] + m['bury']) / (m['length'] + m['bury'])
-    pos = m['pos'].reshape(-1, 3)
-    nrm = m['nrm'].reshape(-1, 3)
-    uu = (x0 + along * W) / TEX
-    vv = (y0 + np.arange(C) / (C - 1) * H) / TEX
-    uv = np.stack([np.repeat(uu, C), np.tile(1 - vv, R)], 1)
-    quads = []
-    for i in range(R - 1):
-        for j in range(C - 1):
-            quads.append((i * C + j, i * C + j + 1, (i + 1) * C + j + 1, (i + 1) * C + j))
-    # the root cap: a fan round the centre of the first ring
-    c_pos, c_n = m['cap']
-    ci = len(pos)
-    pos = np.vstack([pos, c_pos])
-    nrm = np.vstack([nrm, c_n])
-    uv = np.vstack([uv, [(x0 + 0.5) / TEX, 1 - (y0 + H / 2) / TEX]])
-    for j in range(C - 1):
-        quads.append((ci, j + 1, j, j))
-    return dict(pos=pos, nrm=nrm, uv=uv, quads=quads)
-
-
-def poly_mesh_json(parts, shift_z=0.0):
-    """Merge horn parts into one Bedrock poly_mesh (every corner its own position, normal and uv index)."""
-    P, N, U, polys = [], [], [], []
-    for part in parts:
-        base = len(P)
-        P += [[round(float(p[0]), 4), round(float(p[1]), 4), round(float(p[2]) + shift_z, 4)] for p in part['pos']]
-        N += [[round(float(v), 4) for v in n] for n in part['nrm']]
-        U += [[round(float(v), 6) for v in uv] for uv in part['uv']]
-        for q in part['quads']:
-            corners = [base + k for k in (q if len(set(q)) == 4 else q[:3])]
-            polys.append([[k, k, k] for k in corners])
-    return {'normalized_uvs': True, 'positions': P, 'normals': N, 'uvs': U, 'polys': polys}
 
 
 def build_spike(sp, side, idx):
@@ -2028,8 +1807,6 @@ def main():
         for spec in HORNS:
             if spec.get('center') and side < 0:
                 continue                        # on the centre line: one is enough
-            if spec['name'] in MESH_HORNS:
-                continue                        # smooth meshes, added after the texture is packed
             for c in build_horn(spec, side):
                 new.append((spec['bone'], c))
                 hmap.append((spec['name'], side))
@@ -2063,32 +1840,17 @@ def main():
                 used[max(0, int(math.floor(v0))):int(math.ceil(v1)), max(0, int(math.floor(u0))):int(math.ceil(u1))] = True
     areas = free_areas(used)
     packer = Packer(areas)
-    # the smooth horns' strips first (one per horn, both sides share it), then the boxes
-    strips = {}
-    for spec in HORNS:
-        if spec['name'] in MESH_HORNS:
-            w, h = horn_strip_size(spec)
-            x, y = packer.take(w, h)
-            strips[spec['name']] = (x, y, w, h)
     cubes = [c for _, c in new]
     # biggest rho first so the horns get the best spots
     for c in sorted(cubes, key=lambda c: -c['_paint'].get('rho', 2)):
         assign_face_uvs([c], packer)
     rng = np.random.default_rng(7)
     paint_new(big, glow, cubes, rng)
-    for spec in HORNS:
-        if spec['name'] in strips:
-            paint_horn_strip(big, strips[spec['name']], spec)
     for bone, c in new:
         c.pop('_paint')
         by[bone].setdefault('cubes', []).append(c)
     # painted where they were built; now the head moves back onto the shorter neck
     shorten_neck(bones, by, at_skull)
-    # the smooth horns, built where they leave the skull like everything else, move back with the head
-    for bone in sorted({spec['bone'] for spec in HORNS if spec['name'] in strips}):
-        parts = [horn_mesh_part(spec, side, strips[spec['name']]) for spec in HORNS
-                 if spec['name'] in strips and spec['bone'] == bone for side in (1, -1)]
-        by[bone]['poly_mesh'] = poly_mesh_json(parts, NECK_SHORTEN)
     tex = Image.fromarray(big, 'RGBA')
     out = out_dir.rstrip('/') + '/'
     json.dump(geo, open(out + 'cannibal.geo.json', 'w'), separators=(',', ':'))
@@ -2098,9 +1860,8 @@ def main():
     if mout:
         json.dump(hmap, open(mout, 'w'))
     total = sum(len(b.get('cubes', [])) for b in bones)
-    faces = sum(len(b['poly_mesh']['polys']) for b in bones if 'poly_mesh' in b)
-    print(f'removed {removed} old boxes, added {len(new)} ({k} spikes); total {total} boxes; '
-          f'{2 * len(strips)} smooth horns ({faces} faces); texture rows used up to y={packer.y + packer.row}')
+    print(f'removed {removed} old boxes, added {len(new)} ({sum(1 if h.get("center") else 2 for h in HORNS)} horns, {k} spikes); total {total} boxes; '
+          f'texture rows used up to y={packer.y + packer.row}')
 
 
 if __name__ == '__main__':

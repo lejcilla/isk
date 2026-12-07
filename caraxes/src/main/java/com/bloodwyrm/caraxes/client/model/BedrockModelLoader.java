@@ -95,66 +95,11 @@ public final class BedrockModelLoader {
             }
         }
 
-        if (json.has("poly_mesh")) {
-            bone.meshes.add(buildMesh(json.getAsJsonObject("poly_mesh"), texW, texH, scale));
-        }
-
         for (String child : childrenOf.getOrDefault(name, List.of())) {
             bone.children.add(buildBone(child, bone, raw, childrenOf, texW, texH, all, byName, scale));
         }
 
         return bone;
-    }
-
-    /**
-     * A Bedrock poly_mesh: positions, normals and uvs, and polys as lists of three or four [position, normal, uv]
-     * index triples. As in Bedrock, uvs count v up from the bottom of the texture; with normalized_uvs they are
-     * fractions of it, otherwise texels. Each corner becomes a vertex of its own (positions and normals mirrored in x
-     * like the cubes'); a triangle repeats its last corner so it can be drawn as a quad.
-     */
-    private static ModelMesh buildMesh(JsonObject json, int texW, int texH, double scale) {
-        JsonArray positions = json.getAsJsonArray("positions");
-        JsonArray normals = json.getAsJsonArray("normals");
-        JsonArray uvs = json.getAsJsonArray("uvs");
-        JsonArray polys = json.getAsJsonArray("polys");
-        boolean normalized = json.has("normalized_uvs") && json.get("normalized_uvs").getAsBoolean();
-        int corners = polys.size() * 4;
-        float[] x = new float[corners], y = new float[corners], z = new float[corners];
-        float[] nx = new float[corners], ny = new float[corners], nz = new float[corners];
-        float[] u = new float[corners], v = new float[corners];
-        int[] faces = new int[corners];
-        int k = 0;
-
-        for (JsonElement pe : polys) {
-            JsonArray poly = pe.getAsJsonArray();
-            if (poly.size() != 3 && poly.size() != 4) {
-                throw new JsonParseException("poly_mesh polygons need 3 or 4 corners, not " + poly.size());
-            }
-
-            for (int c = 0; c < 4; c++) {
-                JsonArray idx = poly.get(Math.min(c, poly.size() - 1)).getAsJsonArray();
-                double[] p = toArray(positions.get(idx.get(0).getAsInt()).getAsJsonArray());
-                double[] n = toArray(normals.get(idx.get(1).getAsInt()).getAsJsonArray());
-                double[] t = toArray(uvs.get(idx.get(2).getAsInt()).getAsJsonArray());
-                x[k] = (float)(-p[0] * scale / 16.0);
-                y[k] = (float)(p[1] * scale / 16.0);
-                z[k] = (float)(p[2] * scale / 16.0);
-                double len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-                if (len < 1.0E-9) {
-                    len = 1.0;
-                }
-
-                nx[k] = (float)(-n[0] / len);
-                ny[k] = (float)(n[1] / len);
-                nz[k] = (float)(n[2] / len);
-                u[k] = (float)(normalized ? t[0] : t[0] / texW);
-                v[k] = (float)(normalized ? 1.0 - t[1] : 1.0 - t[1] / texH);
-                faces[k] = k;
-                k++;
-            }
-        }
-
-        return new ModelMesh(x, y, z, nx, ny, nz, u, v, faces);
     }
 
     private static ModelCube buildCube(JsonObject json, Double boneInflate, int texW, int texH, double scale) {
