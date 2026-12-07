@@ -23,8 +23,9 @@ What it does
     three stepped boxes and its flat spike planes (Neck, Neck2, Neck4, neckfins1-3)
   * a new head, sculpted on the side render (reference image 4; see head_section, jaw_section, head_boxes): a
     rounded loft cut into short segments along z, each a stack of boxes (palate, a broad upper lip, a set-back
-    face, the brow, a bony keel) with bevels along the edges, so no flat walls or square corners. The nose slopes
-    down to a blunt snout that overhangs a shorter, deep lower jaw; the lips meet on the original lip planes so
+    face, the brow, a bony keel) with bevels along the edges, so no flat walls or square corners. A wedge: the
+    nose slopes from a high brow down to a low, narrow, pointed tip that hooks over a shorter lower jaw, whose
+    chin rises to meet it and whose underside is a V; the lips meet on the original lip planes so
     the open mouth shows a palate, gums, the tongue and a dark gullet. On it: a heavy brow and a scowl over a
     deep-set eye, a cheek ridge, cheek and jaw-hinge masses, jowls, a back-of-skull crown, temple bosses,
     nostrils, and bony plates scattered along the brow and beside the keel (face_plates)
@@ -70,11 +71,14 @@ What it does
     side. All on the last tail bone (Tail5), so it swings with the tail. The tail's last box and its two flat fin
     planes are shortened (fix_original) so they end inside the club and where it begins
   * spikes on the head: a row of brow blades along each brow, rooted on the new head's upper bevel; a mohawk
-    crest traced blade by blade from reference image 4 on the bony keel along the top of the head (short and
-    leaning forward over the snout, tall blades up to ~9 units behind the eyes); a beard under the jaw.
-    Crest spikes are flat blades (broad from the side, thin from the front)
-  * fangs: a row of upper fangs hanging over the lower jaw and lower fangs rising outside the upper jaw, each row
-    set into the recessed tooth band of the new head
+    crest traced blade by blade from reference image 4 on the bony keel behind the eyes (tall blades up to ~9
+    units); in front of it a row of small hooked thorns along the ridge of the nose, curling back and growing
+    toward the brow (NOSE_THORNS); a beard under the jaw. Crest spikes and thorns are flat blades (broad from
+    the side, thin from the front)
+  * teeth (fang_boxes), after the Whispering / Screaming Death: curved needles in an outer row along each lip (15
+    upper, 14 lower a side), two more rows inside each jaw and a ring round the gullet. With the mouth shut they
+    lie inside the other jaw, but for the crooked ones (CROOKED: ten a side, not mirrored), which lean out past
+    the other jaw's lip at their own angles; open, the rows fill the mouth
   * paints him black all over but for his horns: the body near-black (fine scales in 3D, a little lighter on the
     belly plates), the spikes, blades, thorns and claws as black as the hide (RAMPS), the wing bones the same flat
     black as the membranes; the inside of the mouth black with a tinge of green (palate ridges, gums, a black
@@ -1043,14 +1047,18 @@ TEETH_LOW = [(-79.6, 1.3), (-78.7, 0.95), (-77.7, 1.3), (-76.75, 1.0), (-75.8, 1
 TEETH_IN = [  # (bone, inset from the lip edge, z from, z to, count, length from, length to)
     ('drogon2', 0.6, -78.0, -66.0, 11, 1.2, 0.9), ('drogon2', 1.2, -75.6, -66.4, 9, 1.0, 0.75),
     ('jaw', 0.6, -78.4, -66.3, 11, 1.1, 0.85), ('jaw', 1.2, -75.9, -66.7, 9, 0.95, 0.7)]
-# Crooked teeth: a few of the outer rows (no two alike, the sides not mirrored) lean out past the other jaw's lip, so
+# Crooked teeth: ten a side of the outer rows (no two alike, the sides not mirrored) lean out past the other jaw's lip, so
 # they stick out of the shut mouth. (side, row 0 upper / 1 lower, index in TEETH_UP / TEETH_LOW):
 # (lean out from the jaw's plane, rake toward the throat (+) or the nose (-), length factor, tip curl), degrees
 CROOKED = {
-    (1, 0, 1): (18, -8, 1.1, 14), (1, 0, 5): (26, 14, 1.0, 10), (1, 0, 9): (16, 4, 1.05, 18),
-    (1, 1, 2): (24, -12, 1.15, 12),
-    (-1, 0, 3): (17, 6, 1.1, 16), (-1, 0, 7): (28, -10, 1.0, 8),
-    (-1, 1, 0): (21, 10, 1.1, 14), (-1, 1, 5): (27, -6, 1.2, 10),
+    (1, 0, 0): (14, -14, 1.0, 10), (1, 0, 1): (18, -8, 1.1, 14), (1, 0, 4): (22, 6, 1.05, 12),
+    (1, 0, 5): (26, 14, 1.0, 10), (1, 0, 7): (19, -5, 1.1, 16), (1, 0, 9): (16, 4, 1.05, 18),
+    (1, 0, 11): (23, 10, 1.0, 12),
+    (1, 1, 2): (24, -12, 1.15, 12), (1, 1, 4): (19, 8, 1.1, 14), (1, 1, 8): (26, -4, 1.2, 10),
+    (-1, 0, 2): (20, -6, 1.15, 12), (-1, 0, 3): (17, 6, 1.1, 16), (-1, 0, 6): (24, 12, 1.0, 10),
+    (-1, 0, 7): (28, -10, 1.0, 8), (-1, 0, 10): (18, -3, 1.1, 15),
+    (-1, 1, 0): (21, 10, 1.1, 14), (-1, 1, 3): (25, -8, 1.1, 12), (-1, 1, 5): (27, -6, 1.2, 10),
+    (-1, 1, 7): (20, 12, 1.15, 14), (-1, 1, 10): (23, 0, 1.1, 12),
 }
 CROOKED_ROOT = 0.45                             # how deep in its own jaw a crooked tooth's root starts
 TOOTH_INSET = 0.1                               # how far inside the lips the outer rows stand

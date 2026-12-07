@@ -51,6 +51,16 @@ The header of `cannibal_build.py` describes what is removed and added.
   z so no two box faces share a plane. The cheek hooks (`C`) and the curled horns behind the head (`U`, `L`) in
   `HORNS` are traced on the same picture and lifted with `refmap.py`. The curled horns lie along the neck, so
   they are put on the neck bone `Neck4` and bend with it.
+- The head is a wedge (`HEAD_TOP`, `HEAD_W`, `JAW_BOT`): the nose slopes down to a low, narrow tip and the chin
+  rises to meet it. The tooth band is lower at the nose (`BAND_Z`, `JAW_BAND_Z`) so the wedge can run down that
+  far. On the ridge of the nose stands a row of small hooked thorns (`NOSE_THORNS`, `NOSE_THORN_LEAN`,
+  `NOSE_THORN_CURL`) in front of the crest.
+- Teeth (`fang_boxes`, after the Whispering / Screaming Death): an outer row of curved needles along each lip
+  (`TEETH_UP`, `TEETH_LOW`), two inner rows in each jaw (`TEETH_IN`) and a ring round the gullet (`GULLET`). The
+  outer rows stand `TOOTH_INSET` inside both jaws' lips, so with the mouth shut every tooth lies inside the other
+  jaw and none show, except the crooked ones: `CROOKED` picks ten a side (different teeth on each side), each
+  rooted a little deeper in its own jaw and leaning out past the other jaw's lip at its own angle, rake, length
+  and curl, so a few real teeth stick out of the shut mouth. Add or remove entries there for more or fewer.
 - Each horn is built of boxes, segment by segment along its traced centre line. The horns of the head (`turn`
   in `HORNS`) are cut into few, long segments, shorter only where the horn bends (`turn` degrees at most from one
   segment to the next) or thins fast (`HORN_LEDGE`) and toward the point (`horn_stations`); each segment's boxes
