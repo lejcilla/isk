@@ -146,8 +146,9 @@ def bed_matrix(r):
 
 def bed_euler(M):
     """Bedrock euler (deg) whose matrix is M (inverse of bed_matrix)."""
-    b = math.asin(max(-1.0, min(1.0, -M[2, 0])))
-    if abs(M[2, 0]) < 0.99999:
+    cb = math.hypot(M[2, 1], M[2, 2])
+    b = math.atan2(-M[2, 0], cb)                  # (asin of M[2, 0] loses precision near +-90)
+    if cb > 1e-6:
         a = math.atan2(M[2, 1], M[2, 2])
         c = math.atan2(M[1, 0], M[0, 0])
     else:
@@ -716,23 +717,34 @@ def _table(pts):
 
 # upper head along z: half width at the lips; how far the upper lip and cheek bulge out past it; top; height of the
 # upper bevel; half width of the top as a share of the cheek's; height of the keel over the top
-HEAD_W = _table([(-81.0, 1.85), (-80.5, 2.2), (-79.8, 2.42), (-78.0, 2.55), (-75.0, 2.75), (-72.0, 2.98),
-                 (-69.0, 3.28), (-66.5, 3.55), (-65.0, 3.65), (-61.2, 3.7)])
-HEAD_OUT = _table([(-81.0, 0.3), (-79.5, 0.45), (-75.0, 0.55), (-71.0, 0.65), (-68.0, 0.75), (-66.0, 0.85),
-                   (-63.5, 0.9), (-61.2, 0.85)])
-HEAD_TOP = _table([(-81.0, 35.95), (-80.5, 36.75), (-79.8, 37.75), (-79.0, 38.75), (-78.2, 39.55), (-77.3, 40.0),
-                   (-74.0, 40.1), (-71.0, 40.15), (-68.5, 40.3), (-66.0, 40.65), (-63.5, 40.95), (-61.2, 41.0)])
-HEAD_BEVEL = _table([(-81.0, 0.9), (-80.0, 1.2), (-79.0, 1.5), (-77.0, 1.75), (-73.0, 1.75), (-70.0, 1.3), (-67.5, 1.0),
-                     (-65.0, 1.3), (-61.2, 1.5)])
+HEAD_W = _table([(-81.0, 0.85), (-80.5, 1.25), (-79.8, 1.58), (-78.0, 1.92), (-75.0, 2.3), (-72.0, 2.72),
+                 (-69.0, 3.18), (-66.5, 3.55), (-65.0, 3.65), (-61.2, 3.7)])
+HEAD_OUT = _table([(-81.0, 0.15), (-79.5, 0.3), (-75.0, 0.45), (-71.0, 0.6), (-68.0, 0.8), (-66.0, 0.95),
+                   (-63.5, 1.0), (-61.2, 0.9)])
+# a wedge: the nose slopes down from a high brow to a low, pointed tip
+HEAD_TOP = _table([(-81.0, 34.75), (-80.5, 35.2), (-79.8, 35.65), (-78.5, 36.4), (-76.0, 37.55), (-73.5, 38.65),
+                   (-71.0, 39.7), (-69.5, 40.4), (-68.3, 41.0), (-66.5, 41.45), (-63.5, 41.4), (-61.2, 41.0)])
+# the tooth band is lower at the nose, so the wedge can run down to a low tip
+BAND_Z = _table([(-81.0, 1.0), (-79.5, 1.35), (-77.5, 1.72), (-61.2, 1.72)])
+OLD_HEAD_TOP = _table([(-81.0, 35.95), (-80.5, 36.75), (-79.8, 37.75), (-79.0, 38.75), (-78.2, 39.55), (-77.3, 40.0),
+                       (-74.0, 40.1), (-71.0, 40.15), (-68.5, 40.3), (-66.0, 40.65), (-63.5, 40.95), (-61.2, 41.0)])
+HEAD_BEVEL = _table([(-81.0, 0.6), (-80.5, 0.9), (-79.8, 1.2), (-79.0, 1.5), (-76.0, 1.9), (-73.0, 2.1), (-70.0, 1.9),
+                     (-67.5, 1.4), (-65.0, 1.5), (-61.2, 1.6)])
 HEAD_INSET = _table([(-81.0, 0.1), (-79.5, 0.3), (-75.0, 0.4), (-70.0, 0.4), (-67.5, 0.25), (-65.0, 0.35),
                      (-61.2, 0.35)])
-HEAD_TOPW = _table([(-81.0, 0.5), (-78.0, 0.55), (-70.0, 0.58), (-61.2, 0.62)])
-KEEL_H = _table([(-81.0, 0.2), (-79.5, 0.5), (-79.0, 0.75), (-74.0, 0.8), (-72.0, 1.2), (-68.5, 1.3), (-66.5, 1.6), (-61.2, 1.6)])
-# lower jaw along z: bulge below the tooth band, bottom, height of the lower bevel
+# the top narrow (a ridge, not a plank): the sides slope up to it
+HEAD_TOPW = _table([(-81.0, 0.32), (-78.0, 0.36), (-72.0, 0.42), (-68.0, 0.5), (-61.2, 0.6)])
+KEEL_H = _table([(-81.0, 0.25), (-79.5, 0.55), (-77.0, 0.75), (-74.0, 0.85), (-72.0, 1.0), (-68.5, 1.1), (-66.5, 1.5),
+                 (-61.2, 1.6)])
+# lower jaw along z: bulge below the tooth band, bottom, height of the lower bevel. A wedge too: shallow at the
+# chin, deep at the back, its underside a V
 JAW_OUT = _table([(-80.3, 0.22), (-79.0, 0.3), (-75.0, 0.38), (-70.0, 0.45), (JAW_BACK, 0.4)])
-JAW_BOT = _table([(-80.3, 29.4), (-79.8, 28.4), (-79.0, 27.8), (-77.0, 27.4), (-73.0, 27.1), (-69.0, 26.95),
-                  (-66.5, 27.0), (JAW_BACK, 27.25)])
-JAW_BEVEL = _table([(-80.3, 0.7), (-79.0, 1.1), (-75.0, 1.3), (-70.0, 1.2), (JAW_BACK, 1.2)])
+JAW_BOT = _table([(-80.3, 30.7), (-79.8, 30.2), (-78.5, 29.5), (-76.0, 28.6), (-73.0, 27.8), (-70.0, 27.2),
+                  (-67.5, 26.9), (JAW_BACK, 26.9)])
+# the lower tooth band rises toward the chin with it
+JAW_BAND_Z = _table([(-80.3, 31.75), (-79.0, 31.4), (-77.0, 31.0), (-75.0, JAW_BAND), (JAW_BACK, JAW_BAND)])
+JAW_BEVEL = _table([(-80.3, 0.5), (-79.5, 0.85), (-77.0, 1.3), (-73.0, 1.6), (-70.0, 1.7), (JAW_BACK, 1.6)])
+JAW_BW = 0.42                            # half width of the jaw's underside as a share of its bulk's (the V)
 
 # segment ends: short at the nose, which rounds off quickly; one segment holds the eye
 HEAD_EDGES = [-81.0, -80.55, -80.05, -79.5, -78.9, -78.25, -77.5, -76.5, -75.3, -74.1, -72.85, -71.6, -70.35,
@@ -755,9 +767,11 @@ def head_section(z):
     W = HEAD_W(m)
     hw = W + HEAD_OUT(m)
     yt = HEAD_TOP(m)
-    band = LIP_UP + BAND
-    yhi = yt - HEAD_BEVEL(m)
+    band = LIP_UP + BAND_Z(m)
+    yhi = max(yt - HEAD_BEVEL(m), band + 0.24)          # (the thin nose: leave the upper lip some height)
     hu = hw - HEAD_INSET(m)
+    if abs(hu - W) < 0.05:                               # at the thin nose: keep the face off the tooth band's plane
+        hu = W + 0.05
     return dict(W=W, hw=hw, band=band, ymid=band + 0.42 * max(yhi - band, 0.0), hu=hu, yhi=yhi, yt=yt,
                 tw=HEAD_TOPW(m) * hu, keel=yt + KEEL_H(m), kw=0.5 + 0.02 * (m + 81.25), z0=z0, z1=z1)
 
@@ -770,7 +784,7 @@ def jaw_section(z):
     W = min(head_section(q)['W'] for q in np.linspace(z0, z1, 9)) - 0.03
     hw = W + JAW_OUT(m)
     yb = JAW_BOT(m)
-    return dict(W=W, hw=hw, ylo=yb + JAW_BEVEL(m), yb=yb, bw=0.55 * hw, z0=z0, z1=z1)
+    return dict(W=W, hw=hw, ylo=yb + JAW_BEVEL(m), yb=yb, bw=JAW_BW * hw, z0=z0, z1=z1)
 
 
 def band_width(section, z, w):
@@ -802,6 +816,15 @@ def bevel(pa, pb, z0, z1, depth, paint):
     ex = np.cross(ey, ez)
     c = np.array([mid[0] - n[0] * depth / 2, mid[1] - n[1] * depth / 2, (z0 + z1) / 2])
     return obox(c, np.column_stack([ex, ey, ez]), [L, depth, z1 - z0], paint)
+
+
+def corner_depth(hu, yhi, tw, yt, most=0.9):
+    """Depth of the bevel over a head segment's upper corner: not past the middle, where on the thin nose it would
+    meet its mirror image in one plane."""
+    d = np.array([tw - hu, yt - yhi])
+    n = np.array([d[1], -d[0]]) / float(np.linalg.norm(d))
+    room = (tw - 0.03) / max(abs(n[0]), 1e-6)
+    return float(max(0.3, min(most, room)))
 
 
 def mirror_x(c):
@@ -839,10 +862,12 @@ def head_boxes():
             out.append(('drogon2', obox(c, np.eye(3), [2 * a, y1 - y0, z1 - z0], dict(skin, part=part))))
         sh = CAP_STEP * 5
         # bevels: the upper corner (face to top), the crease over the upper lip, the underside of the upper lip
-        both('drogon2', bevel((hu, yhi), (tw, yt), z0 + sh, z1 + sh, 0.9, dict(skin)))
+        both('drogon2', bevel((hu, yhi), (tw, yt), z0 + sh, z1 + sh, corner_depth(hu, yhi, tw, yt), dict(skin)))
         both('drogon2', bevel((hw, ym), (hu, ym + 0.42), z0 + sh + CAP_STEP, z1 + sh + CAP_STEP, 0.5, dict(skin)))
         both('drogon2', bevel((W, band - 0.3), (hw, band), z0 + sh + 2 * CAP_STEP, z1 + sh + 2 * CAP_STEP, 0.45,
                               dict(skin)))
+    # the nose's tip hooks down over the front of the lower jaw (which is shorter)
+    out.append(('drogon2', obox((0.0, 33.35, -80.72), bed_matrix((-14, 0, 0)), [1.5, 1.6, 0.62], dict(skin))))
     # throat behind the lower jaw (its front is the back of the open mouth)
     out.append(('drogon2', obox((0.0, (28.3 + LIP_UP + 0.5) / 2, (-65.7 - 61.4) / 2), np.eye(3),
                                 [2 * 3.93, LIP_UP + 0.5 - 28.3, 65.7 - 61.4], dict(skin, part='throat'))))
@@ -854,8 +879,9 @@ def head_boxes():
 
     e = head_section(EYE[2])
     # the eye in a socket under a heavy brow (a ridge over it and a hump behind it), a cheek ridge under it
-    add((e['hu'] + 0.3, 40.05, -67.7), (1.5, 1.35, 6.6), (-7, 8, -14))
-    add((e['hu'] - 0.25, 40.75, -66.4), (1.6, 1.3, 4.2), (-10, 10, -30))
+    up = lambda z: HEAD_TOP(z) - OLD_HEAD_TOP(z)          # the brow sits higher on the new, wedge-shaped head
+    add((e['hu'] + 0.3, 40.05 + up(-67.7), -67.7), (1.5, 1.35, 6.6), (-7, 8, -14))
+    add((e['hu'] - 0.25, 40.75 + up(-66.4), -66.4), (1.6, 1.3, 4.2), (-10, 10, -30))
     add((e['hw'] - 0.12, 37.05, -67.4), (1.05, 1.15, 6.4), (-4, 5, 8))
     # the brow carries on toward the snout, lower (a scowl)
     f = head_section(-72.3)
@@ -889,15 +915,16 @@ def head_boxes():
     for z0, z1 in zip(JAW_EDGES, JAW_EDGES[1:]):
         s = jaw_section((z0 + z1) / 2)
         W, hw, ylo, yb, bw = s['W'], s['hw'], s['ylo'], s['yb'], s['bw']
-        lay = [(W, JAW_BAND - 0.35, LIP_LOW, 'jawfloor'),       # the lips' band: the upper fangs hang along it
-               (hw, ylo, JAW_BAND, 'jaw'),                     # the jaw's bulk under it
+        jb = JAW_BAND_Z((z0 + z1) / 2)
+        lay = [(W, jb - 0.35, LIP_LOW, 'jawfloor'),             # the lips' band: the upper fangs hang along it
+               (hw, ylo, jb, 'jaw'),                           # the jaw's bulk under it
                (bw, yb, ylo + 0.4, 'jaw')]                     # its underside
         for j, (a, y0, y1, part) in enumerate(lay):
             c = (0.0, (y0 + y1) / 2, (z0 + z1) / 2 + CAP_STEP * j)
             out.append(('jaw', obox(c, np.eye(3), [2 * a, y1 - y0, z1 - z0], dict(skin, part=part))))
         sh = CAP_STEP * 3
         both('jaw', bevel((hw, ylo), (bw, yb), z0 + sh, z1 + sh, 0.9, dict(skin, part='jaw')))
-        both('jaw', bevel((W, JAW_BAND + 0.28), (hw, JAW_BAND), z0 + sh + CAP_STEP, z1 + sh + CAP_STEP, 0.45,
+        both('jaw', bevel((W, jb + 0.28), (hw, jb), z0 + sh + CAP_STEP, z1 + sh + CAP_STEP, 0.45,
                           dict(skin, part='jaw')))
     return out
 
@@ -965,43 +992,87 @@ def eye_boxes():
     return out
 
 
-def fang_boxes(side):
-    """Teeth along the closed mouth, as flat ivory blades (broad along the jaw, thin across it): upper teeth hang
-    from the lip line down the outside of the lower jaw's tooth band, lower teeth rise up the outside of the upper
-    jaw's, in between. Each tooth's top sits exactly on the lip line and its inner face just inside the band, so no
-    root shows and nothing lies flush with the skin."""
-    teeth = []
-    for z, L, W in ((-79.7, 1.2, 0.62), (-78.2, 2.1, 0.86), (-76.7, 1.15, 0.6), (-75.2, 1.45, 0.66),
-                    (-73.7, 1.15, 0.6), (-72.3, 1.35, 0.64), (-70.6, 1.55, 0.72), (-68.9, 1.25, 0.62),
-                    (-67.3, 0.95, 0.52)):
-        teeth.append(('drogon2', z, LIP_UP, L, W, -1))
-    for z, L, W in ((-79.0, 1.0, 0.54), (-77.45, 1.3, 0.6), (-75.95, 0.95, 0.52), (-74.45, 1.15, 0.56),
-                    (-72.95, 0.95, 0.52), (-71.4 + 0.75, 1.1, 0.56), (-69.75, 1.15, 0.56), (-68.1, 0.95, 0.5)):
-        teeth.append(('jaw', z, LIP_LOW, L, W, 1))
+def tooth_boxes(bone, root, d0, d1, L, W, th, nseg=3):
+    """One tooth from root: nseg boxes, each a little narrower than the one before, its direction turning from d0
+    at the root to d1 at the tip (a curved tooth). W: breadth along the jaw, th: thickness across it. The root
+    box's top lies square to d0, so a tooth growing straight out of a lip line ends flush with it."""
+    d0 = np.asarray(d0, float) / np.linalg.norm(d0)
+    d1 = np.asarray(d1, float) / np.linalg.norm(d1)
+    ln = L / nseg
+    p = np.asarray(root, float)
     out = []
-    for bone, z, lip, L, W, sgn in teeth:
-        th = max(0.3, 0.42 * W)                   # thickness across the jaw
-        # upper teeth stand along the lower jaw's band, lower teeth along the upper jaw's
-        x_in = (band_width(jaw_section, z, W) - 0.05) if sgn < 0 else (band_width(head_section, z, W) - 0.07)
-        d = np.array([side * 0.07, float(sgn), 0.0])
+    for i in range(nseg):
+        t0, t1 = i / nseg, (i + 1) / nseg
+        f = i / max(nseg - 1, 1)
+        d = d0 * (1 - f) + d1 * f
         d /= np.linalg.norm(d)
-        nseg = 3
-        for i in range(nseg):
-            t0, t1 = i / nseg, (i + 1) / nseg
-            w = W * (1 - (t0 + t1) / 2) ** 0.9 + 0.05
-            ln = L / nseg                       # segments abut exactly: no overlap, so no shared planes
-            top = lip + sgn * L * t0
-            c = np.array([side * (x_in + th / 2), top + sgn * ln / 2, z])
-            # box axes: x along the jaw (z), y across it, z down/up the tooth
-            ez = d
-            ex = np.array([0, 0, 1.0])
-            ey = np.cross(ez, ex)
-            ey /= np.linalg.norm(ey)
-            ex = np.cross(ey, ez)
-            M = np.column_stack([ex, ey, ez])
-            out.append((bone, obox(c, M, [w, th * (1 - 0.35 * t0), ln],
-                                   dict(kind='tooth', t0=t0, t1=t1, rho=6,
-                                        seg_n=ex.tolist(), seg_b=ey.tolist(), seg_c=c.tolist(), seg_d=d.tolist()))))
+        ex = np.array([0.0, 0.0, 1.0]) - d * d[2]
+        ex /= np.linalg.norm(ex)
+        ey = np.cross(d, ex)
+        ex = np.cross(ey, d)
+        ov = 0.03 if i else 0.0                       # a joint overlaps a hair, so a bend leaves no gap
+        c = p + d * (ln - ov) / 2
+        w = W * (1 - (t0 + t1) / 2) ** 0.9 + 0.04
+        out.append((bone, obox(c, np.column_stack([ex, ey, d]), [w, th * (1 - 0.35 * t0), ln + ov],
+                               dict(kind='tooth', t0=t0, t1=t1, rho=6, seg_n=ex.tolist(), seg_b=ey.tolist(),
+                                    seg_c=c.tolist(), seg_d=d.tolist()))))
+        p = p + d * ln                                # the box runs from ov behind p to ln past it
+    return out
+
+
+# Teeth (after the Whispering / Screaming Death: a mouth full of rows of needles). Outer rows along the lips: the
+# upper teeth hang down the outside of the lower jaw's tooth band, the lower ones rise up the outside of the upper
+# jaw's, interleaved, so the closed mouth shows a dense grin; each curves back toward the throat at the tip. Inner
+# rows: two more rows on each jaw inside the lips, raked back and in, shorter further in; with the mouth shut they
+# lie inside the other jaw, open they fill it. Around the gullet at the back of the mouth a ring of teeth points in
+# and forward. Each row as (z, length) along the jaw, left side.
+TEETH_UP = [(-80.05, 1.5), (-79.15, 2.1), (-78.2, 1.2), (-77.25, 1.65), (-76.3, 1.25), (-75.3, 1.85), (-74.3, 1.3),
+            (-73.3, 1.75), (-72.3, 1.25), (-71.3, 1.65), (-70.3, 1.2), (-69.3, 1.5), (-68.3, 1.1), (-67.3, 1.3),
+            (-66.35, 0.95)]
+TEETH_LOW = [(-79.6, 1.3), (-78.7, 0.95), (-77.7, 1.3), (-76.75, 1.0), (-75.8, 1.3), (-74.8, 1.0), (-73.8, 1.25),
+             (-72.8, 0.95), (-71.75, 1.2), (-70.8, 0.95), (-69.8, 1.15), (-68.8, 0.9), (-67.8, 1.0), (-66.85, 0.8)]
+TEETH_IN = [  # (bone, inset from the lip edge, z from, z to, count, length from, length to)
+    ('drogon2', 0.6, -78.0, -66.0, 11, 1.2, 0.9), ('drogon2', 1.2, -75.6, -66.4, 9, 1.0, 0.75),
+    ('jaw', 0.6, -78.4, -66.3, 11, 1.1, 0.85), ('jaw', 1.2, -75.9, -66.7, 9, 0.95, 0.7)]
+GULLET = (0.0, 30.95, -65.7, 2.65, 1.85, 12)    # centre x, y, z (the throat's front), radii, teeth around it
+
+
+def fang_boxes(side):
+    """Every tooth of one side (+1 left, -1 right): (bone, box). See TEETH_UP."""
+    out = []
+    for z, L in TEETH_UP:
+        W = 0.34 + 0.12 * L / 2.1
+        th = max(0.26, 0.42 * W)
+        x_in = band_width(jaw_section, z, W) - 0.05
+        out += tooth_boxes('drogon2', (side * (x_in + th / 2), LIP_UP, z), (side * 0.07, -1, 0), (side * 0.1, -1, 0.32),
+                           L, W, th)
+    for z, L in TEETH_LOW:
+        W = 0.32 + 0.12 * L / 1.3
+        th = max(0.26, 0.42 * W)
+        x_in = band_width(head_section, z, W) - 0.07
+        out += tooth_boxes('jaw', (side * (x_in + th / 2), LIP_LOW, z), (side * 0.07, 1, 0), (side * 0.1, 1, 0.3),
+                           L, W, th)
+    for bone, inset, za, zb, n, La, Lb in TEETH_IN:
+        sec, sgn, lip = (head_section, -1, LIP_UP) if bone == 'drogon2' else (jaw_section, 1, LIP_LOW)
+        for k in range(n):
+            f = k / (n - 1)
+            z = za + (zb - za) * f + (0.25 if k % 2 else 0.0) * (inset > 1)
+            L = La + (Lb - La) * f
+            W = 0.3 + 0.08 * L
+            x = sec(z)['W'] - inset
+            d0 = (-side * 0.12, sgn, 0.15)
+            d1 = (-side * 0.2, sgn, 0.42)
+            out += tooth_boxes(bone, (side * x, lip - sgn * 0.2, z), d0, d1, L + 0.2, W, max(0.24, 0.42 * W), nseg=2)
+    cx, cy, cz, rx, ry, n = GULLET
+    for k in range(n // 2):
+        a = math.pi / 2 - (k + 0.5) * math.pi / (n // 2)      # down the left side of the ring
+        rim = np.array([side * rx * math.cos(a), cy + ry * math.sin(a), cz + 0.15])
+        inward = np.array([cx, cy, cz]) - np.array([rim[0], rim[1], cz])
+        inward /= np.linalg.norm(inward)
+        d0 = 0.75 * inward + np.array([0.0, 0.0, -0.65])
+        d1 = 0.95 * inward + np.array([0.0, 0.0, -0.35])
+        L = 1.05 + 0.25 * abs(math.cos(a))
+        out += tooth_boxes('drogon2', rim, d0, d1, L, 0.42, 0.3, nseg=2)
     return out
 
 
