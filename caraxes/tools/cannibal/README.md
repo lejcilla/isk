@@ -51,6 +51,12 @@ The header of `cannibal_build.py` describes what is removed and added.
   z so no two box faces share a plane. The cheek hooks (`C`) and the curled horns behind the head (`U`, `L`) in
   `HORNS` are traced on the same picture and lifted with `refmap.py`. The curled horns lie along the neck, so
   they are put on the neck bone `Neck4` and bend with it.
+- Each horn is built of boxes, segment by segment along its traced centre line. The horns of the head (`turn`
+  in `HORNS`) are cut into few, long segments, shorter only where the horn bends (`turn` degrees at most from one
+  segment to the next) or thins fast (`HORN_LEDGE`) and toward the point (`horn_stations`); each segment's boxes
+  are square to the ones before but for a slight twist (`HORN_TWIST`), so the faces run on down the horn as long
+  facets with a small step at each joint. That is about half the boxes of evenly cut, alternately turned
+  segments, and a much calmer surface. Make `seg` smaller or `turn` lower for more, shorter segments.
 - The wings' outline is cut in the mod, not here: `CannibalWings.java` holds the trailing-edge profiles (deep U
   scallops between the fingers, a wide arch on the inner panel) and how much of each finger is left bare, and
   `DragonProfile.CANNIBAL` hands them to `WingMembrane` through `wingEdges`. Each depth is the fraction of the
