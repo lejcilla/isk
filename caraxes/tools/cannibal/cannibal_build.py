@@ -85,12 +85,15 @@ What it does
     upper, 14 lower a side), two more rows inside each jaw and a ring round the gullet. With the mouth shut they
     lie inside the other jaw, but for the crooked ones (CROOKED: ten a side, not mirrored), which lean out past
     the other jaw's lip at their own angles; open, the rows fill the mouth
-  * paints him dark charcoal all over but for his horns: no painted scales and no bands. The torso, legs and tail
+  * paints him dark charcoal all over but for his horns, with no bands. The torso, legs and tail
     are shaded by part so they read apart (torso_shade, leg_shade, tail_shade): countershaded (dark ridge of the
     back, charcoal flanks, a pale belly and tail underside), a soft light along the ribcage, the upper flank and the
     haunches, the legs darkening to the feet, and darker creases where parts meet (neck into chest, wing roots,
     thighs into haunches, the waist, the tail root, each leg and tail segment); the torso's blocks are shaded toward
-    the light of a smooth body, so its steps keep their outline without a light and dark staircase. Head and neck:
+    the light of a smooth body, so its steps keep their outline without a light and dark staircase. Over that,
+    painted scales in the style of the neck's plates (torso_scales, tail_scales, leg_scales): overlapping rows, the
+    free edge toward the tail, domed with a dull keel and a worn rim, transverse plates under the belly and the
+    tail; soft, so the body's form reads first. Head and neck:
     a shade darker on faces turned up, a shade lighter on faces turned down (skin_colour). The spikes, blades, thorns and claws a
     shade darker than the hide (RAMPS), the wing bones the same charcoal as the membranes; the inside of the mouth
     pink like a person's (palate ridges, gums, a red-pink tongue, a deep red gullet) behind a dark lip line. The
@@ -136,6 +139,11 @@ DROP = {
     # Their flat dorsal fin planes (cube 1 of each) stay, lifted onto the new back (fix_original)
     'drogon3': {0}, 'Lowerbody': {0},
 }
+# old boxes built again as new ones: the same boxes, but with texture of their own at a finer rho, so the painted
+# scales (scale_lift) are sharp: the tail's segments and the hind legs' (not the toes)
+REBUILD = {'Tail': 0, 'Tail2': 1, 'Tail3': 1, 'Tail4': 1, 'Tail5': 0,
+           'Legleft': 0, 'Legleft2': 0, 'Legleft3': 0, 'Legleft4': 0,
+           'Legright': 0, 'Legright2': 0, 'Legright3': 0, 'Legright4': 0}
 
 
 
@@ -1393,6 +1401,23 @@ def torso_grid():
     return rows, slices, grid
 
 
+def rebuilt_boxes(by):
+    """The boxes of REBUILD as new boxes (bone, cube), each with its bounds (x0, x1, y0, y1, z0, z1) for the shading
+    (leg_shade, tail_shade). Called after fix_original (the tail's last box is already cut short)."""
+    out = []
+    for bn, i in REBUILD.items():
+        c = by[bn]['cubes'][i]
+        assert not c.get('rotation') and min(c['size']) > 0 and not c.get('inflate'), bn
+        o, sz = np.array(c['origin'], float), np.array(c['size'], float)
+        box = tuple(float(v) for v in (o[0], o[0] + sz[0], o[1], o[1] + sz[1], o[2], o[2] + sz[2]))
+        part = 'tail' if bn.startswith('Tail') else 'leg'
+        paint = dict(kind='skin', part=part, rho=4, box=box)
+        if part == 'tail':
+            paint['rho_ns'] = 1                 # the ends: inside the segment before, or the club
+        out.append((bn, obox(o + sz / 2, np.eye(3), list(sz), paint)))
+    return out
+
+
 def torso_top(z):
     """Top of the blocky back over z (the highest solid row of the slice that holds z)."""
     rows, slices, grid = torso_grid()
@@ -1406,7 +1431,7 @@ def torso_boxes():
     one box. The boxes only touch, so no two faces that show lie in one plane. Behind the joint the hips get a
     filler reaching TORSO_LAP into the chest, TORSO_FILL_IN inside both, which shows only when the body bends."""
     rows, slices, grid = torso_grid()
-    skin = dict(kind='skin', part='torso', rho=2, rho_ns=1)
+    skin = dict(kind='skin', part='torso', rho=4)
     joint = min(range(len(slices) + 1), key=lambda k: abs(TORSO_Z0 + TORSO_VOX[2] * k - TORSO_JOINT))
     runs = {}
     for i, line in enumerate(grid):
@@ -1454,6 +1479,27 @@ def torso_boxes():
         out.append(('Lowerbody', obox((0.0, (y0 + y1) / 2, (z0 + z1) / 2), np.eye(3),
                                       [2 * (col[i] - fin), y1 - y0, z1 - z0], dict(skin))))
         i = j + 1
+    # a face lying wholly against or inside other blocks never shows: it gets hardly any texture
+    ext = [(np.array(c['origin']), np.array(c['origin']) + np.array(c['size'])) for _, c in out]
+    g = np.linspace(0.04, 0.96, 6)
+    for k, (bone, c) in enumerate(out):
+        lo, hi = ext[k]
+        hidden = {}
+        for f, ax, sgn in (('east', 0, -1), ('west', 0, 1), ('down', 1, -1), ('up', 1, 1), ('north', 2, -1),
+                           ('south', 2, 1)):
+            o1, o2 = [i for i in range(3) if i != ax]
+            P = np.zeros((36, 3))
+            P[:, o1] = np.repeat(lo[o1] + g * (hi[o1] - lo[o1]), 6)
+            P[:, o2] = np.tile(lo[o2] + g * (hi[o2] - lo[o2]), 6)
+            P[:, ax] = (hi[ax] if sgn > 0 else lo[ax]) + 0.05 * sgn
+            inside = np.zeros(36, bool)
+            for m, (l2, h2) in enumerate(ext):
+                if m != k:
+                    inside |= np.all((P > l2 - 1e-6) & (P < h2 + 1e-6), axis=1)
+            if inside.all():
+                hidden[f] = 0.25
+        if hidden:
+            c['_paint']['face_rho'] = hidden
     return out
 
 
@@ -1483,9 +1529,9 @@ class Packer:
 
 
 def free_areas(alpha):
-    """Rectangles (texture px) of the upscaled texture that are fully transparent, coarse 64 px cells merged per
+    """Rectangles (texture px) of the upscaled texture that are fully transparent, coarse 32 px cells merged per
     row band. Returns a list of (x0, y0, x1, y1)."""
-    cell = 64
+    cell = 32
     H, W = alpha.shape
     rows = []
     for gy in range(0, H, cell):
@@ -1498,7 +1544,7 @@ def free_areas(alpha):
                 g0 = gx
                 while gx < len(free) and free[gx]:
                     gx += 1
-                if gx - g0 >= 4:
+                if gx - g0 >= 2:
                     rows.append((g0 * cell + 2, gy + 2, gx * cell - 2, gy + cell - 2))
             else:
                 gx += 1
@@ -1519,22 +1565,28 @@ FACES = ('north', 'east', 'south', 'west', 'up', 'down')
 
 
 def assign_face_uvs(cubes, packer):
-    """Per-face UVs for every new box, at its paint's rho (texture px per model unit); geo units = px / RES."""
+    """Per-face UVs for every new box, at its paint's rho (texture px per model unit); geo units = px / RES. All the
+    faces are packed together, tallest first, so the shelves waste little."""
+    faces = []
     for c in cubes:
         rho = c['_paint'].get('rho', 2)
         rho_ns = c['_paint'].get('rho_ns', rho)      # the ends (north, south): inside the neck, barely seen
         sx, sy, sz = c['size']
         dims = {'north': (sx, sy), 'south': (sx, sy), 'east': (sz, sy), 'west': (sz, sy),
                 'up': (sx, sz), 'down': (sx, sz)}
-        uv = {}
+        c['uv'] = {}
         for f in FACES:
             a, b = dims[f]
             r = rho_ns if f in ('north', 'south') else rho
+            r = c['_paint'].get('face_rho', {}).get(f, r)      # faces that never show (torso_boxes): barely any
             w = max(1, int(math.ceil(a * r - 0.25)))
             h = max(1, int(math.ceil(b * r - 0.25)))
-            x, y = packer.take(w, h)
-            uv[f] = {'uv': [x / RES, y / RES], 'uv_size': [w / RES, h / RES]}
-        c['uv'] = uv
+            faces.append((h, w, len(faces), c, f))
+    for h, w, _, c, f in sorted(faces, key=lambda e: (-e[0], -e[1], e[2])):
+        x, y = packer.take(w, h)
+        c['uv'][f] = {'uv': [x / RES, y / RES], 'uv_size': [w / RES, h / RES]}
+    for c in cubes:
+        c['uv'] = {f: c['uv'][f] for f in FACES}
 
 
 # ======================================================================== painting
@@ -1593,7 +1645,7 @@ def worley(p, scale, seed):
 
 
 # dark charcoal, not pitch black (he should still show at night): a shade darker along the back, a shade lighter
-# under the belly, no painted scales and no bands
+# under the belly, no bands
 COAL = np.array((50, 50, 55), float)            # his flanks
 DORSAL = np.array((40, 40, 44), float)          # along the back (faces turned up)
 BELLY = np.array((58, 57, 61), float)           # under the belly (faces turned down)
@@ -1635,7 +1687,7 @@ def mc_shade(n):
     return np.minimum(1.0, 0.4 + 0.6 * np.maximum(0.0, nj @ MC_LIGHTS.T).sum(1))
 
 
-# Shading by body part (no scales, no spots): each part is countershaded (dark along the top, charcoal down the
+# Shading by body part (no spots; the scales come after, see torso_scales): each part is countershaded (dark along the top, charcoal down the
 # sides, lighter underneath), its big masses catch a soft highlight and it darkens into the creases where it meets
 # the next part, so torso, legs, tail and neck read as separate parts like the neck's plates do
 SHADE_BACK = np.array((34, 34, 38), float)      # the ridge of the back and the top of the tail
@@ -1654,6 +1706,207 @@ def blob(pos, c, r):
     q = np.column_stack([np.abs(pos[:, 0]), pos[:, 1], pos[:, 2]])
     e = (((q - np.asarray(c, float)) / np.asarray(r, float)) ** 2).sum(1)
     return 1.0 - smooth(0.15, 1.0, e)
+
+
+# Painted scales, in the style of the neck's plates (paint_scale_texels): the same rounded scale, domed and lit from
+# above, a dull keel down its back half, its free rear edge worn a shade lighter, darker gaps at its corners, in rows
+# staggered by half a scale with the free edge toward the tail (down the legs: toward the feet); under the belly and
+# the tail the neck's smooth transverse belly plates. They follow the body: up each side of the torso a fixed number of
+# rows, so the scales are biggest round the chest (as big as the neck's plates at the shoulders) and shrink with the
+# girth toward the tail, smaller still on the legs. They lie over the part shading (torso_shade, ...), a little
+# softer than the neck's and softer still in its creases, so the body's form reads first and the scales second.
+SCALE_ROWS = 12           # rows up each side of the torso above the belly plates (the top one centred on the spine)
+SCALE_ASPECT = 1.15       # a scale's length over its width (the neck's plates: 1.18)
+SCALE_HI = 0.34           # how much a scale's dome, keel and rim brighten it (the neck's plates: about 0.5)
+SCALE_STRENGTH = 0.7      # how strongly the scales show over the part shading (1: the full recipe)
+SCALE_LEG = 0.5           # ... on the legs
+SCALE_LEG_SIZE = 2.0      # a leg scale's width (model units)
+SCALE_TAIL_SIZE = 2.0     # a tail scale's width at the root (the rows on a segment are fixed by its width)
+BELLY_T = 0.24            # the belly plates: this share of the way from the belly's centre line up to the spine
+PLATE_LEN = 0.8           # a belly plate's length, as a share of a flank scale's
+
+
+def _scale_hash(a, b, seed):
+    v = np.sin(a * 12.9898 + b * 78.233 + seed * 37.719) * 43758.5453
+    return v - np.floor(v)
+
+
+SCALE_RA = 0.64           # a scale's half width, in rows (over 0.5: it overlaps its neighbours in the row)
+SCALE_RB = 0.78           # its half length, in scales (over 0.5: it covers the front of the scale behind it)
+SCALE_SQ = 2.6            # how square its outline is (2: an ellipse; the neck's plates: about 2.4)
+SCALE_SHADOW = 0.3        # how dark the shadow a scale's free edge casts on the scale it covers
+SCALE_TONE = 0.12         # how much one scale differs in tone from the next
+SCALE_JIT = (0.06, 0.1)   # how far a scale strays from its place in the rows (across, along; in scales)
+
+
+def _scale_cands(U, V):
+    """The scales that can cover a texel: the 3 x 3 nearest places in the staggered rows, each with its centre,
+    its half width and its seed."""
+    i0 = np.floor(U)
+    for di in (-1, 0, 1):
+        row = i0 + di
+        off = 0.5 * np.mod(row, 2)
+        j0 = np.floor(V - off)
+        for dj in (-1, 0, 1):
+            col = j0 + dj
+            h1, h2, h3 = (_scale_hash(row, col, k) for k in (1, 3, 4))
+            cu = row + 0.5 + SCALE_JIT[0] * (h2 - 0.5) * 2
+            cv = col + 0.5 + off + SCALE_JIT[1] * (h3 - 0.5) * 2
+            yield cu, cv, SCALE_RA * (1 + 0.1 * (h1 - 0.5)), _scale_hash(row, col, 2)
+
+
+def _scale_raw(U, V, up, pos):
+    """Overlapping scales (imbricate, like the neck's plates): every scale is a little wider and longer than its
+    place in the rows, and the one nearer the head lies over the front of the one behind, so of each scale only its
+    rear shows: rounded at the free edge, domed and lit from above, a dull keel down the middle, a lighter worn rim
+    along the free edge, and just behind that edge the shadow it casts on the scale it covers. The scales stray a
+    little from their places and differ a little in tone, so they read as grown, not tiled."""
+    cands = list(_scale_cands(U, V))
+    best = np.full(U.shape, np.inf)            # the owner: the inside scale nearest the head (smallest centre V)
+    ua = np.zeros(U.shape)
+    sv = np.zeros(U.shape)
+    jit = np.zeros(U.shape)
+    for cu, cv, ra, h in cands:
+        a_ = (U - cu) / ra
+        b_ = (V - cv) / SCALE_RB
+        inside = (np.abs(a_) ** SCALE_SQ + np.abs(b_) ** SCALE_SQ < 1.0) & (cv < best)
+        best = np.where(inside, cv, best)
+        ua = np.where(inside, a_, ua)
+        sv = np.where(inside, b_, sv)
+        jit = np.where(inside, h, jit)
+    # the shadow of the scales in front: how near the texel lies behind the free edge of a scale nearer the head
+    near = np.full(U.shape, 9.0)
+    for cu, cv, ra, h in cands:
+        a_ = (U - cu) / ra
+        b_ = (V - cv) / SCALE_RB
+        q = (np.abs(a_) ** SCALE_SQ + np.abs(b_) ** SCALE_SQ) ** (1 / SCALE_SQ)
+        front = (cv < best - 1e-6) & (b_ > 0)
+        near = np.where(front, np.minimum(near, q), near)
+    r = (np.abs(ua) ** SCALE_SQ + np.abs(sv) ** SCALE_SQ) ** (1 / SCALE_SQ)
+    dome = np.clip(1 - r ** 2, 0, 1) * (0.55 + 0.45 * np.clip(up * ua * 1.4, -1, 1))
+    keel = (1 - smooth(0.0, 0.32, np.abs(ua))) * smooth(-0.3, 0.5, sv) * (1 - smooth(0.75, 0.95, r))
+    rim = smooth(0.7, 0.84, r) * (1 - smooth(0.88, 0.98, r)) * smooth(0.0, 0.5, sv)
+    grain = fbm(pos * 2.0, 1.0, 41)
+    lift = np.clip(0.4 * dome + 0.35 * keel + 0.3 * rim + 0.12 * (grain - 0.5), 0, 1)
+    edge = smooth(0.93, 1.0, r) * smooth(0.0, 0.4, sv)          # the free edge's own thin dark lip
+    shadow = 1 - smooth(1.0, 1.22, near)
+    m = (1 + SCALE_HI * lift) * (1 - SCALE_SHADOW * np.maximum(shadow, 0.6 * edge))
+    return m * (1 + SCALE_TONE * (jit - 0.5))
+
+
+def _plate_raw(across, V, pos):
+    sv = 2 * (V - np.floor(V)) - 1
+    m = (1 - 0.32 * smooth(-0.55, -0.95, sv)) * (1 - 0.22 * smooth(0.8, 1.0, across))
+    m = m * (1 + 0.1 * smooth(0.75, 0.95, sv) * (1 - smooth(0.95, 1.0, sv)))
+    return m * (1 + 0.06 * (fbm(pos * 2.0, 1.0, 43) - 0.5))
+
+
+_g = np.stack(np.meshgrid(np.linspace(0, 2, 160, endpoint=False), np.linspace(0, 2, 160, endpoint=False)), -1)
+_g = _g.reshape(-1, 2)
+_SCALE_MEAN = float(_scale_raw(_g[:, 0], _g[:, 1], 0.5, np.zeros((len(_g), 3))).mean())
+_PLATE_MEAN = float(_plate_raw(_g[:, 0] / 2, _g[:, 1], np.zeros((len(_g), 3))).mean())
+
+
+def scale_lift(U, V, up, pos):
+    """Brightness factor (1 on average) of texels at scale coordinates: U across the rows, V along them (one unit a
+    scale, the free rear edge toward +V); up: how far +U runs upward there (the scale's upper half is lit)."""
+    return _scale_raw(U, V, up, pos) / _SCALE_MEAN
+
+
+def plate_lift(across, V, pos):
+    """Brightness factor (1 on average) of texels on the transverse belly plates (the neck's 'belly' plates): a dark
+    seam at the front of each, its free rear edge a little lighter, darker toward its ends. across: 0 on the centre
+    line, 1 at the plates' ends; V along, one unit a plate."""
+    return _plate_raw(across, V, pos) / _PLATE_MEAN
+
+
+def scales_or_plates(t, belly_t, rows, V, up, pos):
+    """Scales above the belly plates: t is the share of the way round from the belly's centre line (0) to the
+    spine (1); the rows of scales start where the plates end and the top one is centred on the spine."""
+    m_sc = scale_lift((t - belly_t) / (1 - belly_t) * (rows - 0.5), V, up, pos)
+    m_pl = plate_lift(t / belly_t, V / PLATE_LEN, pos)
+    return np.where(t < belly_t, m_pl, m_sc)
+
+
+_TORSO_ARC = []
+
+
+def torso_arc():
+    """Tables over z for the torso's scales: z, the section's angle, the share of the way round (belly centre 0 to
+    spine 1) at that angle, the scale width and the scale count along z (V)."""
+    if not _TORSO_ARC:
+        zs = np.arange(TORSO_Z0, TORSO_Z0 + TORSO_VOX[2] * TORSO_SLICES + 0.26, 0.25)
+        th = np.linspace(-np.pi / 2, np.pi / 2, 241)
+        T = np.zeros((len(zs), len(th)))
+        P = np.zeros(len(zs))
+        for i, z in enumerate(zs):
+            yt, yb, hw = TORSO_TOP(z), TORSO_BOT(z), TORSO_W(z)
+            ym = yb + 0.46 * (yt - yb)
+            pw = np.where(th >= 0, TORSO_ROUND[0], TORSO_ROUND[1])
+            ry = np.where(th >= 0, yt - ym, ym - yb)
+            X = hw * np.abs(np.cos(th)) ** (2 / pw)
+            Y = ym + ry * np.sign(th) * np.abs(np.sin(th)) ** (2 / pw)
+            c = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(X), np.diff(Y)))])
+            P[i], T[i] = c[-1], c / c[-1]
+        width = P * (1 - BELLY_T) / (SCALE_ROWS - 0.5)
+        Vz = np.concatenate([[0.0], np.cumsum(np.diff(zs) / (SCALE_ASPECT * 0.5 * (width[1:] + width[:-1])))])
+        from scipy.interpolate import RegularGridInterpolator
+        _TORSO_ARC.extend([zs, RegularGridInterpolator((zs, th), T), Vz])
+    return _TORSO_ARC
+
+
+def torso_scales(pos, sn, crease):
+    """The torso's scales: brightness factor per texel. sn: the smooth body's normal under each texel."""
+    zs, arc, Vz = torso_arc()
+    x, y, z = pos[:, 0], pos[:, 1], pos[:, 2]
+    z = np.clip(z, zs[0], zs[-1])
+    yt, yb, hw = TORSO_TOP(z), TORSO_BOT(z), TORSO_W(z)
+    ym = yb + 0.46 * (yt - yb)
+    above = y >= ym
+    pw = np.where(above, TORSO_ROUND[0], TORSO_ROUND[1])
+    X = np.clip(np.abs(x) / np.maximum(hw, 1.0), 0.0, 1.5)
+    Y = np.clip((y - ym) / np.maximum(np.where(above, yt - ym, ym - yb), 1.0), -1.5, 1.5)
+    theta = np.arctan2(np.sign(Y) * np.abs(Y) ** (pw / 2), X ** (pw / 2))
+    t = np.clip(arc(np.column_stack([z, theta])), 0.0, 1.0)
+    m = scales_or_plates(t, BELLY_T, SCALE_ROWS, np.interp(z, zs, Vz), np.abs(sn[:, 0]), pos)
+    return 1 + SCALE_STRENGTH * (1 - 0.5 * np.clip(crease, 0, 1)) * (m - 1)
+
+
+def tail_scales(pos, nrm, b):
+    """The tail's scales on one of its box segments b (x0, x1, y0, y1, z0, z1): round the box from the middle of
+    its underside (the belly plates, the bottom face) up the side to the middle of its top; the rows on a segment
+    fixed by its width, so the scales shrink segment by segment toward the club."""
+    x0, x1, y0, y1, z0, z1 = b
+    ha, hb = (x1 - x0) / 2, (y1 - y0) / 2
+    a = np.abs(pos[:, 0] - (x0 + x1) / 2)
+    v = np.clip(pos[:, 1] - y0, 0.0, 2 * hb)
+    ny = nrm[:, 1]
+    sp = np.where(ny < -0.5, a, np.where(ny > 0.5, ha + 2 * hb + (ha - a), ha + v))
+    per = 2 * (ha + hb)
+    bt = ha / per
+    rows = max(3, int(round(1.5 * 2 * ha / SCALE_TAIL_SIZE + 0.5)))
+    width = per * (1 - bt) / (rows - 0.5)
+    m = scales_or_plates(sp / per, bt, rows, (pos[:, 2] - z0) / (SCALE_ASPECT * width), np.abs(nrm[:, 0]), pos)
+    along = np.clip((pos[:, 2] - TAIL_Z[0]) / (TAIL_Z[1] - TAIL_Z[0]), 0.0, 1.0)
+    return 1 + SCALE_STRENGTH * (1 - 0.45 * along) * (m - 1)
+
+
+def leg_scales(pos, nrm, b):
+    """The legs' scales on a box segment b: small, in rows round the leg, the free edge toward the foot (on the
+    foot, toward the toes)."""
+    x0, x1, y0, y1, z0, z1 = b
+    if y1 - y0 >= z1 - z0:              # upright: round the leg in x and z, down along y
+        A, B, L, nA, nB, ra, rb = pos[:, 0], pos[:, 2], -pos[:, 1], nrm[:, 0], nrm[:, 2], (x0, x1), (z0, z1)
+    else:                               # the foot: round it in x and y, forward along -z
+        A, B, L, nA, nB, ra, rb = pos[:, 0], pos[:, 1], -pos[:, 2], nrm[:, 0], nrm[:, 1], (x0, x1), (y0, y1)
+    ha, hb = (ra[1] - ra[0]) / 2, (rb[1] - rb[0]) / 2
+    a, bb = A - (ra[0] + ra[1]) / 2, B - (rb[0] + rb[1]) / 2
+    sp = np.where(nB < -0.5, a + ha, np.where(nA > 0.5, 2 * ha + bb + hb,
+                  np.where(nB > 0.5, 2 * ha + 2 * hb + ha - a, 4 * ha + 2 * hb + hb - bb)))
+    per = 4 * (ha + hb)
+    rows = max(6, int(round(per / SCALE_LEG_SIZE)))
+    m = scale_lift(sp / per * rows, L / (SCALE_ASPECT * per / rows), 0.0, pos)
+    return 1 + SCALE_LEG * (m - 1)
 
 
 def torso_shade(pos, nrm):
@@ -1694,6 +1947,7 @@ def torso_shade(pos, nrm):
     gy = np.sign(y - ym) * t ** (pw - 1) / np.maximum(ry, 1.0)
     sn = np.column_stack([gx, gy, np.zeros_like(gx)])
     sn /= np.maximum(np.linalg.norm(sn, axis=1, keepdims=True), 1e-9)
+    col = col * torso_scales(pos, sn, crease)[:, None]
     f = np.clip((mc_shade(sn) / mc_shade(nrm)) ** 0.5, 0.75, 1.3)
     return col * f[:, None]
 
@@ -1704,12 +1958,13 @@ def leg_shade(pos, nrm, bounds):
     darker at its top, where it tucks under the one above (the thigh where it goes into the haunch)."""
     x, y = pos[:, 0], pos[:, 1]
     col = mix(SHADE_FOOT, COAL * 1.1, smooth(1.0, 22.0, y))
-    y0, y1 = bounds[0], bounds[1]
+    y0, y1 = bounds[2], bounds[3]
     f = np.clip((y - y0) / max(y1 - y0, 0.5), 0.0, 1.0)              # 0 at the segment's bottom, 1 at its top
     lit = np.maximum(0.0, nrm[:, 0] * np.sign(x)) + 0.6 * np.maximum(0.0, -nrm[:, 2])   # out and forward
     hi = np.minimum(1.0, lit) * np.exp(-((f - 0.45) / 0.3) ** 2) * smooth(0.0, 6.0, y)
     crease = 0.75 * smooth(0.7, 1.0, f) * (1.0 if y0 > 15.0 else 0.7) + 0.2 * smooth(0.2, 0.0, f)
-    return col * (1.0 + 0.8 * SHADE_HI * hi - SHADE_CREASE * crease)[:, None]
+    col = col * (1.0 + 0.8 * SHADE_HI * hi - SHADE_CREASE * crease)[:, None]
+    return col * leg_scales(pos, nrm, bounds)[:, None]
 
 
 def tail_shade(pos, nrm, bounds):
@@ -1717,7 +1972,7 @@ def tail_shade(pos, nrm, bounds):
     turned up or down; darkening a little toward the club, a crease at its root and a soft one at the front of
     each segment, where it comes out of the one before."""
     y, z = pos[:, 1], pos[:, 2]
-    y0, y1, z0, z1 = bounds
+    y0, y1, z0, z1 = bounds[2:]
     v = np.clip((y - y0) / max(y1 - y0, 0.5), 0.0, 1.0)              # 0 underneath, 1 on top
     v = np.where(nrm[:, 1] > 0.7, 1.0, np.where(nrm[:, 1] < -0.7, 0.0, v))
     col = ramp([(0.0, tuple(SHADE_BELLY * 0.95)), (0.3, tuple(BELLY)), (0.6, tuple(COAL)), (1.0, tuple(DORSAL * 0.92))],
@@ -1726,14 +1981,15 @@ def tail_shade(pos, nrm, bounds):
     fz = np.clip((z - z0) / max(z1 - z0, 0.5), 0.0, 1.0)              # 0 at the segment's front end
     crease = np.maximum(0.8 * smooth(TAIL_Z[0] + 6.0, TAIL_Z[0], z), 0.35 * smooth(0.12, 0.0, fz))
     hi = 0.25 * np.exp(-((v - 0.62) / 0.3) ** 2) * (1.0 - s)          # a faint sheen along the upper side
-    return col * (1.0 - 0.18 * s + SHADE_HI * hi - SHADE_CREASE * crease)[:, None]
+    col = col * (1.0 - 0.18 * s + SHADE_HI * hi - SHADE_CREASE * crease)[:, None]
+    return col * tail_scales(pos, nrm, bounds)[:, None]
 
 
 def skin_colour(pos, nrm, part='body', bounds=None):
-    """Charcoal hide: plain, no scales and no bands, with a soft mottling over large patches and a faint grain.
-    The torso, legs and tail are shaded by part (torso_shade, leg_shade, tail_shade); elsewhere (head, neck) a
+    """Charcoal hide with a soft mottling over large patches and a faint grain. The torso, legs and tail are
+    shaded by part and carry painted scales (torso_shade, leg_shade, tail_shade); elsewhere (head, neck) a
     shade darker on faces turned up and a shade lighter on faces turned down. pos, nrm: (k,3) model space; bounds:
-    (y0, y1, z0, z1) of the box the texels are on (legs and tail)."""
+    (x0, x1, y0, y1, z0, z1) of the box the texels are on (legs and tail)."""
     pos = np.atleast_2d(pos)
     nrm = np.atleast_2d(nrm)
     if part == 'torso':
@@ -1952,7 +2208,7 @@ def paint_new(img, glow, cubes, rng):
                 part = info.get('part', 'skull')
                 col = mouth_texels(pos, n, part)
                 if col is None:
-                    col = skin_colour(pos, np.repeat(n[None], len(X), 0), part)
+                    col = skin_colour(pos, np.repeat(n[None], len(X), 0), part, info.get('box'))
                 if part in ('skull', 'palate'):
                     col = nostril_dark(pos, col)
                 f = np.ones(len(X))
@@ -2038,7 +2294,8 @@ def repaint_old(geo, big, orig_big):
             ctr = np.mean([(T[:3, :3] @ P.T).T + T[:3, 3] for P, _ in quads], axis=(0, 1)) if quads else None
             if quads:
                 allp = np.concatenate([(T[:3, :3] @ P.T).T + T[:3, 3] for P, _ in quads])
-                bounds = (allp[:, 1].min(), allp[:, 1].max(), allp[:, 2].min(), allp[:, 2].max())
+                bounds = (-allp[:, 0].max(), -allp[:, 0].min(), allp[:, 1].min(), allp[:, 1].max(),
+                          allp[:, 2].min(), allp[:, 2].max())
             else:
                 bounds = None
             for P, UV in quads:
@@ -2229,9 +2486,13 @@ def main():
     bones = g['bones']
     by = {b['name']: b for b in bones}
     fix_original(by)
+    rebuilt = rebuilt_boxes(by)
     removed = 0
-    for bn, idx in DROP.items():
+    gone = []                                   # the dropped boxes: their texture is free for the new ones
+    for bn in set(DROP) | set(REBUILD):
+        idx = DROP.get(bn, set()) | ({REBUILD[bn]} if bn in REBUILD else set())
         cubes = by[bn].get('cubes', [])
+        gone += [c for i, c in enumerate(cubes) if i in idx]
         keep = [c for i, c in enumerate(cubes) if i not in idx]
         removed += len(cubes) - len(keep)
         by[bn]['cubes'] = keep
@@ -2255,6 +2516,7 @@ def main():
             new.append((bone, c))
     new += neck_boxes(np.random.default_rng(11))
     new += torso_boxes()
+    new += rebuilt
     k = 0
     for sp in SPIKES:
         for side in ((1, -1) if sp['mirror'] else (1,)):
@@ -2266,6 +2528,13 @@ def main():
     assert orig.size == (1024, 1024)
     big0 = np.asarray(orig.resize((TEX, TEX), Image.NEAREST)).copy()
     big = big0.copy()
+    # clear the dropped boxes' texture first (repaint_old then paints every kept box's faces again, so a face a kept
+    # box shares with a dropped one keeps its texture)
+    for c in gone:
+        for _, UV in gr.cube_quads(c, 1024, 1024):
+            u0, u1 = sorted((UV[:, 0].min() * TEX, UV[:, 0].max() * TEX))
+            v0, v1 = sorted((UV[:, 1].min() * TEX, UV[:, 1].max() * TEX))
+            big[max(0, int(math.floor(v0))):int(math.ceil(v1)), max(0, int(math.floor(u0))):int(math.ceil(u1))] = 0
     repaint_old(geo, big, big0)
     glow = np.zeros_like(big)
     # free texture: transparent, and outside every old box's faces (see-through faces included: the old wing
@@ -2280,9 +2549,7 @@ def main():
     areas = free_areas(used)
     packer = Packer(areas)
     cubes = [c for _, c in new]
-    # biggest rho first so the horns get the best spots
-    for c in sorted(cubes, key=lambda c: -c['_paint'].get('rho', 2)):
-        assign_face_uvs([c], packer)
+    assign_face_uvs(cubes, packer)
     rng = np.random.default_rng(7)
     paint_new(big, glow, cubes, rng)
     for bone, c in new:

@@ -87,14 +87,24 @@ The header of `cannibal_build.py` describes what is removed and added.
   `DragonProfile.CANNIBAL.flank`), so the membrane runs into the body's side with no gap. The back over the saddle
   is higher than the old box's top, so `DragonProfile.CANNIBAL.seat` is raised by the same amount (`torso_top`),
   and the dorsal fin planes are lifted onto it. Make `TORSO_VOX` bigger for chunkier steps, smaller for finer ones.
-- He is dark charcoal all over but for his horns, with no painted scales and no bands. The torso, legs and tail are
+- He is dark charcoal all over but for his horns, with no bands. The torso, legs and tail are
   shaded by part so they read apart, the way the neck's plates do (`torso_shade`, `leg_shade`, `tail_shade`, tuned
   by `SHADE_*`): countershaded (the ridge of the back dark, the flanks charcoal, the belly and the tail's underside
   pale), a soft light along the ribcage, the upper flank and the haunches, the legs darkening to the feet, and
   darker creases where parts meet (the neck going into the chest, round the wing roots, the thighs going into the
   haunches, the waist, the root of the tail, the top of each leg segment and the front of each tail segment). The
   torso's blocks are shaded toward the light a smooth body would get, so the steps keep their outline but the game's
-  flat lighting doesn't turn the belly into a light and dark staircase. The head and neck keep the plain shading: a
+  flat lighting doesn't turn the belly into a light and dark staircase. Over the shading lie painted scales in the
+  style of the neck's plates (`torso_scales`, `tail_scales`, `leg_scales`, `_scale_raw`, tuned by `SCALE_*`): rows of
+  overlapping scales, each one's free edge toward the tail (down the legs: toward the feet), domed and lit from
+  above with a dull keel, a worn rim and a soft shadow on the scale it covers; transverse plates under the belly and
+  the tail like the neck's belly plates. Up each side of the torso there is a fixed number of rows (`SCALE_ROWS`),
+  so the scales are as big as the neck's plates at the chest and shrink with the girth toward the tail; they stray a
+  little from their places and differ a little in tone (`SCALE_JIT`, `SCALE_TONE`) so they don't look tiled, and they
+  are kept soft (`SCALE_STRENGTH`, softer in the creases) so his form reads first and the scales second. The tail's
+  and legs' old boxes are rebuilt as identical new ones (`REBUILD`) so they get texture of their own at the torso's
+  finer density (`rho`); faces hidden inside the torso get a coarse one (`face_rho`), and all faces are packed
+  tallest first into the texture's free areas (`assign_face_uvs`, `free_areas`). The head and neck keep the plain shading: a
   shade darker on faces turned up, a shade lighter on faces turned down (`skin_colour`: `DORSAL`, `COAL`, `BELLY`). Besides the horns
   the only colours are his green eyes, his green fire, the ivory teeth and the pink inside of his mouth. The horns
   keep their colours (`RAMPS`: the great horns `horn` and cheek hooks `tusk` pale, the curled horns `curl` darker
