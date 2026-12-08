@@ -85,8 +85,13 @@ What it does
     upper, 14 lower a side), two more rows inside each jaw and a ring round the gullet. With the mouth shut they
     lie inside the other jaw, but for the crooked ones (CROOKED: ten a side, not mirrored), which lean out past
     the other jaw's lip at their own angles; open, the rows fill the mouth
-  * paints him dark charcoal all over but for his horns: plain, no painted scales and no bands, a shade darker
-    on faces turned up, a shade lighter on faces turned down (skin_colour); the spikes, blades, thorns and claws a
+  * paints him dark charcoal all over but for his horns: no painted scales and no bands. The torso, legs and tail
+    are shaded by part so they read apart (torso_shade, leg_shade, tail_shade): countershaded (dark ridge of the
+    back, charcoal flanks, a pale belly and tail underside), a soft light along the ribcage, the upper flank and the
+    haunches, the legs darkening to the feet, and darker creases where parts meet (neck into chest, wing roots,
+    thighs into haunches, the waist, the tail root, each leg and tail segment); the torso's blocks are shaded toward
+    the light of a smooth body, so its steps keep their outline without a light and dark staircase. Head and neck:
+    a shade darker on faces turned up, a shade lighter on faces turned down (skin_colour). The spikes, blades, thorns and claws a
     shade darker than the hide (RAMPS), the wing bones the same charcoal as the membranes; the inside of the mouth
     pink like a person's (palate ridges, gums, a red-pink tongue, a deep red gullet) behind a dark lip line. The
     horns keep their colours: the great horns and cheek hooks pale, the curled horns darker grey. Besides them the
@@ -734,7 +739,11 @@ def _table(pts):
     from scipy.interpolate import PchipInterpolator
     zs, vs = zip(*pts)
     f = PchipInterpolator(zs, vs)
-    return lambda z: float(f(min(max(z, zs[0]), zs[-1])))
+
+    def at(z):
+        v = f(np.clip(z, zs[0], zs[-1]))
+        return float(v) if np.ndim(v) == 0 else v
+    return at
 
 
 # upper head along z: half width at the lips; how far the upper lip and cheek bulge out past it; top; height of the
@@ -1397,7 +1406,7 @@ def torso_boxes():
     one box. The boxes only touch, so no two faces that show lie in one plane. Behind the joint the hips get a
     filler reaching TORSO_LAP into the chest, TORSO_FILL_IN inside both, which shows only when the body bends."""
     rows, slices, grid = torso_grid()
-    skin = dict(kind='skin', part='body', rho=2, rho_ns=1)
+    skin = dict(kind='skin', part='torso', rho=2, rho_ns=1)
     joint = min(range(len(slices) + 1), key=lambda k: abs(TORSO_Z0 + TORSO_VOX[2] * k - TORSO_JOINT))
     runs = {}
     for i, line in enumerate(grid):
@@ -1626,16 +1635,118 @@ def mc_shade(n):
     return np.minimum(1.0, 0.4 + 0.6 * np.maximum(0.0, nj @ MC_LIGHTS.T).sum(1))
 
 
-def skin_colour(pos, nrm, part='body'):
-    """Charcoal hide: plain, no scales and no bands; a shade darker on faces turned up (the back), a shade lighter on
-    faces turned down (the belly), with a soft mottling over large patches and a faint grain. pos, nrm: (k,3)
-    model space."""
+# Shading by body part (no scales, no spots): each part is countershaded (dark along the top, charcoal down the
+# sides, lighter underneath), its big masses catch a soft highlight and it darkens into the creases where it meets
+# the next part, so torso, legs, tail and neck read as separate parts like the neck's plates do
+SHADE_BACK = np.array((34, 34, 38), float)      # the ridge of the back and the top of the tail
+SHADE_BELLY = np.array((84, 82, 84), float)     # the lowest part of the belly and the underside of the tail
+SHADE_FOOT = np.array((30, 30, 34), float)      # the feet: the legs darken down to them
+SHADE_HI = 0.5                                  # how much the masses (chest, shoulders, haunches, thighs) brighten
+SHADE_CREASE = 0.5                              # how much the creases between parts darken
+SHADE_SHEEN = 0.22                              # the light along the upper flank, below the ridge of the back
+TAIL_Z = (34.6, 205.0)                          # the tail from its root to the club
+TORSO_RAMP = [(0.0, tuple(SHADE_BELLY)), (0.28, tuple(BELLY)), (0.52, tuple(COAL)), (0.82, tuple(DORSAL)),
+              (1.0, tuple(SHADE_BACK))]
+
+
+def blob(pos, c, r):
+    """Soft ellipsoid weight round c with radii r (1 at the centre, 0 outside). x is mirrored (both sides)."""
+    q = np.column_stack([np.abs(pos[:, 0]), pos[:, 1], pos[:, 2]])
+    e = (((q - np.asarray(c, float)) / np.asarray(r, float)) ** 2).sum(1)
+    return 1.0 - smooth(0.15, 1.0, e)
+
+
+def torso_shade(pos, nrm):
+    """The torso: a gradient from the pale lowest belly up the flanks to the dark ridge of the back (by height in
+    the section, so it runs on across the blocks' steps); highlights along the ribcage, on the haunches and along the
+    upper flank; creases where the neck goes into the chest, round the wing roots, over the legs, at the waist
+    between ribs and haunches and at the root of the tail."""
+    x, y, z = pos[:, 0], pos[:, 1], pos[:, 2]
+    yt, yb, hw = TORSO_TOP(z), TORSO_BOT(z), TORSO_W(z)
+    h = np.clip((y - yb) / np.maximum(yt - yb, 1.0), 0.0, 1.0)
+    col = ramp(TORSO_RAMP, h)
+    col *= (1.0 - 0.06 * smooth(0.3, 0.9, nrm[:, 1]) + 0.06 * smooth(-0.3, -0.9, nrm[:, 1]))[:, None]
+    side = np.abs(x) / np.maximum(hw, 1.0)          # 1 at the widest part of the flank
+    # the light along the ribcage (the barrel of the chest, from behind the shoulder to the last ribs, on the side
+    # a little above the middle) and on the haunch over the thigh
+    hi = (0.85 * np.exp(-((h - 0.52) / 0.24) ** 2) * smooth(-15.0, -8.0, z) * smooth(12.0, 3.0, z)
+          + 0.75 * blob(pos, (11.5, 34.0, 23.5), (5.0, 7.0, 7.5)))
+    hi *= smooth(0.55, 0.95, side)
+    hi += SHADE_SHEEN / SHADE_HI * np.exp(-((h - 0.7) / 0.11) ** 2) * smooth(-13.0, -8.0, z) * smooth(36.0, 30.0, z)
+    crease = np.maximum.reduce([
+        smooth(-12.0, -17.6, z),                                         # the neck going into the chest
+        0.8 * blob(pos, (15.0, 38.3, -8.9), (3.0, 4.5, 5.0)) * smooth(0.7, 0.95, side),     # round the wing root
+        0.8 * blob(pos, (8.5, 21.0, 24.0), (5.5, 6.0, 8.0)),             # under the haunch, where the thigh goes in
+        0.55 * np.exp(-((z - 15.4) / 2.6) ** 2) * (1.0 - smooth(0.4, 0.9, h)),    # the waist behind the ribs
+        0.85 * smooth(31.5, 37.4, z),                                    # the root of the tail
+    ])
+    col = col * (1.0 + SHADE_HI * np.clip(hi, 0, 1) - SHADE_CREASE * crease)[:, None]
+    # the blocks' faces are lit flat by the game, step by step; shade each toward the light the smooth body under it
+    # would get (its normal from the section's superellipse), half way, so the steps keep their outline but the
+    # torso still reads as one rounded mass instead of a light and dark staircase
+    ym = yb + 0.46 * (yt - yb)
+    above = y >= ym
+    ry = np.where(above, yt - ym, ym - yb)
+    pw = np.where(above, TORSO_ROUND[0], TORSO_ROUND[1])
+    t = np.clip(np.abs(y - ym) / np.maximum(ry, 1.0), 1e-3, 1.0)
+    u = np.clip(np.abs(x) / np.maximum(hw, 1.0), 1e-3, 1.0)
+    gx = np.sign(x) * u ** (pw - 1) / np.maximum(hw, 1.0)
+    gy = np.sign(y - ym) * t ** (pw - 1) / np.maximum(ry, 1.0)
+    sn = np.column_stack([gx, gy, np.zeros_like(gx)])
+    sn /= np.maximum(np.linalg.norm(sn, axis=1, keepdims=True), 1e-9)
+    f = np.clip((mc_shade(sn) / mc_shade(nrm)) ** 0.5, 0.75, 1.3)
+    return col * f[:, None]
+
+
+def leg_shade(pos, nrm, bounds):
+    """The hind legs: a little lighter than the hide where they come out under the belly, darkening down to the
+    feet; the faces turned out and forward catch a highlight down the middle of each segment, and each segment is
+    darker at its top, where it tucks under the one above (the thigh where it goes into the haunch)."""
+    x, y = pos[:, 0], pos[:, 1]
+    col = mix(SHADE_FOOT, COAL * 1.1, smooth(1.0, 22.0, y))
+    y0, y1 = bounds[0], bounds[1]
+    f = np.clip((y - y0) / max(y1 - y0, 0.5), 0.0, 1.0)              # 0 at the segment's bottom, 1 at its top
+    lit = np.maximum(0.0, nrm[:, 0] * np.sign(x)) + 0.6 * np.maximum(0.0, -nrm[:, 2])   # out and forward
+    hi = np.minimum(1.0, lit) * np.exp(-((f - 0.45) / 0.3) ** 2) * smooth(0.0, 6.0, y)
+    crease = 0.75 * smooth(0.7, 1.0, f) * (1.0 if y0 > 15.0 else 0.7) + 0.2 * smooth(0.2, 0.0, f)
+    return col * (1.0 + 0.8 * SHADE_HI * hi - SHADE_CREASE * crease)[:, None]
+
+
+def tail_shade(pos, nrm, bounds):
+    """The tail: countershaded like the torso (dark top, pale underside), by height on its box and by the face
+    turned up or down; darkening a little toward the club, a crease at its root and a soft one at the front of
+    each segment, where it comes out of the one before."""
+    y, z = pos[:, 1], pos[:, 2]
+    y0, y1, z0, z1 = bounds
+    v = np.clip((y - y0) / max(y1 - y0, 0.5), 0.0, 1.0)              # 0 underneath, 1 on top
+    v = np.where(nrm[:, 1] > 0.7, 1.0, np.where(nrm[:, 1] < -0.7, 0.0, v))
+    col = ramp([(0.0, tuple(SHADE_BELLY * 0.95)), (0.3, tuple(BELLY)), (0.6, tuple(COAL)), (1.0, tuple(DORSAL * 0.92))],
+               v)
+    s = np.clip((z - TAIL_Z[0]) / (TAIL_Z[1] - TAIL_Z[0]), 0.0, 1.0)
+    fz = np.clip((z - z0) / max(z1 - z0, 0.5), 0.0, 1.0)              # 0 at the segment's front end
+    crease = np.maximum(0.8 * smooth(TAIL_Z[0] + 6.0, TAIL_Z[0], z), 0.35 * smooth(0.12, 0.0, fz))
+    hi = 0.25 * np.exp(-((v - 0.62) / 0.3) ** 2) * (1.0 - s)          # a faint sheen along the upper side
+    return col * (1.0 - 0.18 * s + SHADE_HI * hi - SHADE_CREASE * crease)[:, None]
+
+
+def skin_colour(pos, nrm, part='body', bounds=None):
+    """Charcoal hide: plain, no scales and no bands, with a soft mottling over large patches and a faint grain.
+    The torso, legs and tail are shaded by part (torso_shade, leg_shade, tail_shade); elsewhere (head, neck) a
+    shade darker on faces turned up and a shade lighter on faces turned down. pos, nrm: (k,3) model space; bounds:
+    (y0, y1, z0, z1) of the box the texels are on (legs and tail)."""
     pos = np.atleast_2d(pos)
     nrm = np.atleast_2d(nrm)
-    ny = nrm[:, 1]
-    up = smooth(0.15, 0.85, ny)[:, None]
-    down = smooth(-0.15, -0.85, ny)[:, None]
-    col = COAL[None] * (1 - up - down) + DORSAL[None] * up + BELLY[None] * down
+    if part == 'torso':
+        col = torso_shade(pos, nrm)
+    elif part in ('leg', 'claw') and bounds is not None:
+        col = leg_shade(pos, nrm, bounds)
+    elif part == 'tail' and bounds is not None:
+        col = tail_shade(pos, nrm, bounds)
+    else:
+        ny = nrm[:, 1]
+        up = smooth(0.15, 0.85, ny)[:, None]
+        down = smooth(-0.15, -0.85, ny)[:, None]
+        col = COAL[None] * (1 - up - down) + DORSAL[None] * up + BELLY[None] * down
     col = col * (0.95 + 0.1 * fbm(pos, 12.0, 3))[:, None]
     return col * (0.975 + 0.05 * fbm(pos, 0.9, 11))[:, None]
 
@@ -1888,16 +1999,21 @@ def part_of(bone, c):
     if bone.startswith(('Legright5', 'Legright6', 'Legright7', 'Legright8', 'Legleft5', 'Legleft6', 'Legleft7',
                         'Legleft8')):
         return 'claw'
-    if min(s) == 0 and bone.startswith('Tail'):
-        return 'tailfin'
+    if min(s) == 0 and bone.startswith(('Tail', 'drogon3', 'Lowerbody')):
+        return 'tailfin'                      # the fin planes along the back and the tail
+    if bone.startswith(('Legright', 'Legleft')):
+        return 'leg'
+    if bone.startswith('Tail'):
+        return 'tail'
     if bone.startswith(('rightwing', 'leftwing')):
         return 'wingarm'
     return 'body'
 
 
 def repaint_old(geo, big, orig_big):
-    """Repaint every texel of the old boxes (upscaled) from its 3D position: coal skin; keep mouth, teeth, nostrils
-    and tongue (pink); claws a shade darker, wing bones the charcoal of the membranes."""
+    """Repaint every texel of the old boxes (upscaled) from its 3D position: coal skin (the legs and tail shaded by
+    part, from where the texel lies on its box); keep mouth, teeth, nostrils and tongue (pink); claws a shade
+    darker, the fin planes along the back and tail darker still, wing bones the charcoal of the membranes."""
     g = geo['minecraft:geometry'][0]
     W = gr.bone_transforms(g['bones'])
     a = big
@@ -1920,6 +2036,11 @@ def repaint_old(geo, big, orig_big):
             # the box's centre: a face's normal from its corner order can point into the box (then the top of the
             # chest read as belly and got the belly's bands: the grey stripes along his back)
             ctr = np.mean([(T[:3, :3] @ P.T).T + T[:3, 3] for P, _ in quads], axis=(0, 1)) if quads else None
+            if quads:
+                allp = np.concatenate([(T[:3, :3] @ P.T).T + T[:3, 3] for P, _ in quads])
+                bounds = (allp[:, 1].min(), allp[:, 1].max(), allp[:, 2].min(), allp[:, 2].max())
+            else:
+                bounds = None
             for P, UV in quads:
                 Pw = (T[:3, :3] @ P.T).T + T[:3, 3]
                 ua, va = UV[0] * TEX
@@ -1958,7 +2079,7 @@ def repaint_old(geo, big, orig_big):
                 r, gg, b = rgb[:, 0], rgb[:, 1], rgb[:, 2]
                 lum = 0.299 * r + 0.587 * gg + 0.114 * b
                 N = np.repeat(n[None], len(X), 0)
-                col = skin_colour(pos, N, part)
+                col = skin_colour(pos, N, part, bounds)
                 keep_mouth = (r > 40) & (r > 1.35 * gg) & (part in ('head', 'jaw', 'tongue'))
                 teeth = (lum > 120) & (part in ('head', 'jaw'))
                 if part == 'tongue':
@@ -1969,7 +2090,7 @@ def repaint_old(geo, big, orig_big):
                     # the wing bones: the same flat black as the membrane (no scales, no lighter belly bands)
                     col = MEMBRANE[None] * (0.94 + 0.12 * fbm(pos, 5.0, 11))[:, None]
                 if part == 'tailfin':
-                    col = mix(col, DORSAL * 0.8, 0.3)
+                    col = DORSAL[None] * 0.82 * (0.94 + 0.12 * fbm(pos, 4.0, 13))[:, None]
                 # mouth: pink gums, a red-pink tongue
                 mouth = mix(MOUTH_DK, GUM, np.clip(lum / 150.0, 0, 1))
                 if part == 'tongue':

@@ -87,8 +87,15 @@ The header of `cannibal_build.py` describes what is removed and added.
   `DragonProfile.CANNIBAL.flank`), so the membrane runs into the body's side with no gap. The back over the saddle
   is higher than the old box's top, so `DragonProfile.CANNIBAL.seat` is raised by the same amount (`torso_top`),
   and the dorsal fin planes are lifted onto it. Make `TORSO_VOX` bigger for chunkier steps, smaller for finer ones.
-- He is dark charcoal all over but for his horns: plain, no painted scales and no bands, a shade darker on faces
-  turned up and a shade lighter on faces turned down (`skin_colour`: `DORSAL`, `COAL`, `BELLY`). Besides the horns
+- He is dark charcoal all over but for his horns, with no painted scales and no bands. The torso, legs and tail are
+  shaded by part so they read apart, the way the neck's plates do (`torso_shade`, `leg_shade`, `tail_shade`, tuned
+  by `SHADE_*`): countershaded (the ridge of the back dark, the flanks charcoal, the belly and the tail's underside
+  pale), a soft light along the ribcage, the upper flank and the haunches, the legs darkening to the feet, and
+  darker creases where parts meet (the neck going into the chest, round the wing roots, the thighs going into the
+  haunches, the waist, the root of the tail, the top of each leg segment and the front of each tail segment). The
+  torso's blocks are shaded toward the light a smooth body would get, so the steps keep their outline but the game's
+  flat lighting doesn't turn the belly into a light and dark staircase. The head and neck keep the plain shading: a
+  shade darker on faces turned up, a shade lighter on faces turned down (`skin_colour`: `DORSAL`, `COAL`, `BELLY`). Besides the horns
   the only colours are his green eyes, his green fire, the ivory teeth and the pink inside of his mouth. The horns
   keep their colours (`RAMPS`: the great horns `horn` and cheek hooks `tusk` pale, the curled horns `curl` darker
   grey). The wing membranes are a solid charcoal a little darker than the hide (`MEMBRANE`, `paint_membrane`): no
