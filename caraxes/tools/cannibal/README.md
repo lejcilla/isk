@@ -109,7 +109,15 @@ The header of `cannibal_build.py` describes what is removed and added.
   the only colours are his green eyes, his green fire, the ivory teeth and the pink inside of his mouth. The horns
   keep their colours (`RAMPS`: the great horns `horn` and cheek hooks `tusk` pale, the curled horns `curl` darker
   grey). The wing membranes are a solid charcoal a little darker than the hide (`MEMBRANE`, `paint_membrane`): no
-  veins, no gradient, no lighter edge, only a faint leather grain; the wing bones get the same (`repaint_old`,
+  gradient, no lighter edge, only a faint leather grain, and thin veins a few shades lighter with a faint shadow
+  beside them, so the wings stay black (`wing_veins`, tuned by `VEIN_*`). In each finger panel the veins leave the
+  finger in front and fan out toward the scalloped edge; in the inner panel they run from the arm to the trailing
+  edge; each forks in a Y about halfway and again near its end and fades out before the edge. The mod maps the
+  membrane texture as a top-down projection of the wing at rest, so the veins are laid out on a map of the wing,
+  `membrane_layout.json` (`WingMembrane.debugLayout`: the fingers, the arm, the flank and the trailing edges, in
+  texture units). Dump it again with `tools/preview/LayoutDump.java` (compiled and run like `PoseDump`:
+  `java LayoutDump ../../src/main/resources cannibal`) when the wing's bones or its outline (`CannibalWings`)
+  change. The wing bones get the same charcoal as the membranes (`repaint_old`,
   part `wingarm`); spikes, blades, thorns, the tail club and the claws are a shade darker than the hide. The inside
   of the mouth is pink like a person's (`MOUTH`, `GUM`, `TONGUE`), deeper red toward the throat, with a dark lip
   line (`LIP`) so the shut mouth shows no pink. The eyes are Minecraft style: a few big square pixels of green
