@@ -109,11 +109,13 @@ The header of `cannibal_build.py` describes what is removed and added.
   the only colours are his green eyes, his green fire, the ivory teeth and the pink inside of his mouth. The horns
   keep their colours (`RAMPS`: the great horns `horn` and cheek hooks `tusk` pale, the curled horns `curl` darker
   grey). The wing membranes are a solid charcoal a little darker than the hide (`MEMBRANE`, `paint_membrane`): no
-  gradient, no lighter edge, only a faint leather grain, and thin veins a few shades lighter with a faint shadow
-  beside them, so the wings stay black (`wing_veins`, tuned by `VEIN_*`). In each finger panel the veins leave the
-  finger in front and fan out toward the scalloped edge; in the inner panel they run from the arm to the trailing
-  edge; each forks in a Y about halfway and again near its end and fades out before the edge. The mod maps the
-  membrane texture as a top-down projection of the wing at rest, so the veins are laid out on a map of the wing,
+  gradient, no lighter edge, only a faint leather grain, and veins under the skin so the wings are not bland
+  (`wing_veins`, tuned by `VEIN_*`). The veins are grown at random, as leaf veins grow (space colonization:
+  scattered points across each panel draw veins out of the fingers and the arm, branch by branch), so they are
+  uneven and no two alike, and each tapers from the bone to nothing at its tips. They are not drawn as lines but as
+  a faint, soft relief: a blurred lift a few shades lighter (`VEIN_LIFT`, `VEIN_SOFT`), light on one flank and shade
+  on the other (`VEIN_RELIEF`), coming and going along their length (`VEIN_FADE`). The mod maps the
+  membrane texture as a top-down projection of the wing at rest, so the veins grow on a map of the wing,
   `membrane_layout.json` (`WingMembrane.debugLayout`: the fingers, the arm, the flank and the trailing edges, in
   texture units). Dump it again with `tools/preview/LayoutDump.java` (compiled and run like `PoseDump`:
   `java LayoutDump ../../src/main/resources cannibal`) when the wing's bones or its outline (`CannibalWings`)

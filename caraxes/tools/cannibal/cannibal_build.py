@@ -102,9 +102,10 @@ What it does
     horns keep their colours: the great horns and cheek hooks pale, the curled horns darker grey. Besides them the
     only colours are the green eyes, the green fire, the pink mouth and the ivory teeth
   * the wing membranes (paint_membrane, 1024 x 1024): solid charcoal, a little darker than his hide, with no
-    gradient and no lighter edge (only a faint leather grain), and thin veins a few shades lighter (wing_veins, laid
-    out on the wing's map in membrane_layout.json): out of the fingers and the arm toward the trailing edge, forking
-    as they go, so the wings stay black. The outline is cut by the mod (CannibalWings.java, through
+    gradient and no lighter edge (only a faint leather grain), and veins under the skin (wing_veins, grown on the
+    wing's map in membrane_layout.json): grown at random out of the fingers and the arm, tapering to nothing, and
+    painted as a faint, soft relief (a blurred lift, light on one flank and shade on the other) rather than as lines,
+    so the wings stay black. The outline is cut by the mod (CannibalWings.java, through
     DragonProfile.wingEdges): deep U-shaped scallops between the fingers, the finger ends bare, a wide arch on the
     inner panel, no tears or holes. The wing's spare strut at the hand, which is no finger of the membrane, is cut
     to a stub (fix_original)
@@ -2363,167 +2364,210 @@ def repaint_old(geo, big, orig_big):
     return done
 
 
-# Veins on the wing membranes: a little detail, thin and a few shades lighter than the leather, so the wings stay
-# black. The mod maps the membrane texture as a top-down projection of the wing at rest (WingMembrane), so they are
-# laid out on a map of the wing: membrane_layout.json, WingMembrane.debugLayout dumped by tools/preview/LayoutDump.java
-# (the four fingers from the wrist to the tip, the arm from the wrist to the shoulder, the flank, the inner panel's
-# trailing edge and the three finger panels' scalloped edges, all in texture units). Dump it again when the wing's
-# bones or outline (CannibalWings) change.
+# Veins under the wing membranes: a little detail, so the wings are not bland but stay black. They are grown at
+# random (space colonization, as leaf veins grow: scattered points across the membrane draw the veins out of the
+# bones, branch by branch), so no two are alike and they are not evenly spaced; each tapers from the bone to
+# nothing at its tips. They are not drawn as lines but as a soft relief under the skin: a faint, blurred lift a few
+# shades lighter, light on one flank and shade on the other, coming and going along their length. The mod maps the
+# membrane texture as a top-down projection of the wing at rest (WingMembrane), so they grow on a map of the wing:
+# membrane_layout.json, WingMembrane.debugLayout dumped by tools/preview/LayoutDump.java (the four fingers from the
+# wrist to the tip, the arm from the wrist to the shoulder, the flank, the inner panel's trailing edge and the three
+# finger panels' scalloped edges, all in texture units). Dump it again when the wing's bones or outline
+# (CannibalWings) change.
 MEMBRANE_TEX = 1024         # the membrane texture's size (the wing is about 1000 px across)
-VEIN_LIFT = 16.0            # how much lighter a vein's core is than the leather (levels of 255)
-VEIN_EDGE = 12.0            # how much darker the leather just beside it (a faint shadow: it reads as raised)
-VEIN_SPACING = 0.075        # between the main veins (texture units)
-VEIN_MARGIN = 0.025         # veins end this far short of the trailing edge
-VEIN_W = (2.4, 1.3, 0.8)    # width (px at 1024) of a main vein at its root, where it first forks, and of a twig
-VEIN_WOBBLE = 0.003         # how far a vein wanders from its course (texture units)
-VEIN_FORKS = 2              # forks a main vein takes: 2 makes four twigs at the edge
+VEIN_LIFT = 6.0             # how much lighter a vein's crest is than the leather (levels of 255)
+VEIN_RELIEF = 5.0           # light and shade across its flanks (levels)
+VEIN_SOFT = 3.2             # how blurred the thickest vein is (px at 1024; the tips: 0.6)
+VEIN_FADE = 0.6             # the faintest a vein gets where it fades along its length (1: never fades)
+VEIN_ATTR = 0.025           # mean spacing of the points that draw the veins out (more: fewer, longer veins)
+VEIN_REACH = 0.008          # a point is reached (and stops drawing) this near a vein
+VEIN_ROOTS = (0.04, 0.12)   # random gaps between the veins' roots along a bone
+VEIN_STEP = 0.004           # growth step (texture units)
+VEIN_PRUNE = 0.04           # twigs shorter than this are cut
+VEIN_TAPER = 0.22           # a vein is full width this far (of vein) from its farthest tip
 
 
-def wing_veins(layout, N, seed=11):
-    """Mask (N x N, 0..1) of the veins. In each finger panel they leave the finger in front, sweep out and fan
-    toward the scalloped edge; in the inner panel they run from the arm down to the trailing edge. Each forks in a
-    Y about halfway and again near its end, thinner each time, and fades out before the edge."""
+def wing_veins(layout, N, seed=9):
+    """Height (N x N, 0..1) of the veins under the membrane, and its slope toward the light (for the relief)."""
+    from scipy import ndimage
+    from scipy.spatial import cKDTree
+    from PIL import ImageDraw
     rng = np.random.default_rng(seed)
     pts = lambda a: np.array(a, float).reshape(-1, 2)
     fingers = [pts(layout[i]) for i in range(4)]
-    arm, trail = pts(layout[4]), pts(layout[6])
+    arm, flank, trail = pts(layout[4]), pts(layout[5]), pts(layout[6])
     edges = [pts(layout[7 + i]) for i in range(3)]
 
     def near_end(line, p):
         return line if np.linalg.norm(line[0] - p) < np.linalg.norm(line[-1] - p) else line[::-1]
 
-    def ray_hit(o, d, line):
-        best = np.inf
+    def near_on(P, line):
+        best = np.full(len(P), np.inf)
+        q = np.zeros_like(P)
         for a, b in zip(line[:-1], line[1:]):
-            e = b - a
-            den = -d[0] * e[1] + d[1] * e[0]
-            if abs(den) < 1e-12:
-                continue
-            w = a - o
-            r = (-w[0] * e[1] + w[1] * e[0]) / den
-            s = (d[0] * w[1] - d[1] * w[0]) / den
-            if 0 <= s <= 1 and r > 0.02:
-                best = min(best, r)
-        return best
+            ab = b - a
+            t = np.clip(((P - a) @ ab) / max(ab @ ab, 1e-12), 0, 1)
+            c = a + t[:, None] * ab
+            d = np.linalg.norm(P - c, axis=1)
+            m = d < best
+            best = np.where(m, d, best)
+            q[m] = c[m]
+        return best, q
 
-    def arclen(line):
-        c = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
-        return c / c[-1], c[-1]
-
-    def at(line, cum, s):
-        s = np.clip(s, 0, 1)
-        j = np.clip(np.searchsorted(cum, s) - 1, 0, len(line) - 2)
-        t = (s - cum[j]) / np.maximum(cum[j + 1] - cum[j], 1e-12)
-        return line[j] + t[..., None] * (line[j + 1] - line[j])
-
-    def ease(x):
-        x = np.clip(x, 0, 1)
-        return 1 - (1 - x) ** 2
-
-    def wobble(p, off0):
-        L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
-        d = np.gradient(p, axis=0)
-        d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-12
-        o = sum(amp * VEIN_WOBBLE * np.sin(2 * math.pi * (L / wl + rng.uniform(0, 1)))
-                for wl, amp in ((0.22, 1.0), (0.1, 0.45), (0.05, 0.18)))
-        return p + np.c_[-d[:, 1], d[:, 0]] * (o - o[0])[:, None] + off0
-
-    veins = []      # (points, widths, x along, x at the end)
-
-    def tree(make, x0, x1, c0, depth, w0, spread, off0=np.zeros(2)):
-        """a vein in its panel's own coordinates (x from the bone toward the trailing edge, c across; make(x, c) ->
-        texture points), forking in a Y by +-spread"""
-        fork = x0 + (x1 - x0) * rng.uniform(0.42, 0.58) if depth < VEIN_FORKS else np.inf
-        xs = np.linspace(x0, min(x1, fork), max(3, int(abs(min(x1, fork) - x0) / 0.003) + 1))
-        c = c0(xs)
-        raw = make(xs, c)
-        p = wobble(raw, off0)
-        w1 = VEIN_W[2] if fork == np.inf else (VEIN_W[1] if depth == 0 else (VEIN_W[1] + VEIN_W[2]) / 2)
-        w = np.linspace(w0, w1, len(xs))
-        if depth == 0:
-            w = w * (1 + 0.35 * np.exp(-((xs - x0) / 0.015) ** 2))     # it swells a little where it leaves the bone
-        veins.append((p, w, xs, x1))
-        if fork < x1:
-            for sgn in (-1, 1):
-                sp = spread * rng.uniform(0.75, 1.1)
-                tree(make, fork, x1, lambda X, cf=c[-1], sgn=sgn, sp=sp, fork=fork:
-                     cf + sgn * sp * ease((X - fork) / max(x1 - fork, 1e-9) * 1.6), depth + 1, w1, spread * 0.6,
-                     p[-1] - raw[-1])
-
-    # the finger panels: x is the distance from the wrist, c the share of the way round from the finger in front
-    # to the one behind; the veins leave the finger in front one after another, the first ones sweeping furthest
+    # the panels (outline, trailing edge, wrist) and the bones the veins leave (line, share of places used)
+    panels, bones = [], []
     for i in range(3):
-        W = fingers[i][0]
-        d0 = (fingers[i][1] - W) / np.linalg.norm(fingers[i][1] - W)
-        d1 = (fingers[i + 1][1] - fingers[i + 1][0]) / np.linalg.norm(fingers[i + 1][1] - fingers[i + 1][0])
-        a0 = math.atan2(d0[1], d0[0])
-        da = (math.atan2(d1[1], d1[0]) - a0 + math.pi) % (2 * math.pi) - math.pi
         e = near_end(edges[i], fingers[i][1])
+        panels.append((np.vstack([fingers[i][0], e, fingers[i + 1][0]]), e, fingers[i][0]))
+        bones.append([(np.vstack([fingers[i][0], e[0]]), 1.0), (np.vstack([fingers[i + 1][0], e[-1]]), 0.55)])
+    a = near_end(arm, fingers[3][0])
+    f = near_end(flank, a[-1])
+    t = near_end(trail, f[-1])
+    panels.append((np.vstack([a, f, t]), t, None))
+    bones.append([(a, 1.0), (np.vstack([fingers[3][0], t[-1]]), 0.4)])
+    R = 2048
+    pid = Image.new('L', (R, R), 255)
+    draw = ImageDraw.Draw(pid)
+    for k, (poly, _, _) in enumerate(panels):
+        draw.polygon([tuple(x) for x in poly * R], fill=k)
+    PID = np.array(pid)
+    INSIDE = [ndimage.distance_transform_edt(PID == k) / R for k in range(4)]
 
-        def rmax(f, W=W, a0=a0, da=da, e=e):
-            return ray_hit(W, np.array([math.cos(a0 + f * da), math.sin(a0 + f * da)]), e)
+    def look(img, P):
+        return img[np.clip((P[:, 1] * R).astype(int), 0, R - 1), np.clip((P[:, 0] * R).astype(int), 0, R - 1)]
 
-        def make(r, f, W=W, a0=a0, da=da):
-            ang = a0 + np.clip(f, 0.02, 0.98) * da
-            return W + r[:, None] * np.c_[np.cos(ang), np.sin(ang)]
+    def flow(P, k):
+        """the way the veins lean: out toward the trailing edge (in a finger panel, also away from the wrist)"""
+        _, q = near_on(P, panels[k][1])
+        v = q - P
+        v /= np.linalg.norm(v, axis=1, keepdims=True) + 1e-9
+        if panels[k][2] is not None:
+            r = P - panels[k][2]
+            v = 0.45 * v + 0.55 * r / (np.linalg.norm(r, axis=1, keepdims=True) + 1e-9)
+        return v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-9)
 
-        rbone = 0.85 * np.linalg.norm(fingers[i][1] - W)
-        rm = np.array([rmax(x) for x in np.linspace(0, 1, 21)])
-        K = max(2, int(round(abs(da) * np.mean(rm[np.isfinite(rm)]) / VEIN_SPACING)))
-        for j in range(K):
-            fj = 0.12 + 0.72 * (K - j - 0.5) / K + rng.uniform(-0.03, 0.03)      # clear of both fingers
-            rj = (0.08 + 0.42 * j / max(K - 1, 1)) * min(rbone, rmax(fj)) + rng.uniform(-0.01, 0.01)
-            rho = (0.35 + 0.15 * rng.uniform()) * (rmax(fj) - rj)
-            rend = rmax(np.clip(fj, 0, 1)) - VEIN_MARGIN
-            if rend - rj >= 0.05:
-                tree(make, rj, rend, lambda r, rj=rj, fj=fj, rho=rho: fj * ease((r - rj) / rho), 0, VEIN_W[0],
-                     0.45 / K)
-    # the inner panel: x from the arm (0) to the trailing edge (1), c along the arm from the wrist to the shoulder
-    A = near_end(arm, fingers[3][0])
-    T = near_end(trail, fingers[3][1])
-    ca, la = arclen(A)
-    ct, _ = arclen(T)
-
-    def make_inner(t, s):
-        return (1 - t)[:, None] * at(A, ca, s) + t[:, None] * at(T, ct, s)
-
-    K = max(3, int(round(la / VEIN_SPACING)))
-    for j in range(K):
-        sj = 0.07 + 0.86 * j / (K - 1) + rng.uniform(-0.02, 0.02)
-        drift = rng.uniform(-0.03, 0.03)
-        depth = np.linalg.norm(at(T, ct, np.array([sj]))[0] - at(A, ca, np.array([sj]))[0])
-        tree(make_inner, 0.02, 1 - VEIN_MARGIN / max(depth, 1e-6),
-             lambda t, sj=sj, drift=drift: sj + drift * t ** 1.5, 0, VEIN_W[0], 0.3 / K)
-    # drawn as chains of round-capped segments, anti-aliased, each fading out toward its end
-    mask = np.zeros((N, N))
-    for p, w, xs, x1 in veins:
-        fade = np.clip((x1 - xs) / 0.04 + 0.25, 0, 1)
-        for k in range(len(p) - 1):
-            ww = 0.5 * (w[k] + w[k + 1]) * N / 1024.0
-            P0, P1 = p[k] * N, p[k + 1] * N
-            lo = np.clip(np.floor(np.minimum(P0, P1) - ww - 2).astype(int), 0, N - 1)
-            hi = np.clip(np.ceil(np.maximum(P0, P1) + ww + 2).astype(int), 0, N - 1)
-            ys, xs_ = np.mgrid[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1]
-            X = np.stack([xs_ + 0.5, ys + 0.5], -1)
-            ab = P1 - P0
-            tt = np.clip(((X - P0) @ ab) / max(ab @ ab, 1e-9), 0, 1)
-            dd = np.linalg.norm(X - (P0 + tt[..., None] * ab), axis=-1)
-            sub = mask[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1]
-            np.maximum(sub, 0.5 * (fade[k] + fade[k + 1]) * np.clip(ww / 2 + 0.5 - dd, 0, 1), out=sub)
-    return mask
+    # scattered points (clear of the panel's sides and of its trailing edge), and roots at random along the bones
+    nodes, parent, npan, ndir, A, AK = [], [], [], [], [], []
+    for k, (poly, trailing, _) in enumerate(panels):
+        lo, hi = poly.min(0), poly.max(0)
+        P = lo + rng.uniform(0, 1, (int((hi - lo).prod() / VEIN_ATTR ** 2 * 1.3), 2)) * (hi - lo)
+        P = P[(look(PID, P) == k) & (look(INSIDE[k], P) > 0.006)]
+        P = P[near_on(P, trailing)[0] > 0.018]
+        A.append(P)
+        AK.append(np.full(len(P), k))
+        cen = poly.mean(0)
+        for line, share in bones[k]:
+            cum = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+            s = rng.uniform(0.02, 0.06)
+            while s < cum[-1] - 0.05:
+                if rng.uniform() < share:
+                    j = min(max(np.searchsorted(cum, s) - 1, 0), len(line) - 2)
+                    p = line[j] + (s - cum[j]) / (cum[j + 1] - cum[j]) * (line[j + 1] - line[j])
+                    d = (line[j + 1] - line[j]) / np.linalg.norm(line[j + 1] - line[j])
+                    n = np.array([-d[1], d[0]])
+                    n = n if (cen - p) @ n >= 0 else -n
+                    nodes.append(p + n * 0.002)
+                    parent.append(-1)
+                    npan.append(k)
+                    ndir.append(n)
+                s += rng.uniform(*VEIN_ROOTS)
+    A, AK = np.vstack(A), np.concatenate(AK)
+    # grow: every point draws the nearest vein of its panel a step toward it, until all are reached. A point its
+    # vein cannot get nearer to (the step it asks for is one the vein has taken already) is given up.
+    last = {}
+    for _ in range(1500):
+        if not len(A):
+            break
+        NP, NK = np.array(nodes), np.array(npan)
+        pull, who = {}, {}
+        for k in range(4):
+            sel, nsel = np.where(AK == k)[0], np.where(NK == k)[0]
+            if len(sel) and len(nsel):
+                d, j = cKDTree(NP[nsel]).query(A[sel])
+                for ai, dd, jj in zip(sel, d, j):
+                    pull.setdefault(nsel[jj], []).append((A[ai] - NP[nsel[jj]]) / max(dd, 1e-9))
+                    who.setdefault(nsel[jj], []).append(ai)
+        grew, stuck = 0, []
+        for i, vs in pull.items():
+            v = np.mean(vs, 0)
+            v = v / (np.linalg.norm(v) + 1e-9) + 0.25 * flow(NP[i][None], npan[i])[0] + 0.5 * ndir[i]
+            v /= np.linalg.norm(v) + 1e-9
+            p = NP[i] + v * VEIN_STEP
+            if i in last and np.linalg.norm(last[i] - p) < 1e-9:
+                stuck += who[i]
+            elif look(PID, p[None])[0] == npan[i]:
+                last[i] = p
+                nodes.append(p)
+                parent.append(i)
+                npan.append(npan[i])
+                ndir.append(v)
+                grew += 1
+        if not grew:
+            break
+        keep = cKDTree(np.array(nodes)).query(A)[0] > VEIN_REACH
+        keep[stuck] = False
+        A, AK = A[keep], AK[keep]
+    n = len(nodes)
+    NP = np.array(nodes)
+    kids = [[] for _ in range(n)]
+    for i, pa in enumerate(parent):
+        if pa >= 0:
+            kids[pa].append(i)
+    alive = np.ones(n, bool)
+    for i in range(n):                  # cut the short twigs
+        if kids[i] or parent[i] < 0:
+            continue
+        chain, j = [i], parent[i]
+        while j >= 0 and len(kids[j]) == 1 and parent[j] >= 0:
+            chain.append(j)
+            j = parent[j]
+        if j >= 0 and len(kids[j]) > 1 and len(chain) * VEIN_STEP < VEIN_PRUNE:
+            alive[chain] = False
+            kids[j].remove(chain[-1])
+    down = np.zeros(n)                  # the length of vein beyond each point, to its farthest tip
+    for i in range(n - 1, -1, -1):
+        down[i] = max((down[c] + VEIN_STEP for c in kids[i]), default=0.0)
+    w = np.clip(down / VEIN_TAPER, 0, 1) ** 0.7
+    for _ in range(4):                  # smooth out the growth steps
+        Q = NP.copy()
+        for i in range(n):
+            if parent[i] >= 0 and len(kids[i]) == 1:
+                Q[i] = 0.25 * NP[parent[i]] + 0.5 * NP[i] + 0.25 * NP[kids[i][0]]
+        NP = Q
+    # the relief: a soft ridge along each vein, wider and higher where it is thick
+    H = np.zeros((N, N))
+    sc = N / 1024.0
+    for i in range(n):
+        if parent[i] < 0 or not alive[i]:
+            continue
+        sig = (0.6 + VEIN_SOFT * w[i]) * sc
+        P0, P1 = NP[parent[i]] * N, NP[i] * N
+        lo = np.clip(np.floor(np.minimum(P0, P1) - 3 * sig - 1).astype(int), 0, N - 1)
+        hi = np.clip(np.ceil(np.maximum(P0, P1) + 3 * sig + 1).astype(int), 0, N - 1)
+        ys, xs = np.mgrid[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1]
+        X = np.stack([xs + 0.5, ys + 0.5], -1)
+        ab = P1 - P0
+        tt = np.clip(((X - P0) @ ab) / max(ab @ ab, 1e-9), 0, 1)
+        dd = np.linalg.norm(X - (P0 + tt[..., None] * ab), axis=-1)
+        sub = H[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1]
+        np.maximum(sub, w[i] ** 0.7 * np.exp(-0.5 * (dd / sig) ** 2), out=sub)
+    g = ndimage.zoom(ndimage.gaussian_filter(rng.normal(0, 1, (N // 16, N // 16)), 2.5), 16, order=1)
+    g = (g - g.min()) / (g.max() - g.min())
+    H = ndimage.gaussian_filter(H * (VEIN_FADE + (1 - VEIN_FADE) * g), 0.7 * sc)
+    gy, gx = np.gradient(H)
+    return H, -(gx * 0.45 + gy * 0.9) * 2.5 / sc       # lit from the leading edge
 
 
 def paint_membrane(N, layout, seed=3):
     """The wing membranes: solid coal black, a little darker than his hide, with no gradient and no lighter edge;
-    a faint leather grain, a level or two either way, so up close it is still skin, and thin veins a few shades
-    lighter (wing_veins), with a faint shadow beside them. The game's lighting shades the folds."""
+    a faint leather grain, a level or two either way, so up close it is still skin, and the veins under it as a soft
+    relief (wing_veins). The game's lighting shades the folds."""
     from scipy import ndimage
     rng = np.random.default_rng(seed)
     grain = ndimage.gaussian_filter(rng.normal(0, 1.0, (N, N)), 0.7) * 2.2
-    veins = wing_veins(layout, N)
-    beside = np.clip(ndimage.gaussian_filter(veins, 1.6) - veins, 0, 1)
+    H, light = wing_veins(layout, N)
     out = np.zeros((N, N, 4))
-    out[..., :3] = np.clip(MEMBRANE[None, None] + (grain + VEIN_LIFT * veins - VEIN_EDGE * beside)[..., None], 0, 255)
+    out[..., :3] = np.clip(MEMBRANE[None, None] + (grain + VEIN_LIFT * H + VEIN_RELIEF * light)[..., None], 0, 255)
     out[..., 3] = 255
     return Image.fromarray(np.round(out).astype(np.uint8), 'RGBA')
 
