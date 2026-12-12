@@ -75,6 +75,13 @@ public final class WingMembrane {
         WingMembrane.Wing[] wings = wings(model);
         if (wings.length != 0) {
             emit(model, pose, buffers.getBuffer(RenderType.entityCutout(model.profile.membraneTexture)), light, overlay, ageInTicks, flying);
+            if (model.profile.membraneGlowTexture != null) {
+                // emissive pass (additive, full-bright) over the same mesh: the glowing veins
+                VertexConsumer glow = buffers.getBuffer(RenderType.eyes(model.profile.membraneGlowTexture));
+                for (WingMembrane.Wing w : wings) {
+                    w.emit(pose, glow, 15728880, overlay);
+                }
+            }
         }
     }
 
@@ -245,6 +252,8 @@ public final class WingMembrane {
         /** Fraction of each finger left bare at the tip: the panel edges run between the points this far short of
          * the tips, so the finger ends poke out past the membrane. 0 = the edges run from tip to tip. */
         float tipFree;
+        /** Tint of the upper side (r, g, b); null = the shared TOP_R, TOP_G, TOP_B. */
+        float[] topTint;
         private float eax;
         private float eay;
         private float eaz;
@@ -314,6 +323,7 @@ public final class WingMembrane {
                 WingMembrane.Wing w = new WingMembrane.Wing(side, hum, fore, hand, hip, f, shoulder, elbow, wrist, hipPoint, base, tip);
                 w.outline = model.profile.wingOutline;
                 w.tipFree = model.profile.wingTipFree;
+                w.topTint = model.profile.membraneTopTint;
                 w.buildTopology();
                 w.initRest();
                 return w;
@@ -1017,7 +1027,9 @@ public final class WingMembrane {
                                 top[3] = a;
                             }
 
-                            float tr = WingMembrane.DEBUG_COLORS ? 0.1F * (float)(k + 1) : WingMembrane.TOP_R;
+                            float tr = WingMembrane.DEBUG_COLORS ? 0.1F * (float)(k + 1) : (this.topTint != null ? this.topTint[0] : WingMembrane.TOP_R);
+                            float tg = this.topTint != null ? this.topTint[1] : WingMembrane.TOP_G;
+                            float tb = this.topTint != null ? this.topTint[2] : WingMembrane.TOP_B;
                             float br = WingMembrane.DEBUG_COLORS ? 0.1F * (float)(k + 1) + 0.05F : WingMembrane.BOTTOM_R;
 
                             for (int i : top) {
@@ -1026,8 +1038,8 @@ public final class WingMembrane {
                                     this.wy[i],
                                     this.wz[i],
                                     tr,
-                                    WingMembrane.TOP_G,
-                                    WingMembrane.TOP_B,
+                                    tg,
+                                    tb,
                                     1.0F,
                                     this.tu[i],
                                     this.tv[i],

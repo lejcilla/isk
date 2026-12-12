@@ -2,8 +2,10 @@ package com.bloodwyrm.caraxes.client;
 
 import com.bloodwyrm.caraxes.DragonSizes;
 import com.bloodwyrm.caraxes.client.anim.SheepstealerRig;
+import com.bloodwyrm.caraxes.client.anim.SunfyreRig;
 import com.bloodwyrm.caraxes.client.render.CannibalWings;
 import com.bloodwyrm.caraxes.client.render.SheepstealerWings;
+import com.bloodwyrm.caraxes.client.render.SunfyreWings;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -11,6 +13,8 @@ import net.minecraft.resources.ResourceLocation;
 import org.joml.Vector3f;
 
 public final class DragonProfile {
+    /** Sunfyre's bones that carry his glow texture (a faint golden shine over the whole hide, the blue eyes). */
+    private static final String[] SUNFYRE_GLOW_BONES = sunfyreGlowBones();
     public static final DragonProfile CARAXES = new DragonProfile("caraxes", "caraxes_original", "caraxes_original", "caraxes_wing_membrane")
         .scale(1.0F, 1.0F)
         .shadow(2.5F)
@@ -81,13 +85,23 @@ public final class DragonProfile {
         .seat(43.4F, 1.06F)
         .flank(8.2F, 39.0F, 15.6F)
         .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+    /** Golden, rose-pink wings with glowing golden veins (sunfyre_build.py); legs hanging down in flight. */
     public static final DragonProfile SUNFYRE = hotd("sunfyre", 1.04F, 2.6F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
-        .head(29.78F, -76.84F, 35.12F, -82.29F)
+        .head(30.2F, -78.0F, 34.66F, -83.6F)
         .seat(43.4F, 1.06F)
         .flank(8.2F, 39.0F, 15.6F)
-        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F)
+        .wingEdges(SunfyreWings.TIP_FREE, SunfyreWings.OUTLINE)
+        .hangLegs()
+        .rig(SunfyreRig::apply)
+        // blinks (the eye plates are the only cubes of 'drogon'); the eyes glow blue, the gold hide a little
+        .eyes(DragonProfile.Eyes.OVERLAY)
+        .glow("sunfyre_glow", SUNFYRE_GLOW_BONES)
+        .membraneGlow("sunfyre_wing_membrane_glow")
+        // the sun shines through his wings: the upper side hardly darker than the lower
+        .membraneTint(0.94F, 0.92F, 0.92F);
     public static final DragonProfile MOONDANCER = hotd("moondancer", 0.63F, 1.56F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
@@ -234,6 +248,10 @@ public final class DragonProfile {
     /** Optional emissive texture drawn full-bright over {@link #glowBones} (same UV layout as {@link #texture}). */
     public ResourceLocation glowTexture;
     public Set<String> glowBones = Set.of();
+    /** Optional emissive texture for the wing membranes (same layout as {@link #membraneTexture}), drawn full-bright. */
+    public ResourceLocation membraneGlowTexture;
+    /** Optional tint of the membranes' upper side (r, g, b; the shared default darkens it to about 0.7). */
+    public float[] membraneTopTint;
     public boolean tuckLegsInFlight = false;
     /** Walk: stride length multiplier (longer, slower steps). */
     public float strideScale = 1.0F;
@@ -365,6 +383,33 @@ public final class DragonProfile {
     private DragonProfile glow(String texture, String... bones) {
         this.glowTexture = new ResourceLocation("caraxes", "textures/entity/" + texture + ".png");
         this.glowBones = Set.of(bones);
+        return this;
+    }
+
+    private static String[] sunfyreGlowBones() {
+        List<String> out = new java.util.ArrayList<>(List.of(
+            "drogon3", "Lowerbody", "Neck", "Neck2", "Neck4", "drogon2", "jaw", "drogon", "Tail", "Tail2", "Tail3", "Tail4", "Tail5"
+        ));
+        for (String side : new String[]{"left", "right"}) {
+            for (String b : new String[]{"wing2", "wing4", "wing9", "wing14", "wing5", "wing1", "wing10", "wing13"}) {
+                out.add(side + b);
+            }
+        }
+        for (String leg : new String[]{"Legleft", "Legright"}) {
+            for (String seg : new String[]{"", "2", "3", "4", "5", "6", "7", "8"}) {
+                out.add(leg + seg);
+            }
+        }
+        return out.toArray(new String[0]);
+    }
+
+    private DragonProfile membraneTint(float r, float g, float b) {
+        this.membraneTopTint = new float[]{r, g, b};
+        return this;
+    }
+
+    private DragonProfile membraneGlow(String texture) {
+        this.membraneGlowTexture = new ResourceLocation("caraxes", "textures/entity/" + texture + ".png");
         return this;
     }
 
