@@ -2,10 +2,6 @@
 """Rasterise a PoseDump JSON with the dragon's textures (software renderer, no GPU).
 
 usage: render.py <dump.json> <body.png> <membrane.png> <out.png> [yaw pitch dist tx ty tz] [WxH] [bg]
-                 [<body_glow.png> [<membrane_glow.png>]]
-
-bg: sky (default), grey or night (the scene lit at a sixth, so what glows stands out). The glow textures are added
-on top, full-bright, as the game's emissive pass does ('-' for none).
 """
 import json
 import math
@@ -28,11 +24,6 @@ def main():
     yaw, pitch, dist, tx, ty, tz = (float(v) for v in (a[4:10] if len(a) >= 10 else (210, 20, 60, 0, 4, 0)))
     W, H = (int(v) for v in (a[10].split('x') if len(a) >= 11 else (1200, 800)))
     bg = a[11] if len(a) >= 12 else 'sky'
-    glow = {}
-    for k, i in (('body', 12), ('membrane', 13)):
-        if len(a) > i and a[i] != '-':
-            glow[k] = load_tex(a[i])
-    dim = 1.0 / 6.0 if bg == 'night' else 1.0
     quads = dump['quads']
     V = np.array([[v[:3] for v in q['v']] for q in quads], dtype=np.float64)  # n,4,3
     UV = np.array([[v[3:5] for v in q['v']] for q in quads], dtype=np.float64)
@@ -54,8 +45,6 @@ def main():
     if bg == 'sky':
         grad = np.linspace(0, 1, H)[:, None]
         img[:] = (np.array([0.55, 0.70, 0.88]) * (1 - grad) + np.array([0.85, 0.88, 0.90]) * grad)[:, None, :][:, 0, None, :]
-    elif bg == 'night':
-        img[:] = np.array([0.04, 0.05, 0.09])
     else:
         img[:] = np.array([0.35, 0.36, 0.38])
     zb = np.full((H, W), np.inf, np.float32)
@@ -110,11 +99,7 @@ def main():
             if not m.any():
                 continue
             sub[m] = z[m]
-            rgb = col[..., :3] * shade * dim
-            if T[qi] in glow:
-                g = glow[T[qi]][vi, ui]
-                rgb = rgb + g[..., :3] * g[..., 3:4]
-            img[y0:y1 + 1, x0:x1 + 1][m] = rgb[m]
+            img[y0:y1 + 1, x0:x1 + 1][m] = col[..., :3][m] * shade
     Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(out)
     print(out)
 

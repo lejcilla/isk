@@ -1,15 +1,26 @@
 # Sunfyre (caraxes:sunfyre)
 
-Generator for Sunfyre's model, skin, glow texture and wing membranes. It starts from the original model in
-`original/` and writes the files that go into `src/main/resources/assets/caraxes/{geo,textures/entity}`.
-It reuses the Cannibal generator's helpers (`../cannibal/cannibal_build.py`, `../cannibal/georender.py`).
+`sunfyre_head.py` changes only Sunfyre's head. The rest of the model and the whole skin stay exactly as in the
+original (`original/`). The new pieces are plain boxes at one texture pixel per model unit, painted with
+colours from the original texture, in the same Minecraft style as the rest of the dragon.
+
+- **Horns** (after the fan art): the original short horns lying flat on the head go (`drogon2` cubes 0-12).
+  - Each side gets a long pale horn rising from the back of the skull, up and back over the neck. It is
+    three stepped boxes that curve up toward the tip, cream at the tip and a shade darker at the root.
+  - Under it sit a smaller horn and two spikes fanning back from the cheek.
+  - The table is `HORNS`.
+- **Teeth**: the original flat tooth strips go (`drogon2` 23-26, `jaw` 4-7).
+  - Block teeth line the lips: the upper ones (on `drogon2`) hang over the lower jaw, and the lower ones (on
+    `jaw`) stand beside the snout, so they show with the mouth shut and move with the jaw.
+  - The table is `TEETH`.
+- **Eye**: the same two pixels; the grey-teal iris is made blue.
 
 ## Rebuild
 
 From this folder:
 
 ```bash
-python3 sunfyre_build.py original/sunfyre.geo.json original/sunfyre.png membrane_layout.json out
+python3 sunfyre_head.py original/sunfyre.geo.json original/sunfyre.png out
 ```
 
 Then copy the output into the mod's resources:
@@ -19,40 +30,10 @@ cp out/sunfyre.geo.json ../../src/main/resources/assets/caraxes/geo/
 ```
 
 ```bash
-cp out/sunfyre.png out/sunfyre_glow.png out/sunfyre_wing_membrane.png out/sunfyre_wing_membrane_glow.png ../../src/main/resources/assets/caraxes/textures/entity/
+cp out/sunfyre.png ../../src/main/resources/assets/caraxes/textures/entity/
 ```
-
-## What it builds
-
-- **Head**: lofted from the side outlines `HEAD_TOP` and `JAW_BOT` in blocks, with brow, cheeks, jowls and
-  a nose hook. It has two long ivory horns swept back, a smaller pair under them (`HORNS`), a pink cheek frill,
-  brow blades, nose spikes and a beard. The teeth are 15 upper and 14 lower a side, set in a pink gum groove
-  (`TEETH_UP`, `TEETH_LOW`). The eye is a flat plate on the `drogon` bone with a blocky blue pixel eye, so
-  the overlay blink still works. The tongue lies flat in the jaw and the jaw hinges at `JAW_HINGE`.
-- **Neck**: `neck_profile` gives its half width, bottom and top along z. The scale plates and the pink crest
-  sit on that surface, each on the neck bone (`Neck4`, `Neck2`, `Neck`) whose z range holds it, because
-  `SpineSkin` bends cubes by z.
-- **Torso**: built from blocky slices (`TORSO_TOP`, `TORSO_BOT`, `TORSO_W`).
-- **Tail**: tapering segments on `Tail` to `Tail5` with small spikes on top. It ends in a pink leaf of 15
-  blades a side (`FROND_*`) round a gold midrib.
-- **Colours**: bright gold worley scales with a cream belly and sparkles (`glints`). `sunfyre_glow.png` makes
-  the hide glow at `GLOW_SKIN` (0.3) of its colour, plus the sparkles, so he shines in the dark. Horns, claws
-  and teeth are ivory.
-- **Wings**: rose-pink membranes, peach near the bones, with golden veins (`wing_veins`). The veins glow
-  through `sunfyre_wing_membrane_glow.png`. `membrane_layout.json` is the membrane UV layout from
-  `tools/preview/LayoutDump.java` for the sunfyre profile. The wing bones are repainted gold.
-
-## In the code
-
-- `DragonProfile.SUNFYRE`:
-  - `wingEdges(SunfyreWings...)` gives the scalloped edge and keeps the membrane joined to the flank.
-  - `hangLegs()` and `rig(SunfyreRig::apply)` make the legs hang down in flight.
-  - `eyes(Eyes.OVERLAY)` and `glow("sunfyre_glow", ...)` add the blink and the glowing hide.
-  - `membraneGlow(...)` makes the veins glow; `membraneTint(...)` makes the top of the membrane less dark.
-- `WingMembrane` draws the membrane glow pass (`RenderType.eyes`) and the per-profile top tint.
 
 ## Preview
 
-Dump a pose with `tools/preview/PoseDump.java`, then render it with `tools/preview/render.py`. The last
-arguments of `render.py` are the background (`night` dims the scene so the glow shows) and the two glow
-textures.
+`../cannibal/preview.py` renders the rest pose. For the game's own poses, dump one with
+`../preview/PoseDump.java` (`-Djaw=-38` opens the mouth) and render it with `../preview/render.py`.
