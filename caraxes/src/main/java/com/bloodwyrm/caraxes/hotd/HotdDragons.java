@@ -35,7 +35,7 @@ public final class HotdDragons {
         new HotdDragon("tessarion", 10064026, 6639228, 1.01F, 0.91, 0.57, 0.87),
         new HotdDragon("vermithor", 8537914, 6309172, 1.68F, 2.13, 1.35, 2.04),
         new HotdDragon("silverwing", 5527406, 4342614, 1.53F, 1.8, 1.17, 1.72),
-        new HotdDragon("sheepstealer", 6503982, 5719867, 1.18F, 1.17, 0.77, 1.16),
+        new HotdDragon("sheepstealer", 3022870, 15254076, 1.64F, 1.63, 1.07, 1.61),
         new HotdDragon("grey_ghost", 10133967, 8686512, 1.08F, 1.01, 0.66, 1.0),
         // the Cannibal: second largest dragon of the Dance after Vhagar, bigger than Vermithor (see DragonProfile.CANNIBAL)
         new HotdDragon("cannibal", 1315860, 3463736, 1.85F, 2.53, 1.64, 2.41),

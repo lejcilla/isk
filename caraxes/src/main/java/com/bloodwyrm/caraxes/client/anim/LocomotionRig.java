@@ -150,7 +150,11 @@ public final class LocomotionRig {
             st.speed = RigMath.approach(st.speed, speed, dt, 0.25F);
             float turn = Math.abs(f.yawRate) * (float) (Math.PI / 180.0);
             float effective = st.speed + turn * 5.0F;
-            st.stride = 3.0F + 0.3F * Math.min(10.0F, st.speed);
+            DragonProfile gp = m.profile;
+            float strideScale = gp != null ? gp.strideScale : 1.0F;
+            float frontReach = gp != null ? gp.frontReach : 1.0F;
+            float frontLift = gp != null ? gp.frontLift : 1.0F;
+            st.stride = (3.0F + 0.3F * Math.min(10.0F, st.speed)) * strideScale;
             float cadence = Math.min(1.9F, effective / st.stride);
             if (st.moving ? effective < 0.25F : effective > 0.45F) {
                 st.moving = !st.moving;
@@ -204,6 +208,9 @@ public final class LocomotionRig {
                 }
 
                 double lead = Math.min((double)(st.stride * 0.45F), (double)st.speed * (double)(duty / Math.max(0.2F, cadence)) * 0.5);
+                if (lxx.front) {
+                    lead *= (double)frontReach;
+                }
                 double sp = Math.max(1.0E-4, (double)st.speed);
                 double tx = hx + (st.moving ? vx / sp * lead : 0.0);
                 double tz = hz + (st.moving ? vz / sp * lead : 0.0);
@@ -242,7 +249,7 @@ public final class LocomotionRig {
                         dur = lxx.front ? 0.5F : 0.42F;
                     }
 
-                    if (!step && err > (double)(lxx.front ? 4.5F : 2.4F)) {
+                    if (!step && err > (double)((lxx.front ? 4.5F : 2.4F) * strideScale)) {
                         step = true;
                         dur = 0.3F;
                     }
@@ -253,7 +260,7 @@ public final class LocomotionRig {
                             gy = gyHome;
                         }
 
-                        float lift = (lxx.front ? 0.85F : 0.5F) + 0.06F * st.speed;
+                        float lift = ((lxx.front ? 0.85F : 0.5F) + 0.06F * st.speed) * (lxx.front ? frontLift : (float)Math.sqrt((double)frontLift));
                         startSwing(lxx, lxx.px, lxx.py, lxx.pz, tx, gy, tz, dur, lift, !st.moving);
                     }
                 }
@@ -351,7 +358,7 @@ public final class LocomotionRig {
                 addX(m, "drogon2", 0.25F * gw * st.bodyPitch);
             }
 
-            walkLife(m, st, anim.walkWeight() * gw, now);
+            walkLife(m, st, anim.walkWeight() * gw, now, m.profile != null ? m.profile.gaitSway : 1.0F);
             headClearance(m, st, f, terrain, gw);
             RigMath.entityToModel(st.base, f.yaw, 0.0F, 0.0F);
 
@@ -491,16 +498,16 @@ public final class LocomotionRig {
         return bestI == index;
     }
 
-    private static void walkLife(BedrockModel m, LocomotionRig.State st, float w, double now) {
+    private static void walkLife(BedrockModel m, LocomotionRig.State st, float w, double now, float sway) {
         if (w > 0.001F) {
             float pace = Math.min(1.0F, st.speed / 3.0F);
             w *= 0.35F + 0.65F * pace;
             float tw = (float)((Math.PI * 2) * st.phase);
             ModelBone body = m.bone("Body3");
             if (body != null) {
-                body.posY = body.posY + w * -0.9F * (0.5F + 0.5F * (float)Math.cos((double)(2.0F * tw + 0.9F)));
-                body.rotZ = body.rotZ + w * (float)Math.toRadians(2.2 * Math.sin((double)tw));
-                body.rotY = body.rotY + w * (float)Math.toRadians(1.6 * Math.sin((double)tw + 0.4));
+                body.posY = body.posY + sway * w * -0.9F * (0.5F + 0.5F * (float)Math.cos((double)(2.0F * tw + 0.9F)));
+                body.rotZ = body.rotZ + sway * w * (float)Math.toRadians(2.2 * Math.sin((double)tw));
+                body.rotY = body.rotY + sway * w * (float)Math.toRadians(1.6 * Math.sin((double)tw + 0.4));
                 body.rotX = body.rotX + w * (float)Math.toRadians(0.8 * Math.cos(2.0 * (double)tw));
             }
 

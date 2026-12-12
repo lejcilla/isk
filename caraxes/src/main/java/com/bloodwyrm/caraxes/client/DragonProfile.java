@@ -1,7 +1,9 @@
 package com.bloodwyrm.caraxes.client;
 
 import com.bloodwyrm.caraxes.DragonSizes;
+import com.bloodwyrm.caraxes.client.anim.SheepstealerRig;
 import com.bloodwyrm.caraxes.client.render.CannibalWings;
+import com.bloodwyrm.caraxes.client.render.SheepstealerWings;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -114,13 +116,17 @@ public final class DragonProfile {
         .seat(43.4F, 1.06F)
         .flank(8.2F, 39.0F, 15.6F)
         .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
-    public static final DragonProfile SHEEPSTEALER = hotd("sheepstealer", 1.15F, 2.86F)
+    public static final DragonProfile SHEEPSTEALER = hotd("sheepstealer", 1.6F, 3.98F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
-        .head(29.72F, -74.34F, 35.12F, -79.79F)
+        .head(29.6F, -68.5F, 35.12F, -68.6F)
         .seat(43.6F, -4.82F)
         .flank(8.2F, 39.0F, 15.6F)
-        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
+        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F)
+        .wingEdges(SheepstealerWings.TIP_FREE, SheepstealerWings.OUTLINE)
+        .hangLegs()
+        .gait(2.0F, 1.35F, 2.1F, 1.9F)
+        .rig(SheepstealerRig::apply);
     public static final DragonProfile GREY_GHOST = hotd("grey_ghost", 0.99F, 2.47F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
@@ -229,6 +235,14 @@ public final class DragonProfile {
     public ResourceLocation glowTexture;
     public Set<String> glowBones = Set.of();
     public boolean tuckLegsInFlight = false;
+    /** Walk: stride length multiplier (longer, slower steps). */
+    public float strideScale = 1.0F;
+    /** Walk: how far ahead the front feet reach, as a multiplier. */
+    public float frontReach = 1.0F;
+    /** Walk: how high the front feet lift (the hind feet by its square root). */
+    public float frontLift = 1.0F;
+    /** Walk: how much the body heaves, rolls and sways with the steps. */
+    public float gaitSway = 1.0F;
     /** Wingbeat frequency multiplier (below 1 = slower, heavier beats). */
     public float flapRate = 1.0F;
     /** Wingbeat amplitude multiplier. */
@@ -356,6 +370,20 @@ public final class DragonProfile {
 
     private DragonProfile tuckLegs() {
         this.tuckLegsInFlight = true;
+        return this;
+    }
+
+    /** Legs hang down in flight (the dragon's own rig poses them) instead of tucking up. */
+    private DragonProfile hangLegs() {
+        this.tuckLegsInFlight = false;
+        return this;
+    }
+
+    private DragonProfile gait(float stride, float reach, float lift, float sway) {
+        this.strideScale = stride;
+        this.frontReach = reach;
+        this.frontLift = lift;
+        this.gaitSway = sway;
         return this;
     }
 
