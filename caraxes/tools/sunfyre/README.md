@@ -9,10 +9,20 @@ colours from the original texture, in the same Minecraft style as the rest of th
     three stepped boxes that curve up toward the tip, cream at the tip and a shade darker at the root.
   - Under it sit a smaller horn and two spikes fanning back from the cheek.
   - The table is `HORNS`.
-- **Teeth**: the original flat tooth strips go (`drogon2` 23-26, `jaw` 4-7).
-  - Block teeth line the lips: the upper ones (on `drogon2`) hang over the lower jaw, and the lower ones (on
-    `jaw`) stand beside the snout, so they show with the mouth shut and move with the jaw.
-  - The table is `TEETH`.
+- **Teeth** (after the Cannibal's and Sheepstealer's): the original flat tooth strips go (`drogon2` 23-26,
+  `jaw` 4-7).
+  - Curved needles of two or three stepped boxes line both lips (`TEETH_UP`, `TEETH_LOW`). The upper ones
+    (on `drogon2`) hang just outside the lower jaw, and the lower ones (on `jaw`) stand just outside the snout,
+    so they show with the mouth shut and move with the jaw.
+  - Twelve of them (`CROOKED`, not mirrored) lean out at their own angles.
+  - Incisors stand at the front of the snout and chin (`TEETH_FRONT`), and an inner row on each jaw
+    (`TEETH_IN`) fills the open mouth.
+- **Crest** (the pink fin behind the head): the original flat fin goes (`Neck4` cube 2).
+  - Seven gold spines rake back from behind the horns, each two stepped boxes (`CREST`).
+  - Pink webbing sits between them in one plane down the middle, its top edge scalloped between the spine tips
+    (`CREST_SAG`), with a darker ray down each panel.
+  - The colours are the original fin's own. The webbing has two texture pixels per unit, for its scallops.
+  - All of it is on `Neck4`, so it bends with the neck.
 - **Eye**: the same two pixels; the grey-teal iris is made blue.
 
 ## Rebuild
