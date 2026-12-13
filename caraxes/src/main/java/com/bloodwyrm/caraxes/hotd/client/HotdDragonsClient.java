@@ -36,5 +36,6 @@ public final class HotdDragonsClient {
     @SubscribeEvent
     public static void registerParticles(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(HotdDragons.CANNIBAL_FLAME, sprites -> new TintedFlameParticle.Provider(sprites, TintedFlameParticle.CANNIBAL));
+        event.registerSpriteSet(HotdDragons.SUNFYRE_FLAME, sprites -> new TintedFlameParticle.Provider(sprites, TintedFlameParticle.SUNFYRE));
     }
 }

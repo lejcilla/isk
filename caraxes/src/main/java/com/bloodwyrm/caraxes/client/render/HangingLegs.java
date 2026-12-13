@@ -14,6 +14,17 @@ public final class HangingLegs {
         {45.0F, 0.0F, 0.0F},
         {45.0F, 0.0F, 0.0F}
     };
+    /** Sunfyre: hind legs hanging down under the body in flight, close together, toes trailing (like Meleys). */
+    public static final float[][] SUNFYRE = new float[][]{
+        {20.0F, 2.0F, 0.0F},
+        {20.0F, 0.0F, 0.0F},
+        {-8.0F, 0.0F, 0.0F},
+        {25.0F, 0.0F, 0.0F},
+        {45.0F, 0.0F, 0.0F},
+        {45.0F, 0.0F, 0.0F},
+        {45.0F, 0.0F, 0.0F},
+        {45.0F, 0.0F, 0.0F}
+    };
     public static final float[][] SYRAX = new float[][]{
         {30.0F, 0.0F, 0.0F},
         {15.0F, 0.0F, 0.0F},

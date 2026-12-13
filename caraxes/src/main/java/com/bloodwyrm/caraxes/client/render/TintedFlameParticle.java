@@ -51,6 +51,20 @@ public class TintedFlameParticle extends DragonFlameParticle {
             {1.0F, 0.03F, 0.12F, 0.04F}
         }
     );
+    /**
+     * Sunfyre: golden flames. A white-gold core that stays yellow-gold much longer than ordinary fire, then burns out
+     * through deep gold and bronze into dark smoke, with almost none of the usual red.
+     */
+    public static final TintedFlameParticle.Style SUNFYRE = new TintedFlameParticle.Style(
+        new float[][]{
+            {0.0F, 1.0F, 0.98F, 0.82F},
+            {0.12F, 1.0F, 0.92F, 0.5F},
+            {0.32F, 1.0F, 0.8F, 0.22F},
+            {0.56F, 0.96F, 0.64F, 0.1F},
+            {0.8F, 0.6F, 0.4F, 0.07F},
+            {1.0F, 0.22F, 0.16F, 0.06F}
+        }
+    );
     private final float[][] ramp;
     private final float brightness;
 

@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""Sunfyre's head and colours: the original model, recoloured after the fan art (sunfyre_colours.py), with a
-smooth, slim head of half-size blocks, a crown of curved horns, needle teeth, a pink crest, blinking blue eyes
-and a slimmer neck.
+"""Sunfyre after the fan art: the original model, recoloured (sunfyre_colours.py), with a smooth, slim head of
+half-size blocks, a crown of curved horns, needle teeth, a pink crest and blinking amber eyes; and, from
+sunfyre_body.py, a smooth neck, body and whip of a tail ending in a big pink spade.
 
 usage: sunfyre_head.py <original.geo.json> <original.png> <original_wing_membrane.png> <out_dir>
 
-Everything else keeps the original's shape. Only the head and neck change, in the same Minecraft style as the rest
-of the dragon: plain boxes and pixel textures.
+The legs and wings keep the original's shape. Everything new is in the same Minecraft style as the rest of the
+dragon: plain boxes and pixel textures.
 
 - Shape (after the fan art's sleek, fishy head): the original's two wide boxes go. The new head is a sculpt of
   half-size blocks (voxels half a unit across), so its curves are smooth while it stays blocky: rounded
   sections, a long snout tapering to a blunt, rounded nose, brow ridges over the eyes, the lower jaw rounded
   under it. Its skin is the original head's, laid over the new shape at two texture pixels per unit (one per
   voxel face), with nostrils on the nose.
-- Eyes: blocky, a dark pupil in front of a blue iris, each a one-unit square plate on the side of the head. The
-  plates are on bone 'drogon' and 0.95 units tall in the game, so it hides them to blink (and while he
+- Eyes: blocky, a dark pupil in front of an amber iris, each a one-unit square plate on the side of the head.
+  The plates are on bone 'drogon' and 0.95 units tall in the game, so it hides them to blink (and while he
   sleeps), which leaves the skin under them: a shut eye.
-- Neck: slimmer toward the head (the original's was thicker than the head behind it), its fins moved with it.
+- Neck, body and tail: see sunfyre_body.py. The neck is ten units longer, so the head and everything on it
+  moves forward by that much (body.stretch_neck).
 - Horns (after the fan art: a crown): the original's short horns lying flat on the head go. Each side gets a
   long pale horn rising from the back of the skull, sweeping back, then up, its tip curving in toward the other
   horn's; a smaller crescent outside it; and two spikes fanning back from the cheek. All are chains of small
@@ -27,6 +28,9 @@ of the dragon: plain boxes and pixel textures.
 - Crest (the pink fin behind the head, after the fan art): the original flat fin on Neck4 goes. Seven gold
   spines rake back from behind the horns, each two stepped boxes, with pink webbing between them in one plane
   down the middle, its top edge scalloped between the spine tips. The webbing has two texture pixels per unit.
+
+The texture is packed anew (Packer, assign_uvs): every drawn face of every box gets its own place, first fit
+(the spade's underside shares its top's, mirrored).
 """
 import functools
 import json
@@ -40,6 +44,7 @@ from PIL import Image
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cannibal'))
 import cannibal_build as cb  # noqa: E402  (box and texel helpers)
 import sunfyre_colours as sc  # noqa: E402  (the fan art's colours)
+import sunfyre_body as body  # noqa: E402  (the neck, body and tail)
 
 gr = cb.gr
 cb.RES = 1
@@ -98,14 +103,6 @@ SKIN_GREY = 0.31    # old head pixels this grey-olive (saturation under this, re
                     # shade where the old horns sat: gold now
 NOSTRIL = np.array((70, 44, 28.0))
 
-# ---------------------------------------------------------------- the neck
-# Slimmer, tapering to the head: the original's was much thicker than the head behind it (9 by 10 behind a head
-# 8 by 7.5). Now the top piece is about the head's own size. (bone, cube, half width, bottom, top), head first.
-NECK = [('Neck4', 1, 3.7, 31.9, 39.7), ('Neck2', 0, 4.4, 30.9, 40.7), ('Neck', 1, 5.2, 29.6, 42.2)]
-# the fins along its top and bottom move with it: (bone, fin cube, the box it sits on, top or bottom)
-NECK_FINS = [('Neck2', 1, 0, 'top'), ('Neck', 2, 1, 'top'), ('Neck4', 0, 1, 'bottom'), ('Neck2', 2, 0, 'bottom'),
-             ('Neck', 0, 1, 'bottom')]
-
 # ---------------------------------------------------------------- horns
 # A crown (after the fan art): a horn is a chain of small boxes from its root (left side), its direction turning
 # smoothly through the given ones (out, up, back), tapering from its root's width and height to its tip's. The
@@ -159,14 +156,13 @@ CREST = [(-70.2, 8.5, 38), (-66.8, 11.0, 41), (-63.4, 10.8, 44), (-60.0, 9.6, 46
          (-53.2, 6.2, 50), (-49.8, 4.2, 52)]
 CREST_SAG = 0.09            # how deep the edge scallops between two spine tips (times the shorter spine)
 CREST_TIP = 0.35            # how far a spine's tip stands out of the webbing
-NECK_TOP = NECK[0][4]
 SPINE_W = (0.8, 0.5)        # the spines' two boxes: thickness
 SPINE_SPLIT = 0.6           # the first box's share of the length
 CREST_RHO = 2               # the webbing's texture pixels per model unit (twice the hide's, for its scallops)
 
 # ---------------------------------------------------------------- colours
-EYE_IRIS = (74, 150, 228)
-EYE_PUPIL = (22, 30, 52)
+EYE_IRIS = (238, 150, 22)     # amber
+EYE_PUPIL = (46, 22, 8)
 TOOTH_RAMP = [(0.0, (206, 192, 152)), (0.45, (234, 228, 204)), (1.0, (252, 250, 242))]
 # the crest: gold spines, the webbing peach gold at its root and rose pink above (sunfyre_colours)
 SPINE_RAMP = sc.SPINE
@@ -202,22 +198,6 @@ def block(src, x0, x1, y0, y1, z0, z1, anchor=(0.5, 0.5)):
     size = [x1 - x0, y1 - y0, z1 - z0]
     return {'origin': [round(x0, 4), round(y0, 4), round(z0, 4)], 'size': [round(v, 4) for v in size],
             'uv': reskin(src, size, anchor=anchor)}
-
-
-def reshape_neck(by):
-    moved = {}
-    for bone, k, half, bottom, top in NECK:
-        c = by[bone]['cubes'][k]
-        src = json.loads(json.dumps(c))
-        moved[bone] = {'bottom': bottom - c['origin'][1], 'top': top - (c['origin'][1] + c['size'][1])}
-        c['origin'] = [-half, bottom, c['origin'][2]]
-        c['size'] = [2 * half, round(top - bottom, 4), c['size'][2]]
-        c['uv'] = reskin(src, c['size'])
-    for bone, k, _, edge in NECK_FINS:
-        c = by[bone]['cubes'][k]
-        dy = moved[bone][edge]
-        c['origin'][1] = round(c['origin'][1] + dy, 5)
-        c['pivot'][1] = round(c['pivot'][1] + dy, 5)
 
 
 def needle(bone, root, d0, d1, L, W, th):
@@ -309,32 +289,30 @@ def web_texels(pos, rng):
 
 
 class Packer:
-    """Shelf packer inside free rectangles of the texture."""
+    """Shelf packer inside free rectangles of the texture: each rectangle keeps its own shelves, and a face goes in
+    the first rectangle with room for it (pack the tallest faces first)."""
 
     def __init__(self, rects):
-        self.rects = list(rects)
-        self.i = 0
-        self.x = self.y = self.row = 0
-        self._start()
+        self.rects = [list(r) for r in rects]
+        # per rectangle: open shelves [y, height, next x]; next free y
+        self.shelves = [[] for _ in rects]
+        self.top = [r[1] for r in rects]
 
-    def _start(self):
-        x0, y0, _, _ = self.rects[self.i]
-        self.x, self.y, self.row = x0, y0, 0
-
-    def take(self, w, h):
-        while True:
-            x0, y0, x1, y1 = self.rects[self.i]
-            if self.x + w > x1:
-                self.x, self.y, self.row = x0, self.y + self.row + 1, 0
-            if self.y + h <= y1 and self.x + w <= x1:
-                p = (self.x, self.y)
-                self.x += w + 1
-                self.row = max(self.row, h)
-                return p
-            self.i += 1
-            if self.i >= len(self.rects):
-                raise RuntimeError('texture full')
-            self._start()
+    def take(self, w, h, gap=1):
+        for i, (x0, y0, x1, y1) in enumerate(self.rects):
+            if w > x1 - x0 or h > y1 - y0:
+                continue
+            for sh in self.shelves[i]:
+                if h <= sh[1] and sh[2] + w <= x1:
+                    p = (sh[2], sh[0])
+                    sh[2] += w + gap
+                    return p
+            if self.top[i] + h <= y1:
+                sh = [self.top[i], h, x0 + w + gap]
+                self.shelves[i].append(sh)
+                self.top[i] += h + gap
+                return (x0, sh[0])
+        raise RuntimeError('texture full')
 
 
 def used_mask(geo, alpha):
@@ -781,15 +759,23 @@ def teeth(side):
 # ======================================================================== the crest
 
 def crest_base(z):
-    return (head_top(z) if z < NECK_FRONT else NECK_TOP) - 0.45
+    # behind the head, on the new neck (which is in the stretched model's places: the crest moves with the head)
+    return (head_top(z) if z < NECK_FRONT else body.top(z - body.DELTA)) - 0.45
 
 
 # ======================================================================== painting
 
-def paint_box(img, c, rng, skin):
+def paint_box(img, c, rng, skin, hide):
     p = c['_paint']
     for X, Y, pos, n in cb.box_texels(c, 1024, 1):
-        if p['kind'] == 'head':
+        if p['kind'] == 'body':
+            col = hide.texels(pos, np.tile(n, (len(X), 1)), rng)
+        elif p['kind'] == 'spade':
+            col, inside = body.spade_texels(pos, rng)
+            img[Y, X, :3] = np.clip(col, 0, 255).round()
+            img[Y, X, 3] = np.where(inside, 255, 0)
+            continue
+        elif p['kind'] == 'head':
             col = head_texels(skin, pos, np.tile(n, (len(X), 1)), p['part'], rng)
         elif p['kind'] == 'eye':
             col = np.tile(np.array(p['col'], float), (len(X), 1))
@@ -817,6 +803,33 @@ def paint_box(img, c, rng, skin):
         img[Y, X, 3] = 255
 
 
+def assign_uvs(cubes, packer):
+    """Per-face UVs for every new box at its paint's rho, only for the faces it draws ('_faces', else all six):
+    tallest faces first, so the packer's shelves waste little."""
+    faces = []
+    for c in cubes:
+        rho = c['_paint'].get('rho', 2)
+        sx, sy, sz = c['size']
+        dims = {'north': (sx, sy), 'south': (sx, sy), 'east': (sz, sy), 'west': (sz, sy), 'up': (sx, sz),
+                'down': (sx, sz)}
+        c['uv'] = {}
+        for f in c.get('_faces', cb.FACES):
+            a, b = dims[f]
+            w = max(1, int(math.ceil(a * rho - 0.25)))
+            h = max(1, int(math.ceil(b * rho - 0.25)))
+            faces.append((h, w, c, f))
+    faces.sort(key=lambda t: (-t[0], -t[1]))
+    for h, w, c, f in faces:
+        x, y = packer.take(w, h, c['_paint'].get('gap', 1))
+        c['uv'][f] = {'uv': [x, y], 'uv_size': [w, h]}
+    for c in cubes:
+        if c['_paint'].get('share'):
+            # a flat plane whose underside shows the same pixels as its top (read upside down, so they line up)
+            (x, y), (w, h) = c['uv']['up']['uv'], c['uv']['up']['uv_size']
+            c['uv']['down'] = {'uv': [x, y + h], 'uv_size': [w, -h]}
+        c['uv'] = {f: c['uv'][f] for f in cb.FACES if f in c['uv']}
+
+
 def main():
     src_geo, src_png, src_mem, out = sys.argv[1:5]
     os.makedirs(out, exist_ok=True)
@@ -824,21 +837,27 @@ def main():
     geo = g['minecraft:geometry'][0]
     by = {b['name']: b for b in geo['bones']}
     img = np.asarray(Image.open(src_png).convert('RGBA')).copy()
-    # the fan art's colours first, so the new head's skin (sampled from the old head) is in them too
+    # the fan art's colours first, so the new head's and body's skin (sampled from the old boxes) is in them too
     n = sc.recolour(img, geo)
     mem = np.asarray(Image.open(src_mem).convert('RGBA')).copy()
     sc.recolour_membrane(mem)
     skin = OldSkin(img, by['drogon2']['cubes'], by['jaw']['cubes'])
+    hide = body.Hide(img, by)
 
     # free texture space: before the old cubes go (their pixels stay, unused)
     used = used_mask(geo, img[..., 3])
     rects = free_areas(used)
 
     reshape_head(by)
-    reshape_neck(by)
-    for bone, idx in DROP.items():
+    body.add_bones(geo)
+    by = {b['name']: b for b in geo['bones']}
+    drop = {k: set(v) for k, v in DROP.items()}
+    for bone, idx in body.DROP.items():
+        drop.setdefault(bone, set()).update(idx)
+    for bone, idx in drop.items():
         by[bone]['cubes'] = [c for i, c in enumerate(by[bone]['cubes']) if i not in idx]
 
+    # the head and all on it, in the original's places (moved forward with the longer neck below)
     new = []
     for bone, c in head_boxes():
         c['_bone'] = bone
@@ -849,18 +868,27 @@ def main():
         new.extend(horn_boxes(side))
         new.extend(teeth(side))
     new.extend(teeth(0))
-    new.extend(crest_boxes())
+    crest = crest_boxes()
+    new.extend(crest)
+    n_front = len(new)
+    # the neck, body and tail, in the stretched model's places
+    for bone, c in body.body_boxes() + body.spike_boxes() + body.spade_boxes():
+        c['_bone'] = bone
+        new.append(c)
 
-    new.sort(key=lambda c: c['_paint']['kind'] != 'web')      # the big webbing faces first
-    cb.assign_face_uvs(new, Packer(rects))
+    assign_uvs(new, Packer(rects))
     rng = np.random.default_rng(7)
     for c in new:
-        paint_box(img, c, rng, skin)
+        paint_box(img, c, rng, skin, hide)
 
+    for c in new[:n_front]:
+        by[c.pop('_bone')]['cubes'].append(c)
+    body.stretch_neck(geo, crest)
+    for c in new[n_front:]:
+        by[c.pop('_bone')]['cubes'].append(c)
     for c in new:
-        bone = c.pop('_bone')
         c.pop('_paint')
-        by[bone]['cubes'].append(c)
+        c.pop('_faces', None)
 
     json.dump(g, open(os.path.join(out, 'sunfyre.geo.json'), 'w'), indent=1)
     # see-through pixels black: the game adds the skin on top of itself in the sun (its shine), and would add theirs
@@ -868,8 +896,9 @@ def main():
     Image.fromarray(img).save(os.path.join(out, 'sunfyre.png'))
     Image.fromarray(mem).save(os.path.join(out, 'sunfyre_wing_membrane.png'))
     print(f"recoloured {n['gold']} gold, {n['belly']} belly and {n['pink']} pink texels")
-    print(f'removed {sum(len(v) for v in DROP.values())} old cubes, added {n_head} head boxes and '
-          f'{len(new) - n_head} eye, horn, tooth and crest boxes')
+    print(f'removed {sum(len(v) for v in drop.values())} old cubes, added {n_head} head boxes, '
+          f'{n_front - n_head} eye, horn, tooth and crest boxes and {len(new) - n_front} neck, body and tail boxes; '
+          f'{sum(len(b.get("cubes", [])) for b in geo["bones"])} cubes in all')
 
 
 if __name__ == '__main__':

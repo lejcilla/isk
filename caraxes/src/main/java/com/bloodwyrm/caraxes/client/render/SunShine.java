@@ -43,13 +43,33 @@ public final class SunShine {
     private static final Map<BedrockModel, Band[]> BAND_CACHE = new WeakHashMap<>();
     private static final Map<BedrockModel, Spots> SPOT_CACHE = new WeakHashMap<>();
     private static final Map<CaraxesEntity, Integer> LAST_GLINT = new WeakHashMap<>();
+    /** Per dragon: the shine drawn last and when (ticks), so the shine fades rather than switches. */
+    private static final Map<CaraxesEntity, float[]> FADE = new WeakHashMap<>();
+    /** Shine gained or lost per tick (a full fade takes a second). */
+    private static final float FADE_RATE = 0.05F;
 
     private SunShine() {
     }
 
-    /** How much the sun shines on the dragon: 1 in full daylight under an open sky, 0 at night, under a roof, or in
-     * a dimension without a sun. */
+    /** How much the sun shines on the dragon: 1 in full daylight under an open sky, 0 at night, in caves, under a
+     * roof or deep shade, and in a dimension without a sun. It fades in and out over about a second rather than
+     * switching, as he flies out of a cave or the sun sets. */
     public static float level(CaraxesEntity entity, float partialTick, int packedLight) {
+        float target = sunlight(entity, partialTick, packedLight);
+        float now = (float)entity.tickCount + partialTick;
+        float[] last = FADE.get(entity);
+        if (last == null) {
+            FADE.put(entity, new float[]{target, now});
+            return target;
+        }
+
+        float step = Mth.clamp(now - last[1], 0.0F, 20.0F) * FADE_RATE;
+        last[0] += Mth.clamp(target - last[0], -step, step);
+        last[1] = now;
+        return last[0];
+    }
+
+    private static float sunlight(CaraxesEntity entity, float partialTick, int packedLight) {
         Level level = entity.level();
         if (!(level instanceof ClientLevel client) || !level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime()) {
             return 0.0F;
@@ -58,7 +78,8 @@ public final class SunShine {
         // the sky's brightness: 0.2 at night up to 1.0 at a clear noon, lower in rain and storms
         float day = (client.getSkyDarken(partialTick) - 0.2F) / 0.8F;
         float sun = Mth.clamp((day - 0.3F) / 0.5F, 0.0F, 1.0F);
-        float open = Mth.clamp((LightTexture.sky(packedLight) - 7) / 8.0F, 0.0F, 1.0F);
+        // sky light 15 is the open sky; it falls by one a block into a cave or under a roof: gone by 12
+        float open = Mth.clamp((LightTexture.sky(packedLight) - 12) / 3.0F, 0.0F, 1.0F);
         return sun * open;
     }
 

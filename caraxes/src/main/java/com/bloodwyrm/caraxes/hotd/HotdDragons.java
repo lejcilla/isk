@@ -52,6 +52,8 @@ public final class HotdDragons {
     public static final Map<String, Item> SPAWN_EGGS = new LinkedHashMap<>();
     /** The Cannibal's green fire. */
     public static SimpleParticleType CANNIBAL_FLAME;
+    /** Sunfyre's golden fire. */
+    public static SimpleParticleType SUNFYRE_FLAME;
 
     static {
         for (HotdDragon d : ALL) {
@@ -69,6 +71,10 @@ public final class HotdDragons {
 
     public static boolean isCannibal(Object type) {
         return type != null && type == TYPES.get("cannibal");
+    }
+
+    public static boolean isSunfyre(Object type) {
+        return type != null && type == TYPES.get("sunfyre");
     }
 
     public static HotdDragon get(String name) {
@@ -103,6 +109,8 @@ public final class HotdDragons {
         event.register(Registries.PARTICLE_TYPE, helper -> {
             CANNIBAL_FLAME = new SimpleParticleType(true);
             helper.register(ExtraDragons.id("cannibal_flame"), CANNIBAL_FLAME);
+            SUNFYRE_FLAME = new SimpleParticleType(true);
+            helper.register(ExtraDragons.id("sunfyre_flame"), SUNFYRE_FLAME);
         });
         event.register(Registries.ITEM, helper -> {
             for (HotdDragon d : ALL) {

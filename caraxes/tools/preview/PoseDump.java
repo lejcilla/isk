@@ -96,12 +96,24 @@ public final class PoseDump {
             if (bone != null) bone.setHiddenRecursive(true);
         }
         WingMembrane.hideLegacyPanels(model);
+        if (System.getProperty("hide") != null) {
+            for (String n : System.getProperty("hide").split(",")) {
+                ModelBone bone = model.bone(n);
+                if (bone != null) bone.setHiddenRecursive(true);
+            }
+        }
         float folded = state.equals("rest") ? 0.0F : SleepDrape.groundWeight(st);
         WingShape.apply(model, 1.0F - folded);
         SleepDrape.apply(model, folded);
         boolean vh = profile.name.equals("vhagar");
+        float[][] hang = vh ? HangingLegs.VHAGAR
+            : profile.name.equals("meleys") ? HangingLegs.MELEYS
+            : profile.name.equals("syrax") ? HangingLegs.SYRAX
+            : profile.flightLegs;
+        if (hang != null) {
+            HangingLegs.begin(hang);
+        }
         if (vh) {
-            HangingLegs.begin(HangingLegs.VHAGAR);
             VhagarWings.begin();
         }
         LegTuck.apply(st, model);
@@ -122,9 +134,12 @@ public final class PoseDump {
         pose.scale(2.0F, 2.0F, 2.0F);
         BedrockModelRenderer.render(model, pose, rec, 0, 0, 1, 1, 1, 1);
         rec.cur = "membrane";
+        if (System.getProperty("hide") == null || !System.getProperty("hide").contains("wings"))
         WingMembrane.emit(model, pose, rec, 0, 0, (float) (seconds * 20.0), air);
-        if (vh) {
+        if (hang != null) {
             HangingLegs.end();
+        }
+        if (vh) {
             VhagarWings.end();
         }
 

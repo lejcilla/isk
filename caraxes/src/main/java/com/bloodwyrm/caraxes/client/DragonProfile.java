@@ -3,6 +3,7 @@ package com.bloodwyrm.caraxes.client;
 import com.bloodwyrm.caraxes.DragonSizes;
 import com.bloodwyrm.caraxes.client.anim.SheepstealerRig;
 import com.bloodwyrm.caraxes.client.render.CannibalWings;
+import com.bloodwyrm.caraxes.client.render.HangingLegs;
 import com.bloodwyrm.caraxes.client.render.SheepstealerWings;
 import java.util.List;
 import java.util.Set;
@@ -84,11 +85,16 @@ public final class DragonProfile {
     public static final DragonProfile SUNFYRE = hotd("sunfyre", 1.04F, 2.6F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
-        .head(29.78F, -80.6F, 35.12F, -86.35F)   // the new head is longer: chin and mouth 4 units further forward
+        // a longer head and a neck ten units longer (tools/sunfyre): chin and mouth 14 units further forward
+        .head(29.78F, -90.6F, 35.12F, -96.35F)
         .seat(43.4F, 1.06F)
-        .flank(8.2F, 39.0F, 15.6F)
-        .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F)
-        .sunShine(0.28F);
+        // the wings' membranes meet his rounded flanks just inside them
+        .flank(7.9F, 39.0F, 15.6F)
+        // a whip of a tail, ending in the spade (on bone TailFin, past Tail5's end)
+        .tail(new float[][]{{35.4F, 67.1F}, {35.4F, 100.1F}, {35.4F, 141.11F}, {35.4F, 178.91F}, {35.4F, 231.0F}}, 3.9F, 3.05F, 2.15F, 1.4F, 1.0F)
+        .sunShine(0.28F)
+        // hind legs hang down in flight like Meleys', not tucked high and spread
+        .flightLegs(HangingLegs.SUNFYRE);
     public static final DragonProfile MOONDANCER = hotd("moondancer", 0.63F, 1.56F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
@@ -237,6 +243,8 @@ public final class DragonProfile {
     public Set<String> glowBones = Set.of();
     /** How much the dragon shines in the sun: by day under an open sky it is drawn full-bright, with this share of its
      * own colours added on top (see {@link com.bloodwyrm.caraxes.client.render.SunShine}); 0 = not at all. */
+    /** Leg pose while flying (see {@link com.bloodwyrm.caraxes.client.render.HangingLegs}); null keeps the shared tuck. */
+    public float[][] flightLegs;
     public float sunShine = 0.0F;
     public boolean tuckLegsInFlight = false;
     /** Walk: stride length multiplier (longer, slower steps). */
@@ -369,6 +377,12 @@ public final class DragonProfile {
     private DragonProfile glow(String texture, String... bones) {
         this.glowTexture = new ResourceLocation("caraxes", "textures/entity/" + texture + ".png");
         this.glowBones = Set.of(bones);
+        return this;
+    }
+
+    private DragonProfile flightLegs(float[][] pose) {
+        this.tuckLegsInFlight = true;
+        this.flightLegs = pose;
         return this;
     }
 

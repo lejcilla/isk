@@ -1,8 +1,8 @@
 # Sunfyre (caraxes:sunfyre)
 
-`sunfyre_head.py` changes Sunfyre's head and neck, and his colours. The rest of the model stays exactly as in
-the original (`original/`). The new pieces are plain boxes with pixel textures, in the same Minecraft style as the
-rest of the dragon.
+`sunfyre_head.py` remakes Sunfyre after the fan art: his colours, his head, and (with `sunfyre_body.py`) his
+neck, body and tail. The legs and wings keep the original's shape (`original/`). Everything new is plain boxes
+with pixel textures, in the same Minecraft style as the rest of the dragon.
 
 - **Colours** (after the fan art; `sunfyre_colours.py`): only the colours change. Every pixel keeps its place and
   its share of the original's light and dark, only much calmer (`CALM`): the original mixed tan, brown, olive and
@@ -31,14 +31,34 @@ rest of the dragon.
     - nostrils are painted on the nose (`NOSTRILS`).
   - The throat, the planes round the jaw hinge and the cheek plates move in with the narrower head
     (`THROAT`, `INWARD`, `CHEEK_PLATES`).
-- **Eyes**: blocky, a dark pupil in front of a blue iris, each a one-unit square plate on the side of the head
+- **Eyes**: blocky, a dark pupil in front of an amber iris (`EYE_IRIS`), each a one-unit square plate on the side of the head
   (`eye_boxes`; the head is flat under them).
   - The plates are on bone `drogon` and 0.95 units tall in the game (`EYE_H`).
   - The game hides plates of that size to blink and while he sleeps, which leaves the skin under them: a shut
     eye. The old eye overlay (`drogon` 0) goes.
-- **Neck**: slimmer, tapering to the head (`NECK`). The original's top piece was 9 by 10, bigger than the
-  head behind it; now it is about the head's size. The fins along its top and bottom move with it
-  (`NECK_FINS`).
+- **Neck, body and tail** (`sunfyre_body.py`, after the Cannibal's and Sheepstealer's smooth bodies): the
+  original's big boxes go (`DROP`), from the back of the head to the tip of the tail, along with the fins
+  along the neck.
+  - One sculpt of half-size blocks takes their place (`G`; a unit long, `GZ`), merged into boxes
+    (`best_greedy`, about 1600). Each section across it is rounded (a superellipse about the height where it
+    is widest), and its sizes run along the body through smooth tables (`SHAPE`, `TAIL_R`).
+  - The neck is ten units longer (`DELTA`): its three bones spread out and the head with everything on it
+    moves forward (`stretch_neck`). It is slender at the head and swells smoothly into the chest.
+  - The body has a deep, rounded chest under broad shoulders, where the wings' roots sit (`BULGES`), a
+    narrower waist, and round haunches over the thighs. It runs into the tail without a step.
+  - The tail tapers from a thick root to a thin whip (`TAIL_R`).
+  - Each bone gets the blocks along its own stretch of the spine, so the body still bends with the
+    animations. The two bodies' roots (`drogon3`, `Lowerbody`) overlap a little (`PLUG`), so no gap opens
+    between them as he moves. Faces that blocks of the same bone cover get no texture and are not drawn.
+  - A row of small gold spikes runs down the top of the neck from the crest, and another down the tail
+    (`SPIKE_RUNS`).
+  - The skin is the original's: each new face pixel takes its colour from the matching place on the old box
+    it replaces (its top, side or belly), blended across the old boxes' joins (`Hide`, `SEAM`).
+- **Tail spade** (after the fan art: a big, whip-like end): a fan of gold spines (`SPADE_RIBS`,
+  `SPADE_TIP`) with pink webbing between them in one plane, its edge scalloped between their tips
+  (`SPADE_SAG`, `SPADE_OUT`), shaded paler at the root with a darker ray down each panel (`SPADE_RAMP`,
+  `SPADE_RAY`). It sits on a bone of its own (`TailFin`, a child of `Tail5`), so it stays flat and
+  rigid while the tail bends.
 - **Horns** (after the fan art: a crown): the original short horns lying flat on the head go (`drogon2`
   cubes 0-12 and 18-20).
   - Each horn is a chain of small boxes whose direction turns smoothly (`HORNS`, `horn_dir`), tapering to
@@ -63,6 +83,18 @@ rest of the dragon.
   - The colours are the original fin's own. The webbing has two texture pixels per unit, for its scallops.
   - All of it is on `Neck4`, so it bends with the neck.
 
+## In the game
+
+His profile (`SUNFYRE` in `src/main/java/.../client/DragonProfile.java`) matches the new model: the mouth and
+chin are ten units further forward (`head`: fire comes out of the mouth), the wings' membranes meet his
+rounded flanks (`flank`), and the tail's ends and thickness for the ground are the new tail's (`tail`).
+
+- **Legs in flight**: they hang down and a little back, close together, like Meleys' (`flightLegs`, the
+  pose `HangingLegs.SUNFYRE`), instead of being tucked up high and spread.
+- **Golden fire**: his flames are particles of their own (`caraxes:sunfyre_flame`, `TintedFlameParticle.SUNFYRE`):
+  a white-gold core that stays yellow-gold much longer than ordinary fire, then burns out through deep gold
+  and bronze into dark smoke. His sparks and embers are gold too (`FireColors`).
+
 ## Shining in the sun
 
 The mod's `SunShine` (client, `src/main/java/.../client/render/SunShine.java`) makes Sunfyre shine by day. His
@@ -73,8 +105,10 @@ profile sets `sunShine(0.28F)` in `DragonProfile`. Under an open sky in daylight
 - now and then a wave of brighter light runs down him from the nose to the tail;
 - golden glints spark off his hide.
 
-It fades with dusk, rain and storms. At night, under a roof, and in the Nether and the End he looks as any other
-dragon does.
+It needs the sun on him: it fades with dusk, rain and storms, and needs open sky (sky light above 12 where
+he is). At night, in caves, under a roof or deep shade, and in the Nether and the End he does not glow at all
+and looks as any other dragon does. Flying in or out of the sun, it fades in and out over a second or so
+rather than switching.
 
 ## Rebuild
 
@@ -83,6 +117,8 @@ From this folder:
 ```bash
 python3 sunfyre_head.py original/sunfyre.geo.json original/sunfyre.png original/sunfyre_wing_membrane.png out
 ```
+
+It takes about 20 seconds (most of it the body's sculpt).
 
 Then copy the output into the mod's resources:
 
@@ -98,4 +134,4 @@ cp out/sunfyre.png out/sunfyre_wing_membrane.png ../../src/main/resources/assets
 
 `../cannibal/preview.py` renders the rest pose. For the game's own poses, dump one with
 `../preview/PoseDump.java` (`-Djaw=-38` opens the mouth) and render it with `../preview/render.py`
-(`SHINE=0.28` before it shows him shining in the sun).
+(`SHINE=0.28` before it shows him shining in the sun). `-Dhide=wings` leaves the wings out, to see the body.

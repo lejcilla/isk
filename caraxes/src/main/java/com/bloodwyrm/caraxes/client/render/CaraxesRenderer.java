@@ -34,6 +34,22 @@ public class CaraxesRenderer extends EntityRenderer<CaraxesEntity> {
     }
 
     public void render(CaraxesEntity entity, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
+        float[][] hang = this.profile.flightLegs;
+        if (hang == null) {
+            this.renderDragon(entity, entityYaw, partialTick, pose, buffers, packedLight);
+            return;
+        }
+
+        // legs that hang down in flight (Sunfyre) instead of the shared high tuck
+        HangingLegs.begin(hang);
+        try {
+            this.renderDragon(entity, entityYaw, partialTick, pose, buffers, packedLight);
+        } finally {
+            HangingLegs.end();
+        }
+    }
+
+    private void renderDragon(CaraxesEntity entity, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
         BedrockModel model = CaraxesAssets.model(this.profile);
         if (model != null && CaraxesAssets.animator() != null) {
             CaraxesAssets.animator().animate(entity, model, partialTick);
