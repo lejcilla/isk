@@ -94,7 +94,10 @@ public final class DragonProfile {
         .tail(new float[][]{{35.4F, 67.1F}, {35.4F, 100.1F}, {35.4F, 141.11F}, {35.4F, 178.91F}, {35.4F, 231.0F}}, 3.9F, 3.05F, 2.15F, 1.4F, 1.0F)
         .sunShine(0.28F)
         // hind legs hang down in flight like Meleys', not tucked high and spread
-        .flightLegs(HangingLegs.SUNFYRE);
+        .flightLegs(HangingLegs.SUNFYRE)
+        // long, unhurried steps like Sheepstealer's (for his size: he is two thirds as big): longer strides, the
+        // front feet reaching further and lifting higher, the body swaying more with them
+        .gait(1.5F, 1.3F, 1.6F, 1.6F);
     public static final DragonProfile MOONDANCER = hotd("moondancer", 0.63F, 1.56F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
         .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)

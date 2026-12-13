@@ -106,7 +106,8 @@ public final class SunShine {
 
     /** The shine over the wing membranes (after they are drawn, with the same pose). */
     public static void renderWings(BedrockModel model, PoseStack pose, MultiBufferSource buffers, int overlay, float shine, float strength, float age) {
-        VertexConsumer vc = buffers.getBuffer(SunShineRenderType.shine(model.profile.membraneTexture));
+        // from the front only, as the membranes are drawn: both their sheets at once would flicker in squares
+        VertexConsumer vc = buffers.getBuffer(SunShineRenderType.shineFront(model.profile.membraneTexture));
         float k = strength * shine * (1.0F + WAVE * bump(wingMiddle(model), wave(age)));
         WingMembrane.emitAgain(model, pose, vc, LightTexture.FULL_BRIGHT, overlay, k);
     }

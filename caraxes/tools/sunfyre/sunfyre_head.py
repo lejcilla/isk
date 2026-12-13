@@ -753,6 +753,21 @@ def crest_base(z):
     return (head_top(z) if z < NECK_FRONT else body.top(z - body.DELTA)) - 0.45
 
 
+# ======================================================================== the wings
+
+# The original's second rod on each wing's last finger (wing10 cube 0) points back from the wrist past the
+# membrane's trailing edge, a stick out of the wing. The membrane follows the finger's longest rod (cube 1), and the
+# wings' fold takes its angle from this one, so it stays, with no faces: drawn nowhere.
+WING_RODS = (('leftwing10', 0), ('rightwing10', 0))
+
+
+def hide_wing_rods(by):
+    for bone, k in WING_RODS:
+        c = by[bone]['cubes'][k]
+        assert max(c['size']) < max(max(o['size']) for o in by[bone]['cubes']), 'not the longest rod'
+        c['uv'] = {}
+
+
 # ======================================================================== painting
 
 def paint_box(img, c, rng, skin, hide):
@@ -839,6 +854,7 @@ def main():
     rects = free_areas(used)
 
     reshape_head(by)
+    hide_wing_rods(by)
     body.add_bones(geo)
     by = {b['name']: b for b in geo['bones']}
     drop = {k: set(v) for k, v in DROP.items()}

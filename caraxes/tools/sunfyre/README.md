@@ -91,6 +91,12 @@ His profile (`SUNFYRE` in `src/main/java/.../client/DragonProfile.java`) matches
 chin are ten units further forward (`head`: fire comes out of the mouth), the wings' membranes meet his
 rounded flanks (`flank`), and the tail's ends and thickness for the ground are the new tail's (`tail`).
 
+- **Wings**: the original's last finger on each wing had a second rod (`wing10` cube 0) pointing back from the
+  wrist past the membrane's edge, a stick out of the wing. It is kept, so the wings fold as before (the fold
+  takes its angle from it), but has no faces, so it is drawn nowhere (`WING_RODS`).
+- **Walking**: long, unhurried steps like Sheepstealer's, for his size (he is about two thirds as big):
+  `gait(1.5F, 1.3F, 1.6F, 1.6F)`, longer strides, the front feet reaching further and lifting higher, the body
+  swaying more with them. Sheepstealer's is `gait(2.0F, 1.35F, 2.1F, 1.9F)`.
 - **Legs in flight**: they hang down and a little back, close together, like Meleys' (`flightLegs`, the
   pose `HangingLegs.SUNFYRE`), instead of being tucked up high and spread.
 - **Golden fire**: his flames are particles of their own (`caraxes:sunfyre_flame`, `TintedFlameParticle.SUNFYRE`):
@@ -106,6 +112,10 @@ profile sets `sunShine(0.28F)` in `DragonProfile`. Under an open sky in daylight
 - 28% of his own colours are added on top, unshaded, so even his sides turned from the light glow;
 - now and then a wave of brighter light runs down him from the nose to the tail;
 - golden glints spark off his hide.
+
+The wings' membranes are two sheets in one place, one for each side. The shine is drawn on them only from the
+side being looked at, as the membranes themselves are: drawn from both sides at once, the two sheets would
+fight over every square of the membrane and flicker in a pattern of squares (`SunShineRenderType.shineFront`).
 
 It needs the sun on him: it fades with dusk, rain and storms, and needs open sky (sky light above 12 where
 he is). At night, in caves, under a roof or deep shade, and in the Nether and the End he does not glow at all
