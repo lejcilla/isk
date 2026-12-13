@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""Sunfyre's head: the original model and skin, with new horns, needle teeth, a pink crest and a blue eye.
+"""Sunfyre's head: the original model and skin, with a slimmer, longer head, new horns, needle teeth, a pink
+crest, a blue eye and a slimmer neck.
 
 usage: sunfyre_head.py <original.geo.json> <original.png> <out_dir>
 
-Everything else stays exactly as in the original. Only the head changes, in the same Minecraft style as the rest
-of the dragon: plain boxes, one texture pixel per model unit, colours from the original texture.
+Everything else stays exactly as in the original. Only the head and neck change, in the same Minecraft style as
+the rest of the dragon: plain boxes, one texture pixel per model unit, colours from the original texture.
 
+- Shape (after the Syrax's head): the original's two wide boxes become three stepped blocks, slimmer and four
+  units longer: a cranium behind, a narrower, lower muzzle and a narrower, lower nose in front. The lower jaw
+  steps in under them the same way. Brow ridges overhang the eyes. Each block wears part of the original face
+  it replaces, so the skin is the original's.
+- Neck: slimmer toward the head (the original's was thicker than the head behind it), its fins moved with it.
 - Horns (after the fan art): the original's short horns lying flat on the head go. Each side gets a long pale
   horn that rises from the back of the skull, up and back over the neck, curving up toward its tip (three
   stepped boxes), a smaller horn under it, and two spikes fanning back from the cheek.
@@ -15,7 +21,7 @@ of the dragon: plain boxes, one texture pixel per model unit, colours from the o
 - Crest (the pink fin behind the head, after the fan art): the original flat fin on Neck4 goes. Seven gold
   spines rake back from behind the horns, each two stepped boxes, with pink webbing between them in one plane
   down the middle, its top edge scalloped between the spine tips. The webbing has two texture pixels per unit.
-- Eye: the same two pixels, the grey-teal iris made blue.
+- Eye: the same two pixels, the grey-teal iris made blue, on the cranium's side.
 """
 import json
 import math
@@ -31,21 +37,55 @@ import cannibal_build as cb  # noqa: E402  (box and texel helpers)
 cb.RES = 1
 cb.TEX = 1024
 
-# original cubes that go: drogon2 0-12 are the old horns, drogon2 23-26 and jaw 4-7 the flat tooth strips
-# and Neck4 2 the old fin behind the head (the crest replaces it)
-DROP = {'drogon2': set(range(0, 13)) | {23, 24, 25, 26}, 'jaw': {4, 5, 6, 7}, 'Neck4': {2}}
+# original cubes that go: drogon2 0-12 and 18-20 are the old horns, drogon2 21-22 and jaw 0 and 3 the old
+# skull, snout and jaw (the stepped blocks replace them), drogon2 23-26 and jaw 4-7 the flat tooth strips and
+# Neck4 2 the old fin behind the head (the crest replaces it)
+DROP = {'drogon2': set(range(0, 13)) | {18, 19, 20, 21, 22, 23, 24, 25, 26}, 'jaw': {0, 3, 4, 5, 6, 7},
+        'Neck4': {2}}
+
+# ---------------------------------------------------------------- the head's shape
+# Stepped blocks, slimmer and longer than the original's two (after the Syrax's head). Each block wears part of
+# the original face it replaces, one pixel per unit, so the skin is the original's.
+LIP_Y = 34.65       # where the upper and lower jaws meet (mouth shut)
+NECK_FRONT = -68.94
+STEPS = (-83.5, -76.5)   # where the blocks step in, front to back
+# the upper head (on drogon2), from the lip up: (half width, top, front z, back z, original cube for the skin)
+UPPER = [(2.0, 37.6, -88.5, -83.5, 21), (2.5, 38.4, -83.5, -76.5, 21), (3.5, 39.65, -76.5, NECK_FRONT, 22)]
+# the lower jaw (on jaw), from the lip down: (half width, bottom, front z, back z, original cube for the skin)
+LOWER = [(2.0, 32.85, -88.2, -83.5, 3), (2.5, 32.65, -83.5, -76.5, 3), (3.5, 32.65, -76.5, -71.94, 0)]
+THROAT = 13         # drogon2's block under the back of the skull, narrowed to the cranium
+# brow ridges over the eyes, skinned from the skull's top edge: (centre x, half width, bottom, top, front, back)
+BROW = (2.85, 0.65, 39.65, 40.45, -77.1, -73.2)
+# the eye overlay (drogon), round the cranium, and which pixel column and row of each of the original overlay's
+# faces it starts at (so the eye row stays, the pupil at the front)
+EYE_BOX = dict(origin=[-3.55, 34.65, -76.55], size=[7.1, 5.0, 8.0])
+EYE_KEEP = {'east': (1, 1), 'west': (0, 1), 'north': (0, 1), 'south': (0, 1), 'up': (0, 0), 'down': (0, 0)}
+# planes round the jaw hinge that stood just inside or outside the old skull: moved in with the narrower head
+INWARD = {('drogon2', 14): 0.5, ('drogon2', 15): 0.5, ('drogon2', 16): 0.5, ('drogon2', 17): 0.5,
+          ('jaw', 1): 0.5, ('jaw', 2): 0.5}
+# the cheek plates on the jaw (filling the side of the mouth when it opens), lower and further back, so that
+# opening the mouth does not swing them out of the narrower cranium: (bone, cube): (height, how far back)
+CHEEK_PLATES = {('jaw', 8): (4.4, 0.5), ('jaw', 9): (4.4, 0.5)}
+
+# ---------------------------------------------------------------- the neck
+# Slimmer, tapering to the head: the original's was much thicker than the head behind it (9 by 10 behind a head
+# 8 by 7.5). Now the top piece is about the head's own size. (bone, cube, half width, bottom, top), head first.
+NECK = [('Neck4', 1, 3.7, 31.9, 39.7), ('Neck2', 0, 4.4, 30.9, 40.7), ('Neck', 1, 5.2, 29.6, 42.2)]
+# the fins along its top and bottom move with it: (bone, fin cube, the box it sits on, top or bottom)
+NECK_FINS = [('Neck2', 1, 0, 'top'), ('Neck', 2, 1, 'top'), ('Neck4', 0, 1, 'bottom'), ('Neck2', 2, 0, 'bottom'),
+             ('Neck', 0, 1, 'bottom')]
 
 # ---------------------------------------------------------------- horns
 # a horn: root (x on the left side, y, z), splay out from straight back (deg), and its stepped segments:
 # (elevation above level (deg), length, width across, height)
 HORNS = [
     # the long horn from the back of the skull, curving up toward the tip
-    dict(root=(2.7, 39.3, -73.0), splay=11.0, segs=[(31, 7.0, 2.0, 3.0), (41, 6.0, 1.5, 2.0), (52, 5.0, 1.0, 1.0)]),
+    dict(root=(2.4, 38.8, -73.0), splay=11.0, segs=[(31, 7.0, 2.0, 3.0), (41, 6.0, 1.5, 2.0), (52, 5.0, 1.0, 1.0)]),
     # the smaller horn under it
-    dict(root=(3.5, 37.9, -72.0), splay=22.0, segs=[(16, 5.0, 1.5, 2.0), (24, 4.0, 1.0, 1.0)]),
+    dict(root=(3.1, 37.4, -72.0), splay=22.0, segs=[(16, 5.0, 1.5, 2.0), (24, 4.0, 1.0, 1.0)]),
     # two spikes fanning back from the cheek
-    dict(root=(3.6, 36.4, -71.0), splay=30.0, segs=[(-2, 4.0, 1.0, 1.0)]),
-    dict(root=(3.6, 35.2, -71.0), splay=26.0, segs=[(-20, 3.0, 1.0, 1.0)]),
+    dict(root=(3.1, 36.2, -71.0), splay=30.0, segs=[(-2, 4.0, 1.0, 1.0)]),
+    dict(root=(3.1, 35.1, -71.0), splay=26.0, segs=[(-20, 3.0, 1.0, 1.0)]),
 ]
 OVERLAP = 0.6       # each segment starts this far back inside the one before (no gaps at the bends)
 
@@ -55,33 +95,56 @@ OVERLAP = 0.6       # each segment starts this far back inside the one before (n
 # with the mouth shut: the upper ones hang over the lower jaw, the lower ones stand beside the snout, interleaved.
 # Some lean out crooked at their own angles. Small incisors stand at the front of the snout and the chin, and an
 # inner row on each jaw fills the open mouth. Each outer row as (z, length showing), left side.
-LIP_Y = 34.65       # where the upper and lower jaws meet (mouth shut)
-SNOUT_X = 2.25      # half width of the snout and the front of the lower jaw (z < SNOUT_END)
-SKULL_X = 4.0       # half width of the skull and the back of the lower jaw
-SNOUT_END = -77.94
-FRONT_Z = -84.44    # the front of the snout and of the chin
 TOOTH_OUT = 0.3     # how far a tooth's outer face stands out past the side of the other jaw
 TOOTH_ROOT = 0.35   # how deep in its own jaw a tooth's root starts
-TEETH_UP = [(-84.0, 2.0), (-83.05, 1.15), (-82.15, 1.6), (-81.25, 1.05), (-80.3, 1.45), (-79.35, 1.0),
-            (-78.45, 1.3), (-77.35, 1.6), (-76.4, 1.05), (-75.45, 1.45), (-74.5, 1.0), (-73.55, 1.25),
-            (-72.65, 0.9)]
-TEETH_LOW = [(-83.55, 1.6), (-82.6, 1.0), (-81.7, 1.3), (-80.8, 0.95), (-79.85, 1.25), (-78.9, 0.9),
-             (-76.9, 1.3), (-75.9, 0.95), (-74.95, 1.2), (-74.0, 0.9), (-73.1, 1.05)]
+STEP_CLEAR = 0.45   # no outer tooth closer than this to a step between two blocks
+
+
+def tooth_rows():
+    """The outer rows, (z, length showing) front to back. The upper teeth: a fang at the front, then long and short
+    in turn, shorter toward the back, a canine just behind the muzzle. The lower teeth stand between them."""
+    n, z0, z1 = 17, -88.0, -72.2
+    up = []
+    for i in range(n):
+        f = i / (n - 1)
+        z = z0 + (z1 - z0) * f
+        for st in STEPS:
+            if abs(z - st) < STEP_CLEAR:
+                z = st - STEP_CLEAR if z < st else st + STEP_CLEAR
+        L = 2.0 if i == 0 else (1.55 if i % 2 == 0 else 1.05) * (1 - 0.25 * f)
+        up.append([round(z, 2), round(L, 2)])
+    behind = [t for t in up if t[0] > STEPS[1]]
+    behind[0][1] = max(behind[0][1], 1.6)
+    low = []
+    for a, b in zip(up, up[1:]):
+        z = (a[0] + b[0]) / 2
+        if min(abs(z - st) for st in STEPS) < STEP_CLEAR:
+            continue
+        k = len(low)
+        f = (z - z0) / (z1 - z0)
+        L = 1.6 if k == 0 else (1.3 if k % 2 == 0 else 0.95) * (1 - 0.25 * f)
+        low.append((round(z, 2), round(L, 2)))
+    return [tuple(t) for t in up], low
+
+
+TEETH_UP, TEETH_LOW = tooth_rows()
 # crooked teeth (not mirrored): (side, row 0 upper / 1 lower, index):
 # (lean out (deg), rake toward the throat (+) or the nose (-) (deg), length factor, tip curl (deg))
 CROOKED = {
-    (1, 0, 1): (24, -12, 1.2, 12), (1, 0, 4): (30, 8, 1.1, 14), (1, 0, 8): (22, -6, 1.25, 16),
-    (1, 0, 11): (28, 12, 1.1, 10), (1, 1, 2): (26, -10, 1.2, 12), (1, 1, 7): (32, 6, 1.15, 14),
-    (-1, 0, 2): (26, 10, 1.15, 14), (-1, 0, 5): (21, -8, 1.25, 12), (-1, 0, 9): (30, 4, 1.1, 16),
-    (-1, 1, 0): (24, -14, 1.1, 10), (-1, 1, 4): (29, 10, 1.2, 12), (-1, 1, 9): (25, -4, 1.15, 14),
+    (1, 0, 2): (24, -12, 1.2, 12), (1, 0, 6): (30, 8, 1.1, 14), (1, 0, 10): (22, -6, 1.25, 16),
+    (1, 0, 14): (28, 12, 1.1, 10), (1, 1, 3): (26, -10, 1.2, 12), (1, 1, 9): (32, 6, 1.15, 14),
+    (-1, 0, 3): (26, 10, 1.15, 14), (-1, 0, 7): (21, -8, 1.25, 12), (-1, 0, 12): (30, 4, 1.1, 16),
+    (-1, 1, 1): (24, -14, 1.1, 10), (-1, 1, 6): (29, 10, 1.2, 12), (-1, 1, 11): (25, -4, 1.15, 14),
 }
 CROOKED_ROOT = 0.5
-# inner rows: (bone, inset from the jaw's side, z from, z to, count, length from, length to)
-TEETH_IN = [('drogon2', 0.6, -83.4, -78.6, 6, 0.95, 0.8), ('drogon2', 0.6, -77.3, -72.9, 5, 0.9, 0.75),
-            ('jaw', 0.6, -82.9, -78.5, 5, 0.85, 0.7), ('jaw', 0.6, -77.0, -73.2, 5, 0.8, 0.65)]
+# inner rows, one per block: (bone, inset from the jaw's side, z from, z to, count, length from, length to)
+TEETH_IN = [('drogon2', 0.6, -87.6, -84.2, 4, 0.9, 0.85), ('drogon2', 0.6, -82.9, -77.1, 6, 0.95, 0.8),
+            ('drogon2', 0.6, -75.9, -72.9, 4, 0.85, 0.75),
+            ('jaw', 0.6, -87.3, -84.2, 3, 0.8, 0.75), ('jaw', 0.6, -82.7, -77.3, 5, 0.85, 0.7),
+            ('jaw', 0.6, -75.8, -73.2, 3, 0.8, 0.65)]
 # incisors at the front: (x, length showing, upper?)
-TEETH_FRONT = [(0.6, 1.05, True), (-0.6, 1.0, True), (1.5, 1.2, True), (-1.5, 1.25, True),
-               (0.0, 0.9, False), (1.05, 0.85, False), (-1.05, 0.95, False)]
+TEETH_FRONT = [(0.5, 1.05, True), (-0.5, 1.0, True), (1.3, 1.2, True), (-1.3, 1.25, True),
+               (0.0, 0.9, False), (0.85, 0.85, False), (-0.85, 0.95, False)]
 
 # ---------------------------------------------------------------- the crest
 # The pink crest behind the head (the original fin on Neck4 goes): gold spines raked back, each two stepped
@@ -91,7 +154,8 @@ CREST = [(-70.2, 8.5, 38), (-66.8, 11.0, 41), (-63.4, 10.8, 44), (-60.0, 9.6, 46
          (-53.2, 6.2, 50), (-49.8, 4.2, 52)]
 CREST_SAG = 0.09            # how deep the edge scallops between two spine tips (times the shorter spine)
 CREST_TIP = 0.35            # how far a spine's tip stands out of the webbing
-SKULL_TOP, NECK_TOP, NECK_FRONT = 40.15, 40.75, -68.94
+SKULL_TOP = UPPER[-1][1]
+NECK_TOP = NECK[0][4]
 SPINE_W = (0.8, 0.5)        # the spines' two boxes: thickness
 SPINE_SPLIT = 0.6           # the first box's share of the length
 CREST_RHO = 2               # the webbing's texture pixels per model unit (twice the hide's, for its scallops)
@@ -108,6 +172,86 @@ SPINE_RAMP = [(0.0, (185, 128, 80)), (0.35, (194, 151, 98)), (0.75, (204, 170, 1
 WEB_RAMP = [(0.0, (216, 166, 114)), (0.22, (220, 149, 121)), (0.5, (225, 135, 130)), (0.78, (220, 124, 133)),
             (1.0, (209, 93, 106))]
 WEB_RAY = np.array((209, 93, 106.0))
+
+
+FACE_AXES = {'north': (0, 1), 'south': (0, 1), 'east': (2, 1), 'west': (2, 1), 'up': (0, 2), 'down': (0, 2)}
+
+
+def sub_uv(f, m, mv, off=None, anchor=(0.5, 0.5)):
+    """Part of face f's pixels, m by mv of them (no more than it has): at pixel offset off along the face, or
+    placed by anchor (0 at the face's start, 1 at its end). Keeps the face's orientation."""
+    (x, y), (w, h) = f['uv'], f['uv_size']
+    n, nv = int(round(abs(w))), int(round(abs(h)))
+    m, mv = max(1, min(n, m)), max(1, min(nv, mv))
+    a, b = off if off is not None else (round((n - m) * anchor[0]), round((nv - mv) * anchor[1]))
+    su, sv = (1 if w >= 0 else -1), (1 if h >= 0 else -1)
+    return {'uv': [x + su * a, y + sv * b], 'uv_size': [su * m, sv * mv]}
+
+
+def reskin(src, size, keep=None, anchor=(0.5, 0.5)):
+    """Face UVs for a box of this size, cut from cube src's faces: one pixel per unit."""
+    out = {}
+    for k, f in src['uv'].items():
+        i, j = FACE_AXES[k]
+        out[k] = sub_uv(f, int(round(size[i])), int(round(size[j])), keep[k] if keep else None, anchor)
+    return out
+
+
+def block(src, x0, x1, y0, y1, z0, z1, anchor=(0.5, 0.5)):
+    size = [x1 - x0, y1 - y0, z1 - z0]
+    return {'origin': [round(x0, 4), round(y0, 4), round(z0, 4)], 'size': [round(v, 4) for v in size],
+            'uv': reskin(src, size, anchor=anchor)}
+
+
+def reshape_head(by):
+    """The stepped blocks (bone, cube) for the old skull, snout and jaw; moves and narrows what stays round them.
+    Works on the original cube indices: call before the old cubes go."""
+    d2, jaw = by['drogon2']['cubes'], by['jaw']['cubes']
+    out = []
+    for half, top, front, back, k in UPPER:
+        out.append(('drogon2', block(d2[k], -half, half, LIP_Y, top, front, back)))
+    for half, bottom, front, back, k in LOWER:
+        out.append(('jaw', block(jaw[k], -half, half, bottom, LIP_Y, front, back)))
+    cx, hw, y0, y1, z0, z1 = BROW
+    for side in (1, -1):
+        out.append(('drogon2', block(d2[22], side * cx - hw, side * cx + hw, y0, y1, z0, z1, anchor=(0.5, 0.0))))
+    # the throat, narrowed to the cranium
+    t = d2[THROAT]
+    half = UPPER[-1][0]
+    t.update(block(t, -half, half, t['origin'][1], t['origin'][1] + t['size'][1], t['origin'][2],
+                   t['origin'][2] + t['size'][2]))
+    for (bone, k), d in INWARD.items():
+        c = by[bone]['cubes'][k]
+        s = -1 if c['origin'][0] + c['size'][0] / 2 > 0 else 1
+        c['origin'][0] = round(c['origin'][0] + s * d, 5)
+        c['pivot'][0] = round(c['pivot'][0] + s * d, 5)
+    for (bone, k), (h, dz) in CHEEK_PLATES.items():
+        c = by[bone]['cubes'][k]
+        c['size'][1] = h
+        c['origin'][2] = round(c['origin'][2] + dz, 5)
+        c['pivot'][2] = round(c['pivot'][2] + dz, 5)
+    # the eye overlay round the cranium
+    eye = by['drogon']['cubes'][0]
+    src = json.loads(json.dumps(eye))
+    eye.update(origin=list(EYE_BOX['origin']), size=list(EYE_BOX['size']),
+               uv=reskin(src, EYE_BOX['size'], keep=EYE_KEEP))
+    return out
+
+
+def reshape_neck(by):
+    moved = {}
+    for bone, k, half, bottom, top in NECK:
+        c = by[bone]['cubes'][k]
+        src = json.loads(json.dumps(c))
+        moved[bone] = {'bottom': bottom - c['origin'][1], 'top': top - (c['origin'][1] + c['size'][1])}
+        c['origin'] = [-half, bottom, c['origin'][2]]
+        c['size'] = [2 * half, round(top - bottom, 4), c['size'][2]]
+        c['uv'] = reskin(src, c['size'])
+    for bone, k, _, edge in NECK_FINS:
+        c = by[bone]['cubes'][k]
+        dy = moved[bone][edge]
+        c['origin'][1] = round(c['origin'][1] + dy, 5)
+        c['pivot'][1] = round(c['pivot'][1] + dy, 5)
 
 
 def horn_boxes(side):
@@ -136,7 +280,11 @@ def horn_boxes(side):
 
 
 def jaw_x(z):
-    return SNOUT_X if z < SNOUT_END else SKULL_X
+    """Half width of the head at z (the upper and lower blocks step in together)."""
+    for half, _, front, back, _ in UPPER:
+        if z < back:
+            return half
+    return UPPER[-1][0]
 
 
 def needle(bone, root, d0, d1, L, W, th):
@@ -154,8 +302,8 @@ def teeth(side):
     out = []
     if side == 0:
         for x, L, upper in TEETH_FRONT:
-            sgn, bone = (-1, 'drogon2') if upper else (1, 'jaw')
-            root = (x, LIP_Y - sgn * TOOTH_ROOT, FRONT_Z + 0.1)
+            sgn, bone, front = (-1, 'drogon2', UPPER[0][2]) if upper else (1, 'jaw', LOWER[0][2])
+            root = (x, LIP_Y - sgn * TOOTH_ROOT, front + 0.1)
             out += needle(bone, root, (0.0, sgn, -0.3), (0.0, sgn, 0.05), L + TOOTH_ROOT, 0.38, 0.38)
         return out
     for row, (teeth_row, sgn, bone) in enumerate(((TEETH_UP, -1, 'drogon2'), (TEETH_LOW, 1, 'jaw'))):
@@ -410,8 +558,12 @@ def main():
     used = used_mask(geo, img[..., 3])
     rects = free_areas(used)
 
+    blocks = reshape_head(by)
+    reshape_neck(by)
     for bone, idx in DROP.items():
         by[bone]['cubes'] = [c for i, c in enumerate(by[bone]['cubes']) if i not in idx]
+    for bone, c in blocks:
+        by[bone]['cubes'].append(c)
 
     new = []
     for side in (1, -1):
@@ -436,7 +588,8 @@ def main():
 
     json.dump(g, open(os.path.join(out, 'sunfyre.geo.json'), 'w'), indent=1)
     Image.fromarray(img).save(os.path.join(out, 'sunfyre.png'))
-    print(f'removed {sum(len(v) for v in DROP.values())} old cubes, added {len(new)}')
+    print(f'removed {sum(len(v) for v in DROP.values())} old cubes, added {len(blocks)} blocks and {len(new)} '
+          f'horn, tooth and crest boxes')
 
 
 if __name__ == '__main__':
