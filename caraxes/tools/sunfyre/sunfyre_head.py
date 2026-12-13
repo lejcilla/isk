@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Sunfyre after the fan art: the original model, recoloured (sunfyre_colours.py), with a smooth, slim head of
-half-size blocks, a crown of curved horns, needle teeth, a pink crest and blinking amber eyes; and, from
-sunfyre_body.py, a smooth neck, body and whip of a tail ending in a big pink spade.
+one-unit blocks, a crown of curved horns, needle teeth, a pink crest and blinking amber eyes; and, from
+sunfyre_body.py, a rounded neck, body and whip of a tail ending in a big pink spade. Blocks are a unit across (a
+Minecraft pixel) and textures one pixel per unit, plain colours without extra mottling.
 
 usage: sunfyre_head.py <original.geo.json> <original.png> <original_wing_membrane.png> <out_dir>
 
@@ -9,9 +10,9 @@ The legs and wings keep the original's shape. Everything new is in the same Mine
 dragon: plain boxes and pixel textures.
 
 - Shape (after the fan art's sleek, fishy head): the original's two wide boxes go. The new head is a sculpt of
-  half-size blocks (voxels half a unit across), so its curves are smooth while it stays blocky: rounded
+  one-unit blocks, stepped like any Minecraft model: rounded
   sections, a long snout tapering to a blunt, rounded nose, brow ridges over the eyes, the lower jaw rounded
-  under it. Its skin is the original head's, laid over the new shape at two texture pixels per unit (one per
+  under it. Its skin is the original head's, laid over the new shape at one texture pixel per unit (one per
   voxel face), with nostrils on the nose.
 - Eyes: blocky, a dark pupil in front of an amber iris, each a one-unit square plate on the side of the head.
   The plates are on bone 'drogon' and 0.95 units tall in the game, so it hides them to blink (and while he
@@ -20,14 +21,14 @@ dragon: plain boxes and pixel textures.
   moves forward by that much (body.stretch_neck).
 - Horns (after the fan art: a crown): the original's short horns lying flat on the head go. Each side gets a
   long pale horn rising from the back of the skull, sweeping back, then up, its tip curving in toward the other
-  horn's; a smaller crescent outside it; and two spikes fanning back from the cheek. All are chains of small
-  boxes at two texture pixels per unit, ringed, cream toward the tips.
+  horn's; a smaller crescent outside it; and two spikes fanning back from the cheek. All are chains of a few
+  chunky boxes, ringed, cream toward the tips.
 - Teeth (after the Cannibal's and Sheepstealer's): the original flat tooth strips go. Curved needles of two or
   three stepped boxes line both lips, standing just outside the other jaw so they show with the mouth shut;
   some lean out crooked. Incisors stand at the front, and an inner row on each jaw fills the open mouth.
 - Crest (the pink fin behind the head, after the fan art): the original flat fin on Neck4 goes. Seven gold
-  spines rake back from behind the horns, each two stepped boxes, with pink webbing between them in one plane
-  down the middle, its top edge scalloped between the spine tips. The webbing has two texture pixels per unit.
+  spines rake back from behind the horns, each two stepped boxes, with pink webbing filling the space between
+  them in one plane down the middle, its top edge straight from tip to tip.
 
 The texture is packed anew (Packer, assign_uvs): every drawn face of every box gets its own place, first fit
 (the spade's underside shares its top's, mirrored).
@@ -57,14 +58,14 @@ DROP = {'drogon2': set(range(0, 13)) | {18, 19, 20, 21, 22, 23, 24, 25, 26}, 'ja
         'drogon': {0}, 'Neck4': {2}}
 
 # ---------------------------------------------------------------- the head's shape
-# A sculpt of half-size blocks. Each section across the head is a rounded shape (a superellipse: x^n + y^n <= 1,
+# A sculpt of one-unit blocks. Each section across the head is a rounded shape (a superellipse: x^n + y^n <= 1,
 # rounder as n falls toward 2), the upper head's standing on the lip line, the jaw's hanging from it. Along the
 # head the sizes run through smooth tables, front to back.
-G = 0.5             # the voxel: half a unit
-HEAD_RHO = 2        # texture pixels per unit on the head (one per voxel face)
+G = 1.0             # the voxel: a unit (a Minecraft pixel)
+HEAD_RHO = 1        # texture pixels per unit on the head (one per voxel face): Minecraft's own resolution
 LIP_Y = 34.65       # where the upper and lower jaws meet (mouth shut)
 NECK_FRONT = Z_BACK = -68.94
-Z_FRONT = Z_BACK - 39 * G       # the nose: four units further forward than the original's
+Z_FRONT = Z_BACK - round(19.5 / G) * G   # the nose: four or five units further forward than the original's
 JAW_FRONT = Z_FRONT + G         # the chin: the nose overhangs it a little
 JAW_BACK = -71.94
 # the upper head: height over the lip; half width at the lip; roundness
@@ -81,8 +82,8 @@ JAW_N = 2.6
 # brow ridges over the eyes: an ellipsoid each side (left centre, radii)
 BROW = ((2.45, 39.0, -75.6), (1.05, 0.75, 2.4))
 # the eyes: pupil in front, iris behind it, one unit square each, on the side of the head (flattened under them)
-EYE_Z = (-76.44, -75.44, -74.44)
-EYE_ROWS = (4, 5)                   # voxel rows over the lip (y 36.65 - 37.65)
+EYE_Z = (-76.94, -75.94, -74.94)    # on the voxels' slices
+EYE_ROWS = (2,)                     # voxel rows over the lip (y 36.65 - 37.65)
 EYE_H = 0.913                       # the game hides cubes on bone 'drogon' 0.9 - 1.0 tall (times the dragon's
                                     # scale, 1.04) to blink: 0.95 in the middle
 NOSTRILS = ((0.75, -87.45), 0.4)    # (x, z) of the left one on top of the nose, radius
@@ -98,7 +99,7 @@ CHEEK_PLATES = {('jaw', 8): (4.0, 0.5), ('jaw', 9): (4.0, 0.5)}
 OLD_FRONT, OLD_STEP = -84.44, -77.94    # the old snout's front; where it met the skull
 OLD_SNOUT, OLD_SKULL = (2.25, 3.5), (4.0, 5.5)     # half width, height over the lip
 OLD_JAW_DEPTH = 2.0
-SKIN_JITTER = 0.3   # how far (texture pixels) each new texel's sample wanders: the finer pixels' mottling
+SKIN_JITTER = 0.0   # how far (texture pixels) each new texel's sample wanders (none: plain pixels)
 SKIN_GREY = 0.31    # old head pixels this grey-olive (saturation under this, red hardly over green) were the
                     # shade where the old horns sat: gold now
 NOSTRIL = np.array((70, 44, 28.0))
@@ -109,19 +110,19 @@ NOSTRIL = np.array((70, 44, 28.0))
 # main horn sweeps back, rises, and curves its tip in toward the other's; a smaller crescent stands outside it;
 # two spikes fan back from the cheek.
 HORNS = [
-    dict(root=(2.2, 39.0, -72.5), length=14.5, n=11, w=(2.1, 0.55), h=(2.3, 0.6),
+    dict(root=(2.2, 39.0, -72.5), length=14.5, n=6, w=(2.2, 0.9), h=(2.3, 0.9),
          dirs=[(0.45, 0.6, 0.85), (0.32, 0.85, 0.6), (0.15, 1.0, 0.35), (0.0, 1.0, 0.12), (-0.2, 1.0, -0.05),
                (-0.42, 0.9, -0.15)]),
-    dict(root=(3.0, 37.8, -72.0), length=7.8, n=7, w=(1.5, 0.5), h=(1.7, 0.55),
+    dict(root=(3.0, 37.8, -72.0), length=7.8, n=4, w=(1.6, 0.8), h=(1.7, 0.8),
          dirs=[(0.7, 0.35, 0.7), (0.5, 0.7, 0.55), (0.25, 1.0, 0.3), (0.0, 1.0, 0.0)]),
-    dict(root=(3.0, 36.2, -71.0), length=4.6, n=4, w=(1.1, 0.45), h=(1.1, 0.45),
+    dict(root=(3.0, 36.2, -71.0), length=4.6, n=2, w=(1.1, 0.8), h=(1.1, 0.8),
          dirs=[(0.55, 0.0, 0.85), (0.5, 0.3, 0.8)]),
-    dict(root=(3.0, 35.1, -71.0), length=3.8, n=3, w=(1.05, 0.45), h=(1.05, 0.45),
+    dict(root=(3.0, 35.1, -71.0), length=3.8, n=2, w=(1.0, 0.8), h=(1.0, 0.8),
          dirs=[(0.5, -0.3, 0.85), (0.45, -0.1, 0.9)]),
 ]
 OVERLAP = 0.3       # each segment starts this far back inside the one before (no gaps at the bends)
-HORN_RHO = 2
-HORN_RING = 1.0     # a darker ring round the horn every this many units
+HORN_RHO = 1
+HORN_RING = 3.0     # a darker ring round the horn every this many units
 
 # ---------------------------------------------------------------- teeth
 # Teeth after the Cannibal's and Sheepstealer's: curved needles of two or three stepped boxes, each narrower than the
@@ -150,15 +151,15 @@ TEETH_FRONT = [(0.5, 1.05, True), (-0.5, 1.0, True), (1.25, 1.2, True), (-1.25, 
 
 # ---------------------------------------------------------------- the crest
 # The pink crest behind the head (the original fin on Neck4 goes): gold spines raked back, each two stepped
-# boxes, with pink webbing between them in one plane down the middle, its top edge scalloped between the spine
-# tips. (z of the root, length, rake back from upright (deg)), front to back.
+# boxes, with pink webbing filling the space between them in one plane down the middle, its top edge straight
+# from tip to tip. (z of the root, length, rake back from upright (deg)), front to back.
 CREST = [(-70.2, 8.5, 38), (-66.8, 11.0, 41), (-63.4, 10.8, 44), (-60.0, 9.6, 46), (-56.6, 8.0, 48),
          (-53.2, 6.2, 50), (-49.8, 4.2, 52)]
-CREST_SAG = 0.09            # how deep the edge scallops between two spine tips (times the shorter spine)
-CREST_TIP = 0.35            # how far a spine's tip stands out of the webbing
-SPINE_W = (0.8, 0.5)        # the spines' two boxes: thickness
+CREST_SAG = 0.0             # how deep the edge scallops between two spine tips (times the shorter spine): none
+CREST_TIP = -0.3            # how far a spine's tip stands out of the webbing (under 0: the webbing covers it)
+SPINE_W = (1.0, 0.8)        # the spines' two boxes: thickness
 SPINE_SPLIT = 0.6           # the first box's share of the length
-CREST_RHO = 2               # the webbing's texture pixels per model unit (twice the hide's, for its scallops)
+CREST_RHO = 1               # the webbing's texture pixels per model unit
 
 # ---------------------------------------------------------------- colours
 EYE_IRIS = (238, 150, 22)     # amber
@@ -168,7 +169,6 @@ TOOTH_RAMP = [(0.0, (206, 192, 152)), (0.45, (234, 228, 204)), (1.0, (252, 250, 
 SPINE_RAMP = sc.SPINE
 WEB_RAMP = [(0.0, (240, 184, 114)), (0.22, (238, 162, 128)), (0.5, (232, 144, 130)), (0.78, (228, 134, 128)),
             (1.0, (220, 120, 118))]
-WEB_RAY = np.array((212, 112, 112.0))
 
 
 FACE_AXES = {'north': (0, 1), 'south': (0, 1), 'east': (2, 1), 'west': (2, 1), 'up': (0, 2), 'down': (0, 2)}
@@ -253,7 +253,7 @@ def web_texels(pos, rng):
     spines = crest_spines()
     y, z = pos[:, 1], pos[:, 2]
     tips = np.array([s[3] for s in spines])
-    # the top edge: through just under each spine tip, sagging in a scallop between two tips
+    # the top edge: through each spine tip (a scallop between two tips if CREST_SAG)
     edge = np.full(len(z), -1e9)
     for i in range(len(spines) - 1):
         za, ya = tips[i][2], tips[i][1]
@@ -270,21 +270,11 @@ def web_texels(pos, rng):
     front = along(spines[0], y)
     back = along(spines[-1], y)
     base = np.array([crest_base(v) for v in z]) - 0.3
-    inside = (z >= front) & (z <= back) & (y <= edge) & (y >= base)
+    # a pixel is webbing when any of it is inside (no notches at the edge or along the spines)
+    h = 0.45 / CREST_RHO
+    inside = (z >= front - h) & (z <= back + h) & (y <= edge + h) & (y >= base - h)
     v = np.clip((y - base) / np.maximum(edge - base, 0.5), 0, 1)
     col = cb.ramp(WEB_RAMP, v)
-    # a ray down the middle of each panel and shading along the spines
-    for i in range(len(spines) - 1):
-        za = along(spines[i], y)
-        zb = along(spines[i + 1], y)
-        mid = (za + zb) / 2
-        near_ray = np.abs(z - mid) < 0.5 / CREST_RHO + 0.02
-        col[near_ray & (v > 0.12)] = col[near_ray & (v > 0.12)] * 0.6 + WEB_RAY * 0.4
-        near_sp = (np.abs(z - za) < 0.6) | (np.abs(z - zb) < 0.6)
-        col[near_sp] = col[near_sp] * 0.94
-    rim = inside & (edge - y < 1.0 / CREST_RHO + 0.02)
-    col[rim] = col[rim] * 0.75 + WEB_RAY * 0.25
-    col = col * (1 + rng.normal(0, 0.025, len(z)))[:, None]
     return col, inside
 
 
@@ -623,7 +613,7 @@ def head_texels(skin, pos, nrm, part, rng):
         (nx, nz), r = NOSTRILS
         near = (np.hypot(np.abs(x) - nx, z - nz) < r) & (nrm[:, 1] > 0.5)
         col[near] = col[near] * 0.35 + NOSTRIL * 0.65
-    return col * (1 + rng.normal(0, 0.02, len(z)))[:, None]
+    return col
 
 
 # ======================================================================== horns
@@ -783,13 +773,13 @@ def paint_box(img, c, rng, skin, hide):
             # along the horn: ivory, warmer at the root, paler at the tip, ringed
             a = np.clip((pos - p['p0']) @ np.array(p['d']) / p['L'], 0, 1)
             t = p['t0'] + (p['t1'] - p['t0']) * a
-            col = cb.ramp(sc.IVORY, 0.2 + 0.75 * t) * (1 + rng.normal(0, 0.025, len(t)))[:, None]
+            col = cb.ramp(sc.IVORY, 0.2 + 0.75 * t)
             ring = ((t * p['total']) % HORN_RING) < 1.0 / HORN_RHO
             col[ring] *= 0.88
         elif p['kind'] == 'spine':
             t = np.clip((pos - p['p0']) @ np.array(p['d']) / p['L'], 0, 1)
             t = p['t0'] + (p['t1'] - p['t0']) * t
-            col = cb.ramp(SPINE_RAMP, t) * (1 + rng.normal(0, 0.04, len(t)))[:, None]
+            col = cb.ramp(SPINE_RAMP, t)
         elif p['kind'] == 'web':
             col, inside = web_texels(pos, rng)
             img[Y, X, :3] = np.clip(col, 0, 255).round()

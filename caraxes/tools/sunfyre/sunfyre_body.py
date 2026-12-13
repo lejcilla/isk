@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Sunfyre's neck, body and tail (used by sunfyre_head.py): one smooth sculpt of half-size blocks from the back of
-the head to the tip of the tail, in place of the original's big boxes, after the fan art.
+"""Sunfyre's neck, body and tail (used by sunfyre_head.py): one sculpt of one-unit blocks (Minecraft pixels) from
+the back of the head to the tip of the tail, in place of the original's big boxes, after the fan art.
 
 - Neck: ten units longer (its three bones spread out, the head and everything on it moved forward), slender at the
-  head and swelling smoothly into the chest. A row of small gold spikes runs down it from the crest.
+  head and swelling into the chest. A row of gold spikes, a block thick, runs down it from the crest.
 - Body: a deep, rounded chest under broad shoulders (the wings' roots sit in them), narrowing to the waist, round
   haunches over the thighs, and into the tail without a step.
-- Tail: thick at the root, tapering all the way to a thin whip, small spikes along its top, and at the end a big
-  pink spade: a fan of gold spines with pink webbing between them, its edge scalloped between their tips.
+- Tail: thick at the root, tapering all the way to a thin whip, spikes along its top, and at the end a big pink
+  spade: a fan of gold spines with pink webbing filling it, its edge straight from tip to tip (no holes).
 
 Every section across the body is a rounded shape (a superellipse: |x|^n + |y|^n <= 1) about the height where it is
-widest; the sizes along the body come from smooth tables. The blocks are half a unit, so the curves are smooth while
-the dragon stays blocky, as the Cannibal and Sheepstealer are. Each bone gets the blocks along its own stretch of
+widest; the sizes along the body come from smooth tables. The blocks are a unit across, stepped like any
+Minecraft model. Each bone gets the blocks along its own stretch of
 the spine, so the body still bends with the animations (SpineSkin blends the neck's and tail's bones smoothly).
 Faces that other blocks of the same bone cover are left out: they get no texture and are not drawn.
 
 The skin is the original's (in the fan art's colours): each new face pixel takes its colour from the matching place
-on the old box it replaces (its top, side or belly), two pixels per unit like the head's.
+on the old box it replaces (its top, side or belly), one pixel per unit like the head's.
 """
 import math
 
@@ -26,10 +26,10 @@ import cannibal_build as cb
 import sunfyre_colours as sc
 
 gr = cb.gr
-G = 0.5                 # the block: half a unit across and high
-GZ = 1.0                # and a unit long (the body's sections change slowly along it)
+G = 1.0                 # the block: a unit across and high (a Minecraft pixel)
+GZ = 2.0                # and two units long (the body's sections change slowly along it)
 Y0 = 34.65              # rows of blocks line up with the head's (its lip line)
-RHO = 2                 # texture pixels per unit (one per block face)
+RHO = 1                 # texture pixels per unit (one per block face): Minecraft's own resolution
 
 # ---------------------------------------------------------------- the longer neck
 DELTA = 10.0            # how much longer the neck is
@@ -164,7 +164,7 @@ def rows():
     return np.arange(j0, j1)
 
 
-NI = 24                 # columns each side (12 units)
+NI = int(round(12 / G))  # columns each side (12 units)
 
 
 def slab(z0, z1, inset=0.0, gz=GZ):
@@ -308,11 +308,11 @@ def bone_at(z):
 
 
 # ---------------------------------------------------------------- spikes along the back
-# (z from, z to, spacing, length from, length to): small gold spikes leaning back, from behind the crest down the
-# neck to the shoulders, and along the tail
-SPIKE_RUNS = [(nz(-48.6), -16.0, 2.6, 1.9, 1.3), (40.0, 184.0, 3.2, 1.5, 0.7)]
-SPIKE_LEAN = 42.0           # degrees back from upright
-SPIKE_W = (0.6, 0.35)
+# (z from, z to, spacing, length from, length to): gold spikes leaning back, one block thick, from behind the crest
+# down the neck to the shoulders, and along the tail
+SPIKE_RUNS = [(nz(-48.6), -16.0, 5.0, 2.4, 1.8), (40.0, 180.0, 6.0, 2.0, 1.2)]
+SPIKE_LEAN = 40.0           # degrees back from upright
+SPIKE_W = 1.0
 
 
 def spike_boxes():
@@ -322,39 +322,30 @@ def spike_boxes():
         for i in range(n):
             z = z0 + i * step
             t = i / max(1, n - 1)
-            L = l0 + (l1 - l0) * t
+            L = l0 + (l1 - l0) * t + 0.6
             r = math.radians(SPIKE_LEAN)
             d = np.array([0.0, math.cos(r), math.sin(r)])
-            p = np.array([0.0, top(z) - 0.35, z])
-            L1 = 0.6 * L + 0.3
-            r2 = math.radians(SPIKE_LEAN + 10)
-            d2 = np.array([0.0, math.cos(r2), math.sin(r2)])
-            for dd, ln, w, t0, t1 in ((d, L1, SPIKE_W[0], 0.0, 0.6), (d2, L - L1 + 0.6, SPIKE_W[1], 0.6, 1.0)):
-                nrm, _, dd = cb.frame_from(dd, up=(1, 0, 0))
-                b = np.cross(nrm, dd)
-                box = cb.obox(p + dd * ln / 2, np.column_stack([b, nrm, dd]), (w, w, ln),
-                              dict(kind='spine', rho=2, p0=p.tolist(), d=dd.tolist(), L=ln, t0=t0, t1=t1))
-                out.append((bone_at(z), box))
-                p = p + dd * (ln - 0.3)
+            p = np.array([0.0, top(z) - 0.6, z])
+            nrm, _, dd = cb.frame_from(d, up=(1, 0, 0))
+            b = np.cross(nrm, dd)
+            box = cb.obox(p + dd * L / 2, np.column_stack([b, nrm, dd]), (SPIKE_W, SPIKE_W, L),
+                          dict(kind='spine', rho=1, p0=p.tolist(), d=dd.tolist(), L=L, t0=0.0, t1=1.0))
+            out.append((bone_at(z), box))
     return out
 
 
 # ---------------------------------------------------------------- the spade at the end of the tail
 # A flat fan of spines out of the tail's end (left side; mirrored), each from its root on the middle line out and
-# back to its tip, with webbing between them. (root z, tip x, tip z)
+# back to its tip, and webbing filling the whole fan: its edge runs straight from tip to tip. (root z, tip x, tip z)
 SPADE_Y = TAIL_Y
-SPADE_RIBS = [(185.0, 6.5, 191.0), (187.0, 11.5, 197.0), (190.0, 13.5, 204.0), (194.0, 11.8, 211.0),
-              (198.0, 7.8, 218.0), (202.0, 3.9, 224.5)]
-SPADE_TIP = (197.0, 231.0)          # the middle spine: root z, tip z
-SPADE_FRONT = 183.5                 # the webbing starts here on the tail
-SPADE_MID = 202.0                   # the middle of the spade (for its shading)
-SPADE_SAG = 0.27                    # the edge's scallop between two tips (times the gap)
-SPADE_OUT = 0.6                     # how far each spine's tip stands out of the webbing
-SPADE_RHO = 2
-RIB_W = (0.6, 0.38)
-SPADE_RAMP = [(0.0, (240, 184, 114)), (0.25, (238, 160, 128)), (0.55, (232, 142, 130)), (0.8, (226, 130, 126)),
-              (1.0, (216, 116, 116))]
-SPADE_RAY = np.array((206, 104, 108.0))
+SPADE_RIBS = [(186.0, 9.0, 194.0), (189.0, 13.5, 203.0), (194.0, 11.5, 213.0), (199.0, 6.5, 222.0)]
+SPADE_TIP = (196.0, 231.0)          # the middle spine: root z, tip z
+SPADE_FRONT = 183.0                 # the webbing starts here on the tail
+SPADE_MID = 204.0                   # the middle of the spade (for its shading)
+SPADE_PAD = 0.7                     # the webbing reaches this far past the spines' tips (it covers their ends)
+SPADE_RHO = 1
+RIB_W = 1.0
+SPADE_RAMP = [(0.0, (240, 184, 114)), (0.3, (238, 160, 128)), (0.65, (230, 140, 128)), (1.0, (220, 122, 120))]
 
 
 # The spade's own bone, on the tail's last: the game bends the tail's bones' boxes by where they are along it, which
@@ -378,29 +369,17 @@ def spade_ribs():
 
 
 def spade_outline():
-    """The webbing's edge (x, z), round from the front on the left side to the tip and back on the right: through
-    just inside each spine's tip, scalloped between them."""
-    left = [(0.0, SPADE_FRONT)] + [(tx, tz) for _, tx, tz in SPADE_RIBS] + [(0.0, SPADE_TIP[1])]
-    pts = []
-    for (xa, za), (xb, zb) in zip(left, left[1:]):
-        a, b = np.array([xa, za]), np.array([xb, zb])
-        # pull the tips in by SPADE_OUT toward the spade's middle
-        mid = np.array([0.0, SPADE_MID])
-        if xa:
-            a = a + (mid - a) / np.linalg.norm(mid - a) * SPADE_OUT
-        if xb or zb == SPADE_TIP[1]:
-            b = b + (mid - b) / np.linalg.norm(mid - b) * SPADE_OUT
-        d = b - a
-        nrm = np.array([-d[1], d[0]]) / max(np.linalg.norm(d), 1e-6)
-        if nrm @ (mid - (a + b) / 2) < 0:
-            nrm = -nrm
-        for s in np.linspace(0, 1, 16, endpoint=False):
-            sag = SPADE_SAG * np.linalg.norm(d) * math.sin(math.pi * s) if xa else 0.0
-            pts.append(a + d * s + nrm * sag)
-    pts.append(np.array([0.0, SPADE_TIP[1] - SPADE_OUT]))
-    left_pts = np.array(pts)
-    right = left_pts[::-1] * [-1, 1]
-    return np.vstack([left_pts, right[1:]])
+    """The webbing's edge (x, z): from the front on the tail round through every spine's tip (a little past it,
+    SPADE_PAD) to the middle spine's tip and back down the right side, in straight lines."""
+    mid = np.array([0.0, SPADE_MID])
+    left = [np.array([0.0, SPADE_FRONT])]
+    for _, tx, tz in SPADE_RIBS:
+        t = np.array([tx, tz])
+        left.append(t + (t - mid) / np.linalg.norm(t - mid) * SPADE_PAD)
+    left.append(np.array([0.0, SPADE_TIP[1] + SPADE_PAD]))
+    left = np.array(left)
+    right = left[::-1][1:-1] * [-1, 1]
+    return np.vstack([left, right])
 
 
 def inside_polygon(pts, poly):
@@ -421,31 +400,29 @@ def spade_boxes():
         d = tip - root
         L = np.linalg.norm(d)
         d = d / L
-        L1 = 0.55 * L + 0.3
-        p = root.copy()
-        for ln, w, t0, t1 in ((L1, RIB_W[0], 0.0, 0.55), (L - L1 + 0.3, RIB_W[1], 0.55, 1.0)):
-            nrm, _, dd = cb.frame_from(d, up=(0, 1, 0))
-            b = np.cross(nrm, dd)
-            box = cb.obox(p + dd * ln / 2, np.column_stack([b, nrm, dd]), (w, w, ln),
-                          dict(kind='spine', rho=2, p0=p.tolist(), d=dd.tolist(), L=ln, t0=t0, t1=t1))
-            out.append((FIN_BONE, box))
-            p = p + dd * (ln - 0.3)
+        nrm, _, dd = cb.frame_from(d, up=(0, 1, 0))
+        b = np.cross(nrm, dd)
+        box = cb.obox(root + dd * L / 2, np.column_stack([b, nrm, dd]), (RIB_W, RIB_W, L),
+                      dict(kind='spine', rho=1, p0=root.tolist(), d=dd.tolist(), L=L, t0=0.0, t1=1.0))
+        out.append((FIN_BONE, box))
     poly = spade_outline()
-    x1 = float(np.abs(poly[:, 0]).max()) + 0.5
-    z0, z1 = float(poly[:, 1].min()) - 0.5, float(poly[:, 1].max()) + 0.5
-    out.append((FIN_BONE, {'origin': [round(-x1, 4), SPADE_Y, round(z0, 4)],
-                          'size': [round(2 * x1, 4), 0.0, round(z1 - z0, 4)],
+    x1 = math.ceil(float(np.abs(poly[:, 0]).max()))
+    z0, z1 = math.floor(float(poly[:, 1].min())), math.ceil(float(poly[:, 1].max()))
+    out.append((FIN_BONE, {'origin': [-x1, SPADE_Y, z0], 'size': [2 * x1, 0.0, z1 - z0],
                           '_paint': dict(kind='spade', rho=SPADE_RHO, share=True), '_faces': ['up']}))
     return out
 
 
 def spade_texels(pos, rng):
-    """Colour and coverage of the spade's webbing at points pos (k, 3)."""
+    """Colour and coverage of the spade's webbing at points pos (k, 3): gold where it leaves the tail, rose pink
+    toward its edge. A pixel is webbing when any of it is inside the edge (no notches between the spines)."""
     xz = pos[:, [0, 2]]
     poly = spade_outline()
-    inside = inside_polygon(xz, poly)
-    # how far out from the tail's line toward the edge: the edge's distance along the ray from the spade's middle
-    mid = np.array([0.0, SPADE_MID - 3.0])
+    inside = np.zeros(len(xz), bool)
+    for dx in (-0.45, 0.0, 0.45):
+        for dz in (-0.45, 0.0, 0.45):
+            inside |= inside_polygon(xz + [dx, dz], poly)
+    mid = np.array([0.0, SPADE_MID - 4.0])
     rel = xz - mid
     ang = np.arctan2(rel[:, 0], rel[:, 1])
     pr = poly - mid
@@ -453,30 +430,7 @@ def spade_texels(pos, rng):
     order = np.argsort(pang)
     edge_r = np.interp(ang, pang[order], np.linalg.norm(pr, axis=1)[order])
     v = np.clip(np.linalg.norm(rel, axis=1) / np.maximum(edge_r, 1.0), 0, 1)
-    # gold where it leaves the tail
-    v = np.maximum(v, 0)
-    col = cb.ramp(SPADE_RAMP, v)
-    # rays down the middle of each panel, darker along the spines
-    ribs = spade_ribs()
-    for root, tip in ribs:
-        d = (tip - root)[[0, 2]]
-        L = np.linalg.norm(d)
-        d = d / L
-        r0 = root[[0, 2]]
-        s = (xz - r0) @ d
-        dist = np.abs((xz - r0) @ np.array([-d[1], d[0]]))
-        near = (dist < 0.7) & (s > -0.5) & (s < L + 0.5)
-        col[near] *= 0.93
-    angs = sorted(math.atan2(t[0] - mid[0], t[2] - mid[1]) for _, t in ribs)
-    for a, b in zip(angs, angs[1:]):
-        m = (a + b) / 2
-        da = np.abs(np.angle(np.exp(1j * (ang - m))))
-        ray = (da * np.linalg.norm(rel, axis=1) < 0.5 / SPADE_RHO + 0.02) & (v > 0.25)
-        col[ray] = col[ray] * 0.62 + SPADE_RAY * 0.38
-    rim = inside & (v > 0.93)
-    col[rim] = col[rim] * 0.75 + SPADE_RAY * 0.25
-    col = col * (1 + rng.normal(0, 0.025, len(col)))[:, None]
-    return col, inside
+    return cb.ramp(SPADE_RAMP, v), inside
 
 
 # ---------------------------------------------------------------- the skin
@@ -517,7 +471,6 @@ class Hide:
         s = np.clip((pts - P[0]) @ e1 / (e1 @ e1), 0, 1)
         t = np.clip((pts - P[0]) @ e3 / (e3 @ e3), 0, 1)
         uv = UV[0] + s[:, None] * (UV[1] - UV[0]) + t[:, None] * (UV[3] - UV[0])
-        uv = uv + rng.uniform(-0.3, 0.3, uv.shape)
         lo, hi = UV.min(0) + 0.5, UV.max(0) - 0.5
         uv = np.clip(uv, lo, np.maximum(hi, lo)) - 0.5
         x0 = np.floor(uv[:, 0]).astype(int)
@@ -566,7 +519,7 @@ class Hide:
             col += part_col * wt[:, None]
             acc += wt
         col /= np.maximum(acc, 1e-6)[:, None]
-        return col * (1 + rng.normal(0, 0.02, len(z)))[:, None]
+        return col
 
 
 # ---------------------------------------------------------------- the rest of the model

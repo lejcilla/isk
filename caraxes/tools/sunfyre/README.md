@@ -2,7 +2,8 @@
 
 `sunfyre_head.py` remakes Sunfyre after the fan art: his colours, his head, and (with `sunfyre_body.py`) his
 neck, body and tail. The legs and wings keep the original's shape (`original/`). Everything new is plain boxes
-with pixel textures, in the same Minecraft style as the rest of the dragon.
+with pixel textures, in the same Minecraft style as the rest of the dragon: blocks one unit across (a Minecraft
+pixel) and one texture pixel per unit, plain colours without extra mottling.
 
 - **Colours** (after the fan art; `sunfyre_colours.py`): only the colours change. Every pixel keeps its place and
   its share of the original's light and dark, only much calmer (`CALM`): the original mixed tan, brown, olive and
@@ -17,16 +18,15 @@ with pixel textures, in the same Minecraft style as the rest of the dragon.
 
 - **Shape** (after the fan art's sleek, fishy head): the original skull, snout and jaw boxes go (`drogon2`
   21-22, `jaw` 0 and 3).
-  - The new head is a sculpt of half-size blocks (`G`, half a unit), so its curves are smooth while it stays
-    blocky. It has about 125 boxes, merged from the voxels (`greedy`).
+  - The new head is a sculpt of one-unit blocks (`G`), stepped like any Minecraft model. It has about 35 boxes,
+    merged from the voxels (`greedy`).
   - Each section across it is rounded (a superellipse). Its height, width and roundness run along the head
     through smooth tables (`HEAD_H`, `HEAD_W`, `HEAD_N`; the jaw's `JAW_H`, `JAW_N`). It is four units
     longer than the original's and slimmer, with a blunt, rounded nose.
   - Brow ridges overhang the eyes (`BROW`).
-  - The skin is the original head's, laid over the new shape at two texture pixels per unit, one per voxel
+  - The skin is the original head's, laid over the new shape at one texture pixel per unit, one per voxel
     face (`OldSkin`, `head_texels`):
     - top, sides, mouth and nose each come from the matching old face;
-    - each texel's sample wanders a little (`SKIN_JITTER`), for the finer pixels' mottling;
     - the grey-olive shade where the old horns sat is turned gold (`SKIN_GREY`);
     - nostrils are painted on the nose (`NOSTRILS`).
   - The throat, the planes round the jaw hinge and the cheek plates move in with the narrower head
@@ -39,8 +39,8 @@ with pixel textures, in the same Minecraft style as the rest of the dragon.
 - **Neck, body and tail** (`sunfyre_body.py`, after the Cannibal's and Sheepstealer's smooth bodies): the
   original's big boxes go (`DROP`), from the back of the head to the tip of the tail, along with the fins
   along the neck.
-  - One sculpt of half-size blocks takes their place (`G`; a unit long, `GZ`), merged into boxes
-    (`best_greedy`, about 1600). Each section across it is rounded (a superellipse about the height where it
+  - One sculpt of one-unit blocks takes their place (`G`; two units long, `GZ`), merged into boxes
+    (`best_greedy`, about 400). Each section across it is rounded (a superellipse about the height where it
     is widest), and its sizes run along the body through smooth tables (`SHAPE`, `TAIL_R`).
   - The neck is ten units longer (`DELTA`): its three bones spread out and the head with everything on it
     moves forward (`stretch_neck`). It is slender at the head and swells smoothly into the chest.
@@ -50,19 +50,21 @@ with pixel textures, in the same Minecraft style as the rest of the dragon.
   - Each bone gets the blocks along its own stretch of the spine, so the body still bends with the
     animations. The two bodies' roots (`drogon3`, `Lowerbody`) overlap a little (`PLUG`), so no gap opens
     between them as he moves. Faces that blocks of the same bone cover get no texture and are not drawn.
-  - A row of small gold spikes runs down the top of the neck from the crest, and another down the tail
-    (`SPIKE_RUNS`).
+  - A row of gold spikes, one block thick, runs down the top of the neck from the crest, and another down the
+    tail (`SPIKE_RUNS`).
   - The skin is the original's: each new face pixel takes its colour from the matching place on the old box
-    it replaces (its top, side or belly), blended across the old boxes' joins (`Hide`, `SEAM`).
-- **Tail spade** (after the fan art: a big, whip-like end): a fan of gold spines (`SPADE_RIBS`,
-  `SPADE_TIP`) with pink webbing between them in one plane, its edge scalloped between their tips
-  (`SPADE_SAG`, `SPADE_OUT`), shaded paler at the root with a darker ray down each panel (`SPADE_RAMP`,
-  `SPADE_RAY`). It sits on a bone of its own (`TailFin`, a child of `Tail5`), so it stays flat and
-  rigid while the tail bends.
+    it replaces (its top, side or belly), blended across the old boxes' joins (`Hide`, `SEAM`), one pixel per
+    unit.
+- **Tail spade** (after the fan art: a big, whip-like end): a fan of nine gold spines, a block thick
+  (`SPADE_RIBS`, `SPADE_TIP`), with pink webbing filling the whole fan in one plane. Its edge runs straight from
+  tip to tip, a little past each (`SPADE_PAD`), so there are no holes between the spines and none stick out. A
+  pixel is webbing when any of it is inside the edge. It is gold at the root and rose pink toward the edge
+  (`SPADE_RAMP`), one pixel per unit. It sits on a bone of its own (`TailFin`, a child of `Tail5`), so it stays
+  flat and rigid while the tail bends.
 - **Horns** (after the fan art: a crown): the original short horns lying flat on the head go (`drogon2`
   cubes 0-12 and 18-20).
   - Each horn is a chain of small boxes whose direction turns smoothly (`HORNS`, `horn_dir`), tapering to
-    its tip, at two texture pixels per unit, ringed (`HORN_RING`) and cream toward the tip.
+    its tip: a few chunky segments, one texture pixel per unit, ringed every three units (`HORN_RING`) and cream toward the tip.
   - The main horn sweeps back, then rises, its tip curving in toward the other's. A smaller crescent stands
     outside it, and two spikes fan back from the cheek.
 - **Teeth** (after the Cannibal's and Sheepstealer's): the original flat tooth strips go (`drogon2` 23-26,
@@ -78,9 +80,9 @@ with pixel textures, in the same Minecraft style as the rest of the dragon.
     (`TEETH_IN`) fills the open mouth.
 - **Crest** (the pink fin behind the head): the original flat fin goes (`Neck4` cube 2).
   - Seven gold spines rake back from behind the horns, each two stepped boxes (`CREST`).
-  - Pink webbing sits between them in one plane down the middle, its top edge scalloped between the spine tips
-    (`CREST_SAG`), with a darker ray down each panel.
-  - The colours are the original fin's own. The webbing has two texture pixels per unit, for its scallops.
+  - Pink webbing fills the space between them in one plane down the middle, its top edge straight from tip to
+    tip, covering them (`CREST_SAG`, `CREST_TIP`): no notches.
+  - Gold at the root, rose pink above, one texture pixel per unit.
   - All of it is on `Neck4`, so it bends with the neck.
 
 ## In the game
@@ -118,7 +120,7 @@ From this folder:
 python3 sunfyre_head.py original/sunfyre.geo.json original/sunfyre.png original/sunfyre_wing_membrane.png out
 ```
 
-It takes about 20 seconds (most of it the body's sculpt).
+It takes a few seconds.
 
 Then copy the output into the mod's resources:
 
