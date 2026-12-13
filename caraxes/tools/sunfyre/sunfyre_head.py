@@ -6,8 +6,9 @@ Minecraft pixel) and textures one pixel per unit, plain colours without extra mo
 
 usage: sunfyre_head.py <original.geo.json> <original.png> <original_wing_membrane.png> <out_dir>
 
-The legs and wings keep the original's shape. Everything new is in the same Minecraft style as the rest of the
-dragon: plain boxes and pixel textures.
+The wings keep the original's shape, and so do the legs, only stronger (sunfyre_body.strengthen_legs). Everything
+new is in the same Minecraft style as the rest of the dragon: plain boxes and pixel textures. The head is big for
+his body: drawn at the size it first had, then made HEAD_SCALE times bigger, still of one-unit blocks.
 
 - Shape (after the fan art's sleek, fishy head): the original's two wide boxes go. The new head is a sculpt of
   one-unit blocks, stepped like any Minecraft model: rounded
@@ -53,8 +54,10 @@ cb.TEX = 1024
 
 # original cubes that go: drogon2 0-12 and 18-20 are the old horns, drogon2 21-22 and jaw 0 and 3 the old
 # skull, snout and jaw (the voxel head replaces them), drogon2 23-26 and jaw 4-7 the flat tooth strips, drogon 0
-# the old eye overlay (the eye plates replace it) and Neck4 2 the old fin behind the head (the crest replaces it)
-DROP = {'drogon2': set(range(0, 13)) | {18, 19, 20, 21, 22, 23, 24, 25, 26}, 'jaw': {0, 3, 4, 5, 6, 7},
+# the old eye overlay (the eye plates replace it), Neck4 2 the old fin behind the head (the crest replaces it), and
+# drogon2 14 and 16 and jaw 1 and 2, slanting plates by the jaw hinge that hung below the slimmer jaw (bits under
+# the throat)
+DROP = {'drogon2': set(range(0, 13)) | {14, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26}, 'jaw': {0, 1, 2, 3, 4, 5, 6, 7},
         'drogon': {0}, 'Neck4': {2}}
 
 # ---------------------------------------------------------------- the head's shape
@@ -65,36 +68,60 @@ G = 1.0             # the voxel: a unit (a Minecraft pixel)
 HEAD_RHO = 1        # texture pixels per unit on the head (one per voxel face): Minecraft's own resolution
 LIP_Y = 34.65       # where the upper and lower jaws meet (mouth shut)
 NECK_FRONT = Z_BACK = -68.94
-Z_FRONT = Z_BACK - round(19.5 / G) * G   # the nose: four or five units further forward than the original's
+# The head is drawn below at the size it first had, and everything on it made HEAD_SCALE times bigger about the back
+# of the head on the lip line (the neck's front, which matches it): still of one-unit blocks, only more of them.
+HEAD_SCALE = 1.3
+
+
+def hz(z):
+    """Where a z on the head (as first drawn) is on the bigger head."""
+    return Z_BACK + (z - Z_BACK) * HEAD_SCALE
+
+
+def hy(y):
+    return LIP_Y + (y - LIP_Y) * HEAD_SCALE
+
+
+def htable(pts, size=True):
+    """A table along the head (as first drawn), on the bigger head: its sizes too unless size is False."""
+    return cb._table([(hz(z), v * (HEAD_SCALE if size else 1.0)) for z, v in pts])
+
+
+def hcount(n):
+    return int(round(n * HEAD_SCALE))
+
+
+Z_FRONT = Z_BACK - round(19.5 * HEAD_SCALE / G) * G   # the nose
 JAW_FRONT = Z_FRONT + G         # the chin: the nose overhangs it a little
-JAW_BACK = -71.94
+JAW_BACK = hz(-71.94)
 # the upper head: height over the lip; half width at the lip; roundness
-HEAD_H = cb._table([(-88.44, 1.4), (-88.0, 2.15), (-87.4, 2.65), (-86.5, 2.95), (-84.5, 3.3), (-82.0, 3.6),
-                    (-80.0, 3.85), (-78.0, 4.25), (-76.5, 4.7), (-75.2, 5.0), (-73.5, 5.15), (-71.5, 5.1),
-                    (-68.94, 5.05)])
-HEAD_W = cb._table([(-88.44, 1.0), (-88.0, 1.6), (-87.4, 1.95), (-86.5, 2.1), (-84.0, 2.3), (-81.0, 2.55),
-                    (-78.5, 2.85), (-76.5, 3.15), (-74.0, 3.4), (-71.5, 3.6), (-68.94, 3.65)])
-HEAD_N = cb._table([(-88.44, 2.4), (-84.0, 2.9), (-76.0, 3.2), (-68.94, 3.4)])
+HEAD_H = htable([(-88.44, 1.4), (-88.0, 2.15), (-87.4, 2.65), (-86.5, 2.95), (-84.5, 3.3), (-82.0, 3.6),
+                 (-80.0, 3.85), (-78.0, 4.25), (-76.5, 4.7), (-75.2, 5.0), (-73.5, 5.15), (-71.5, 5.1),
+                 (-68.94, 5.05)])
+HEAD_W = htable([(-88.44, 1.0), (-88.0, 1.6), (-87.4, 1.95), (-86.5, 2.1), (-84.0, 2.3), (-81.0, 2.55),
+                 (-78.5, 2.85), (-76.5, 3.15), (-74.0, 3.4), (-71.5, 3.6), (-68.94, 3.65)])
+HEAD_N = htable([(-88.44, 2.4), (-84.0, 2.9), (-76.0, 3.2), (-68.94, 3.4)], size=False)
 # the lower jaw: depth under the lip (its half width at the lip is the upper head's); roundness
-JAW_H = cb._table([(-87.94, 1.2), (-87.3, 1.55), (-86.0, 1.7), (-82.0, 1.8), (-77.0, 1.95), (-74.0, 2.05),
-                   (-71.94, 2.1)])
+JAW_H = htable([(-87.94, 1.2), (-87.3, 1.55), (-86.0, 1.7), (-82.0, 1.8), (-77.0, 1.95), (-74.0, 2.05),
+                (-71.94, 2.1)])
 JAW_N = 2.6
 # brow ridges over the eyes: an ellipsoid each side (left centre, radii)
-BROW = ((2.45, 39.0, -75.6), (1.05, 0.75, 2.4))
-# the eyes: pupil in front, iris behind it, one unit square each, on the side of the head (flattened under them)
-EYE_Z = (-76.94, -75.94, -74.94)    # on the voxels' slices
-EYE_ROWS = (2,)                     # voxel rows over the lip (y 36.65 - 37.65)
+BROW = ((2.45 * HEAD_SCALE, hy(39.0), hz(-75.6)), tuple(r * HEAD_SCALE for r in (1.05, 0.75, 2.4)))
+# the eyes: pupil in front, iris behind it, one unit square each, on the side of the head (flattened under them),
+# on the voxels' slices and rows
+_EYE = Z_FRONT + round((hz(-75.94) - Z_FRONT) / G) * G
+EYE_Z = (_EYE - G, _EYE, _EYE + G)
+EYE_ROWS = (int((hy(37.15) - LIP_Y) / G),)  # voxel rows over the lip
 EYE_H = 0.913                       # the game hides cubes on bone 'drogon' 0.9 - 1.0 tall (times the dragon's
                                     # scale, 1.04) to blink: 0.95 in the middle
-NOSTRILS = ((0.75, -87.45), 0.4)    # (x, z) of the left one on top of the nose, radius
+NOSTRILS = ((0.75 * HEAD_SCALE, hz(-87.45)), 0.4 * HEAD_SCALE)  # (x, z) of the left one on the nose, radius
 THROAT = 13         # drogon2's block under the back of the skull, narrowed to the head
 # planes round the jaw hinge that stood just inside or outside the old skull: moved in with the narrower head
-INWARD = {('drogon2', 14): 0.5, ('drogon2', 15): 0.5, ('drogon2', 16): 0.5, ('drogon2', 17): 0.5,
-          ('jaw', 1): 0.5, ('jaw', 2): 0.5, ('jaw', 8): 0.5, ('jaw', 9): 0.5}
+INWARD = {k: 0.5 * HEAD_SCALE for k in (('drogon2', 15), ('drogon2', 17), ('jaw', 8), ('jaw', 9))}
 # the cheek plates on the jaw (filling the side of the mouth when it opens), lower, further back and further in
 # (above), so that opening the mouth does not swing them out of the rounded head: (bone, cube): (height, how
 # far back)
-CHEEK_PLATES = {('jaw', 8): (4.0, 0.5), ('jaw', 9): (4.0, 0.5)}
+CHEEK_PLATES = {('jaw', 8): (4.0 * HEAD_SCALE, 0.5 * HEAD_SCALE), ('jaw', 9): (4.0 * HEAD_SCALE, 0.5 * HEAD_SCALE)}
 # the original head, for its skin: its z range maps onto the new head's
 OLD_FRONT, OLD_STEP = -84.44, -77.94    # the old snout's front; where it met the skull
 OLD_SNOUT, OLD_SKULL = (2.25, 3.5), (4.0, 5.5)     # half width, height over the lip
@@ -109,7 +136,7 @@ NOSTRIL = np.array((70, 44, 28.0))
 # smoothly through the given ones (out, up, back), tapering from its root's width and height to its tip's. The
 # main horn sweeps back, rises, and curves its tip in toward the other's; a smaller crescent stands outside it;
 # two spikes fan back from the cheek.
-HORNS = [
+HORNS_AS_DRAWN = [
     dict(root=(2.2, 39.0, -72.5), length=14.5, n=6, w=(2.2, 0.9), h=(2.3, 0.9),
          dirs=[(0.45, 0.6, 0.85), (0.32, 0.85, 0.6), (0.15, 1.0, 0.35), (0.0, 1.0, 0.12), (-0.2, 1.0, -0.05),
                (-0.42, 0.9, -0.15)]),
@@ -120,6 +147,9 @@ HORNS = [
     dict(root=(3.0, 35.1, -71.0), length=3.8, n=2, w=(1.0, 0.8), h=(1.0, 0.8),
          dirs=[(0.5, -0.3, 0.85), (0.45, -0.1, 0.9)]),
 ]
+HORNS = [dict(h, root=(h['root'][0] * HEAD_SCALE, hy(h['root'][1]), hz(h['root'][2])), length=h['length'] * HEAD_SCALE,
+              w=tuple(v * HEAD_SCALE for v in h['w']), h=tuple(v * HEAD_SCALE for v in h['h']))
+         for h in HORNS_AS_DRAWN]
 OVERLAP = 0.3       # each segment starts this far back inside the one before (no gaps at the bends)
 HORN_RHO = 1
 HORN_RING = 3.0     # a darker ring round the horn every this many units
@@ -133,28 +163,33 @@ HORN_RING = 3.0     # a darker ring round the horn every this many units
 TOOTH_OUT = 0.3     # how far a tooth's outer face stands out past the side of the other jaw
 TOOTH_ROOT = 0.35   # how deep in its own jaw a tooth's root starts
 STEP_CLEAR = 0.3    # no outer tooth closer than this to a step in the lip's width
-CANINE_Z = -76.5    # the first upper tooth behind this is a canine
+CANINE_Z = hz(-76.5)    # the first upper tooth behind this is a canine
+N_TEETH = hcount(17)    # the upper outer row, each side
 # crooked teeth (not mirrored): (side, row 0 upper / 1 lower, index):
 # (lean out (deg), rake toward the throat (+) or the nose (-) (deg), length factor, tip curl (deg))
-CROOKED = {
+CROOKED = {(side, row, hcount(i)): v for (side, row, i), v in {
     (1, 0, 2): (24, -12, 1.2, 12), (1, 0, 6): (30, 8, 1.1, 14), (1, 0, 10): (22, -6, 1.25, 16),
     (1, 0, 14): (28, 12, 1.1, 10), (1, 1, 3): (26, -10, 1.2, 12), (1, 1, 9): (32, 6, 1.15, 14),
     (-1, 0, 3): (26, 10, 1.15, 14), (-1, 0, 7): (21, -8, 1.25, 12), (-1, 0, 12): (30, 4, 1.1, 16),
     (-1, 1, 1): (24, -14, 1.1, 10), (-1, 1, 6): (29, 10, 1.2, 12), (-1, 1, 11): (25, -4, 1.15, 14),
-}
+}.items()}
 CROOKED_ROOT = 0.5
 # inner rows: (bone, inset from the lip's side, z from, z to, count, length from, length to)
-TEETH_IN = [('drogon2', 0.6, -87.6, -72.9, 14, 0.9, 0.75), ('jaw', 0.6, -87.2, -73.2, 11, 0.85, 0.65)]
+TEETH_IN = [(bone, inset * HEAD_SCALE, hz(za), hz(zb), hcount(n), la * HEAD_SCALE, lb * HEAD_SCALE)
+            for bone, inset, za, zb, n, la, lb in (('drogon2', 0.6, -87.6, -72.9, 14, 0.9, 0.75),
+                                                   ('jaw', 0.6, -87.2, -73.2, 11, 0.85, 0.65))]
 # incisors at the front: (x, length showing, upper?)
-TEETH_FRONT = [(0.5, 1.05, True), (-0.5, 1.0, True), (1.25, 1.2, True), (-1.25, 1.25, True),
-               (0.0, 0.9, False), (0.8, 0.85, False), (-0.8, 0.95, False)]
+TEETH_FRONT = [(x * HEAD_SCALE, L * HEAD_SCALE, up) for x, L, up in (
+    (0.5, 1.05, True), (-0.5, 1.0, True), (1.25, 1.2, True), (-1.25, 1.25, True),
+    (0.0, 0.9, False), (0.8, 0.85, False), (-0.8, 0.95, False))]
 
 # ---------------------------------------------------------------- the crest
 # The pink crest behind the head (the original fin on Neck4 goes): gold spines raked back, each two stepped
 # boxes, with pink webbing filling the space between them in one plane down the middle, its top edge straight
 # from tip to tip. (z of the root, length, rake back from upright (deg)), front to back.
-CREST = [(-70.2, 8.5, 38), (-66.8, 11.0, 41), (-63.4, 10.8, 44), (-60.0, 9.6, 46), (-56.6, 8.0, 48),
-         (-53.2, 6.2, 50), (-49.8, 4.2, 52)]
+CREST = [(z, L * HEAD_SCALE, rake) for z, L, rake in (
+    (-70.2, 8.5, 38), (-66.8, 11.0, 41), (-63.4, 10.8, 44), (-60.0, 9.6, 46), (-56.6, 8.0, 48), (-53.2, 6.2, 50),
+    (-49.8, 4.2, 52))]     # spines as long as the head is big
 CREST_SAG = 0.0             # how deep the edge scallops between two spine tips (times the shorter spine): none
 CREST_TIP = -0.3            # how far a spine's tip stands out of the webbing (under 0: the webbing covers it)
 SPINE_W = (1.0, 0.8)        # the spines' two boxes: thickness
@@ -484,6 +519,31 @@ def eye_boxes():
     return out
 
 
+def scale_head(geo, by):
+    """The original's pieces on the head (all of drogon2's bones below it: the throat, the planes round the jaw
+    hinge, the cheek plates, the tongue) and those bones' pivots (the jaw's hinge, the eyes'), HEAD_SCALE times
+    as big about the back of the head, as the new head is. A box laid out on the texture by its size (the tongue)
+    keeps its size, moving with its middle. Call before reshape_head."""
+    a = np.array([0.0, LIP_Y, Z_BACK])
+
+    def at(p):
+        return [round(float(v), 5) for v in a + (np.array(p, float) - a) * HEAD_SCALE]
+
+    for n in body.descendants(geo, 'drogon2'):
+        b = by[n]
+        if n != 'drogon2':
+            b['pivot'] = at(b['pivot'])
+        for c in b.get('cubes', []):
+            o, sz = np.array(c['origin'], float), np.array(c['size'], float)
+            if isinstance(c.get('uv'), list):
+                c['origin'] = [round(float(v), 5) for v in np.array(at(o + sz / 2)) - sz / 2]
+            else:
+                c['origin'] = at(o)
+                c['size'] = [round(float(v) * HEAD_SCALE, 5) for v in sz]
+            if c.get('pivot'):
+                c['pivot'] = at(c['pivot'])
+
+
 def reshape_head(by):
     """Narrows what stays round the old head to the new one. Works on the original cube indices: call before the
     old cubes go."""
@@ -675,15 +735,15 @@ def clear_of_steps(z):
 def tooth_rows():
     """The outer rows, (z, length showing) front to back. The upper teeth: a fang at the front, then long and short
     in turn, shorter toward the back, a canine behind the muzzle. The lower teeth stand between them."""
-    n, z0, z1 = 17, Z_FRONT + 0.55, -72.2
+    n, z0, z1 = N_TEETH, Z_FRONT + 0.55, hz(-72.2)
     up = []
     for i in range(n):
         f = i / (n - 1)
         z = clear_of_steps(z0 + (z1 - z0) * f)
-        L = 2.0 if i == 0 else (1.55 if i % 2 == 0 else 1.05) * (1 - 0.25 * f)
+        L = (2.0 if i == 0 else (1.55 if i % 2 == 0 else 1.05) * (1 - 0.25 * f)) * HEAD_SCALE
         up.append([round(z, 2), round(L, 2)])
     behind = [t for t in up if t[0] > CANINE_Z]
-    behind[0][1] = max(behind[0][1], 1.6)
+    behind[0][1] = max(behind[0][1], 1.6 * HEAD_SCALE)
     low = []
     steps = lip_steps()
     for a, b in zip(up, up[1:]):
@@ -692,7 +752,7 @@ def tooth_rows():
             continue
         k = len(low)
         f = (z - z0) / (z1 - z0)
-        L = 1.6 if k == 0 else (1.3 if k % 2 == 0 else 0.95) * (1 - 0.25 * f)
+        L = (1.6 if k == 0 else (1.3 if k % 2 == 0 else 0.95) * (1 - 0.25 * f)) * HEAD_SCALE
         low.append((round(z, 2), round(L, 2)))
     return [tuple(t) for t in up], low
 
@@ -853,9 +913,11 @@ def main():
     used = used_mask(geo, img[..., 3])
     rects = free_areas(used)
 
+    scale_head(geo, by)
     reshape_head(by)
     hide_wing_rods(by)
     body.add_bones(geo)
+    body.strengthen_legs(geo)
     by = {b['name']: b for b in geo['bones']}
     drop = {k: set(v) for k, v in DROP.items()}
     for bone, idx in body.DROP.items():

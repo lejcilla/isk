@@ -2,12 +2,13 @@
 """Sunfyre's neck, body and tail (used by sunfyre_head.py): one sculpt of one-unit blocks (Minecraft pixels) from
 the back of the head to the tip of the tail, in place of the original's big boxes, after the fan art.
 
-- Neck: ten units longer (its three bones spread out, the head and everything on it moved forward), slender at the
-  head and swelling into the chest. A row of gold spikes, a block thick, runs down it from the crest.
-- Body: a deep, rounded chest under broad shoulders (the wings' roots sit in them), narrowing to the waist, round
-  haunches over the thighs, and into the tail without a step.
-- Tail: thick at the root, tapering all the way to a thin whip, spikes along its top, and at the end a big pink
-  spade: a fan of gold spines with pink webbing filling it, its edge straight from tip to tip (no holes).
+- Neck: ten units longer (its three bones spread out, the head and everything on it moved forward), as big as the
+  head where it meets it and thickening into the chest. A row of gold spikes, a block thick, runs down it from the crest.
+- Body: stout, a deep, rounded chest under broad shoulders (the wings' roots sit in them), a waist hardly
+  narrower, round haunches over the thighs, and into the tail without a step. The hind legs are thicker to match.
+- Tail: shorter than the original's, thick at the root, tapering all the way to a thin whip, spikes along its top,
+  and at the end a big pink spade: a fan of gold spines with pink webbing filling it, its edge straight from tip
+  to tip (no holes).
 
 Every section across the body is a rounded shape (a superellipse: |x|^n + |y|^n <= 1) about the height where it is
 widest; the sizes along the body come from smooth tables. The blocks are a unit across, stepped like any
@@ -58,42 +59,62 @@ def old_z(z):
     return NECK_PIVOT + (z - NECK_PIVOT) / STRETCH
 
 
+# ---------------------------------------------------------------- the shorter tail
+# The tail's shaft, from where it leaves the hips (TAIL_FROM) to the spade, is TAIL_K times as long as the original
+# tail's; the spade keeps its size, moved in with the shaft's end. The tail's places below are the original's, mapped
+# by tz (bones, sizes, spikes, spade and skin alike).
+TAIL_FROM = 41.0
+TAIL_K = 0.5
+OLD_SPADE_FRONT = 183.0
+
+
+def tz(z):
+    """Where a z along the original's tail is on the shorter one."""
+    if z <= TAIL_FROM:
+        return z
+    if z <= OLD_SPADE_FRONT:
+        return TAIL_FROM + (z - TAIL_FROM) * TAIL_K
+    return z - (OLD_SPADE_FRONT - TAIL_FROM) * (1 - TAIL_K)
+
+
 # ---------------------------------------------------------------- the shape
 # Along the body (z, now): top, bottom, the height where it is widest, the half width there, roundness (lower is
-# rounder). Head end first. The front matches the back of the head (3.65 wide each side, 32.3 - 39.7).
+# rounder). Head end first. The front matches the back of the (bigger) head: 4.7 wide each side, 31.7 - 41.2 high.
+# A strong neck thickening all the way into a deep, broad chest, and hips as stout as the chest is.
 SHAPE = [
     # neck: slender at the head, swelling into the chest
-    (NECK_FRONT, 39.7, 32.3, 36.6, 3.6, 3.2),
-    (-72.0, 39.8, 32.1, 36.4, 3.7, 3.0),
-    (-64.0, 40.0, 31.7, 36.2, 3.9, 2.8),
-    (-56.0, 40.3, 31.2, 36.0, 4.15, 2.6),
-    (-46.0, 40.8, 30.5, 35.8, 4.5, 2.5),
-    (-36.0, 41.4, 29.6, 35.6, 5.0, 2.4),
-    (-27.0, 42.0, 28.3, 35.7, 5.6, 2.4),
-    (-20.5, 42.5, 26.4, 36.2, 6.5, 2.4),
+    (NECK_FRONT, 41.2, 31.7, 37.2, 4.7, 3.0),
+    (-72.0, 41.3, 31.4, 37.0, 4.95, 2.9),
+    (-64.0, 41.6, 30.8, 36.8, 5.3, 2.7),
+    (-56.0, 42.0, 30.0, 36.6, 5.75, 2.6),
+    (-46.0, 42.7, 28.8, 36.5, 6.4, 2.5),
+    (-36.0, 43.5, 27.0, 36.5, 7.3, 2.4),
+    (-27.0, 44.3, 24.4, 36.8, 8.4, 2.4),
+    (-20.5, 44.9, 21.6, 37.3, 9.5, 2.4),
     # chest: deep, under broad shoulders (the wings' roots, 34.75 - 41.75 high, -12.4 to -5.4 along)
-    (-15.0, 42.9, 23.4, 36.8, 7.7, 2.4),
-    (-10.0, 43.1, 21.5, 37.5, 8.5, 2.4),
-    (-4.0, 43.1, 20.9, 37.8, 8.8, 2.4),
-    (2.0, 43.0, 21.0, 37.8, 8.8, 2.4),
-    (8.0, 42.7, 21.8, 37.9, 8.6, 2.4),
-    (14.0, 42.3, 23.4, 38.0, 8.3, 2.4),
+    (-15.0, 45.3, 19.0, 37.8, 10.4, 2.4),
+    (-10.0, 45.5, 17.6, 38.3, 11.0, 2.4),
+    (-4.0, 45.5, 17.0, 38.5, 11.3, 2.4),
+    (2.0, 45.4, 17.1, 38.5, 11.3, 2.4),
+    (8.0, 45.1, 18.0, 38.5, 11.1, 2.4),
+    (14.0, 44.6, 19.9, 38.4, 10.7, 2.4),
     # waist and hips (the thighs, 18.6 - 29.6 along)
-    (20.0, 41.9, 25.0, 37.8, 8.1, 2.4),
-    (26.0, 41.5, 26.4, 37.2, 7.8, 2.4),
-    (31.0, 40.9, 28.6, 36.4, 6.9, 2.4),
-    (36.0, 40.3, 30.3, 35.6, 5.6, 2.4),
+    (20.0, 44.0, 21.9, 38.1, 10.2, 2.4),
+    (26.0, 43.3, 23.8, 37.5, 9.5, 2.4),
+    (31.0, 42.4, 26.4, 36.6, 8.3, 2.4),
+    (36.0, 41.5, 28.7, 35.8, 6.8, 2.4),
 ]
-# the tail: round, about a line 35.4 high, its radius tapering to a whip (z, radius)
+# the tail: round, about a line 35.4 high, its radius tapering to a whip (z on the original's tail, radius)
 TAIL_Y = 35.4
-TAIL_R = [(41.0, 4.75), (50.0, 4.35), (67.0, 3.9), (85.0, 3.45), (100.0, 3.05), (120.0, 2.6), (141.0, 2.15),
-          (160.0, 1.75), (176.0, 1.4), (186.0, 1.1), (194.0, 0.85), (199.0, 0.75)]
+TAIL_R = [(tz(z), r) for z, r in ((41.0, 6.0), (50.0, 5.4), (67.0, 4.7), (85.0, 4.0), (100.0, 3.4), (120.0, 2.8),
+                                  (141.0, 2.25), (160.0, 1.8), (176.0, 1.4), (186.0, 1.1), (194.0, 0.85),
+                                  (199.0, 0.75))]
 TAIL_N = 2.3
-TAIL_TIP = 199.0
+TAIL_TIP = tz(199.0)
 # rounded bulges added to the sculpt: shoulders round the wings' roots, haunches over the thighs (left side's
 # centre, radii; mirrored)
-BULGES = [((7.0, 38.4, -8.9), (2.9, 4.4, 5.6)),
-          ((7.6, 35.0, 24.0), (3.6, 4.2, 6.4))]
+BULGES = [((9.2, 39.6, -8.9), (3.0, 4.8, 6.0)),
+          ((9.0, 35.2, 24.0), (3.6, 4.8, 6.8))]
 
 
 def _tables():
@@ -110,8 +131,8 @@ BLEND = (36.0, 41.0)    # the body runs into the tail over this stretch
 
 def section(z):
     """(top, bottom, mid, half width, roundness) of the body at z."""
-    tz = min(max(z, TAIL_R[0][0]), TAIL_TIP)
-    r = _TAIL(tz)
+    zt = min(max(z, TAIL_R[0][0]), TAIL_TIP)
+    r = _TAIL(zt)
     tail = (TAIL_Y + r * 1.05, TAIL_Y - r * 1.05, TAIL_Y, r, TAIL_N)
     if z <= BLEND[0]:
         return tuple(f(z) for f in _BODY)
@@ -145,10 +166,13 @@ PLUG = 3.0
 PLUG_IN = 0.3
 
 
+TAIL_BONES = [('Tail', 33.6), ('Tail2', 67.1), ('Tail3', 100.1), ('Tail4', 141.11), ('Tail5', 178.91)]
+
+
 def segments():
     """(bone, z0, z1, blended front, blended back), head end first."""
     p = {'Neck4': nz(-49.94), 'Neck2': nz(-31.94), 'Neck': NECK_PIVOT}
-    tail = [('Tail', 33.6), ('Tail2', 67.1), ('Tail3', 100.1), ('Tail4', 141.11), ('Tail5', 178.91)]
+    tail = [(b, tz(z)) for b, z in TAIL_BONES]
     out = [('Neck4', NECK_FRONT, p['Neck4'], False, True), ('Neck2', p['Neck4'], p['Neck2'], True, True),
            ('Neck', p['Neck2'], p['Neck'], True, True), ('drogon3', p['Neck'], JOIN, True, False),
            ('Lowerbody', JOIN, tail[0][1], False, True)]
@@ -159,12 +183,12 @@ def segments():
 
 
 def rows():
-    j0 = int(math.floor((15.0 - Y0) / G))
-    j1 = int(math.ceil((45.0 - Y0) / G))
+    j0 = int(math.floor((13.0 - Y0) / G))
+    j1 = int(math.ceil((48.0 - Y0) / G))
     return np.arange(j0, j1)
 
 
-NI = int(round(12 / G))  # columns each side (12 units)
+NI = int(round(14 / G))  # columns each side (14 units)
 
 
 def slab(z0, z1, inset=0.0, gz=GZ):
@@ -310,7 +334,7 @@ def bone_at(z):
 # ---------------------------------------------------------------- spikes along the back
 # (z from, z to, spacing, length from, length to): gold spikes leaning back, one block thick, from behind the crest
 # down the neck to the shoulders, and along the tail
-SPIKE_RUNS = [(nz(-48.6), -16.0, 5.0, 2.4, 1.8), (40.0, 180.0, 6.0, 2.0, 1.2)]
+SPIKE_RUNS = [(nz(-48.6), -16.0, 5.0, 2.6, 2.0), (40.0, tz(180.0), 5.0, 2.3, 1.3)]
 SPIKE_LEAN = 40.0           # degrees back from upright
 SPIKE_W = 1.0
 
@@ -338,10 +362,11 @@ def spike_boxes():
 # A flat fan of spines out of the tail's end (left side; mirrored), each from its root on the middle line out and
 # back to its tip, and webbing filling the whole fan: its edge runs straight from tip to tip. (root z, tip x, tip z)
 SPADE_Y = TAIL_Y
-SPADE_RIBS = [(186.0, 9.0, 194.0), (189.0, 13.5, 203.0), (194.0, 11.5, 213.0), (199.0, 6.5, 222.0)]
-SPADE_TIP = (196.0, 231.0)          # the middle spine: root z, tip z
-SPADE_FRONT = 183.0                 # the webbing starts here on the tail
-SPADE_MID = 204.0                   # the middle of the spade (for its shading)
+SPADE_RIBS = [(tz(r), x, tz(t)) for r, x, t in ((186.0, 9.0, 194.0), (189.0, 13.5, 203.0), (194.0, 11.5, 213.0),
+                                                 (199.0, 6.5, 222.0))]
+SPADE_TIP = (tz(196.0), tz(231.0))  # the middle spine: root z, tip z
+SPADE_FRONT = tz(183.0)             # the webbing starts here on the tail
+SPADE_MID = tz(204.0)               # the middle of the spade (for its shading)
 SPADE_PAD = 0.7                     # the webbing reaches this far past the spines' tips (it covers their ends)
 SPADE_RHO = 1
 RIB_W = 1.0
@@ -354,7 +379,11 @@ FIN_BONE = 'TailFin'
 
 
 def add_bones(geo):
+    """The tail's bones where the shorter tail has them, and the spade's own bone."""
     bones = geo['bones']
+    by = {b['name']: b for b in bones}
+    for bone, z in TAIL_BONES:
+        by[bone]['pivot'][2] = round(tz(by[bone]['pivot'][2]), 5)
     i = next(k for k, b in enumerate(bones) if b['name'] == 'Tail5')
     bones.insert(i + 1, {'name': FIN_BONE, 'parent': 'Tail5', 'pivot': list(bones[i]['pivot']), 'cubes': []})
 
@@ -362,9 +391,9 @@ def add_bones(geo):
 def spade_ribs():
     """(root, tip) of every spine (x, y, z), the middle one first."""
     out = [(np.array([0.0, SPADE_Y, SPADE_TIP[0]]), np.array([0.0, SPADE_Y, SPADE_TIP[1]]))]
-    for rz, tx, tz in SPADE_RIBS:
+    for rz, tx, tipz in SPADE_RIBS:
         for s in (1, -1):
-            out.append((np.array([0.0, SPADE_Y, rz]), np.array([s * tx, SPADE_Y, tz])))
+            out.append((np.array([0.0, SPADE_Y, rz]), np.array([s * tx, SPADE_Y, tipz])))
     return out
 
 
@@ -373,8 +402,8 @@ def spade_outline():
     SPADE_PAD) to the middle spine's tip and back down the right side, in straight lines."""
     mid = np.array([0.0, SPADE_MID])
     left = [np.array([0.0, SPADE_FRONT])]
-    for _, tx, tz in SPADE_RIBS:
-        t = np.array([tx, tz])
+    for _, tx, tipz in SPADE_RIBS:
+        t = np.array([tx, tipz])
         left.append(t + (t - mid) / np.linalg.norm(t - mid) * SPADE_PAD)
     left.append(np.array([0.0, SPADE_TIP[1] + SPADE_PAD]))
     left = np.array(left)
@@ -433,6 +462,63 @@ def spade_texels(pos, rng):
     return cb.ramp(SPADE_RAMP, v), inside
 
 
+# ---------------------------------------------------------------- the legs
+# The hind legs, as strong as the body is now: each box of the thigh, shin and foot LEG_THICK times as thick (not
+# longer: the legs reach the ground as before), the toes spread with the foot, and both legs LEG_OUT further out, so
+# the thighs show beside the broader hips. Their skin stretches with them (its pixels are a little bigger than the
+# body's), laid out face by face first.
+LEG_THICK = 1.25
+LEG_OUT = 1.5
+LEG_SEGMENTS = ('', '2', '3', '4')          # thigh, shin, ankle, foot (Leg<side><segment>)
+TOES = ('5', '6', '7', '8')
+
+
+def box_faces(c):
+    """The same skin as cube c's box layout (uv [u, v] by its size), face by face, as the game reads both: a mirrored
+    box's east and west skins change sides and read the other way, which a face-by-face skin says with a negative
+    width."""
+    u, v = c['uv']
+    fx, fy, fz = (math.floor(t) for t in c['size'])
+    rect = {'west': (u + fz + fx, v + fz, fz, fy), 'east': (u, v + fz, fz, fy), 'north': (u + fz, v + fz, fx, fy),
+            'south': (u + fz + fx + fz, v + fz, fx, fy), 'up': (u + fz, v, fx, fz), 'down': (u + fz + fx, v + fz, fx, -fz)}
+    out = {}
+    for k, (a, b, w, h) in rect.items():
+        if c.get('mirror'):
+            out[{'west': 'east', 'east': 'west'}.get(k, k)] = {'uv': [a + w, b], 'uv_size': [-w, h]}
+        else:
+            out[k] = {'uv': [a, b], 'uv_size': [w, h]}
+    return out
+
+
+def strengthen_legs(geo, thick=LEG_THICK, out=LEG_OUT):
+    by = {b['name']: b for b in geo['bones']}
+    for side in ('left', 'right'):
+        sgn = 1 if side == 'left' else -1
+        bones = ['Leg' + side + k for k in LEG_SEGMENTS + TOES]
+        foot_x = by['Leg' + side + '4']['pivot'][0]
+        for n in bones:
+            b = by[n]
+            for c in b.get('cubes', []):
+                if isinstance(c.get('uv'), list):
+                    c['uv'] = box_faces(c)
+                    c.pop('mirror', None)
+            # the toes spread with the foot
+            dx = sgn * out + ((b['pivot'][0] - foot_x) * (thick - 1) if n[-1] in TOES else 0.0)
+            b['pivot'][0] = round(b['pivot'][0] + dx, 5)
+            for c in b.get('cubes', []):
+                c['origin'][0] = round(c['origin'][0] + dx, 5)
+                if c.get('pivot'):
+                    c['pivot'][0] = round(c['pivot'][0] + dx, 5)
+                # thicker about the box's middle: across the leg (x, z), or the foot's (x, y); the toes' too
+                o, sz = np.array(c['origin'], float), np.array(c['size'], float)
+                ax = (0, 2) if n[-1] in ('t', '2', '3') else (0, 1)
+                for a in ax:
+                    o[a] -= sz[a] * (thick - 1) / 2
+                    sz[a] *= thick
+                c['origin'] = [round(float(t), 5) for t in o]
+                c['size'] = [round(float(t), 5) for t in sz]
+
+
 # ---------------------------------------------------------------- the skin
 SEAM = 4.0
 
@@ -456,7 +542,7 @@ class Hide:
                     n = -n
                 faces[tuple(int(round(v)) for v in n / np.linalg.norm(n))] = (P, UV * 1024)
             # its stretch along the body (now): the neck's boxes stretched with it
-            z0, z1 = nz(o[2]), nz(o[2] + s[2])
+            z0, z1 = tz(nz(o[2])), tz(nz(o[2] + s[2]))
             self.boxes.append(dict(bone=bone, o=o, s=s, z0=z0, z1=z1, faces=faces))
         # the stretches touch: each box covers up to the next one's start
         for a, b in zip(self.boxes, self.boxes[1:]):

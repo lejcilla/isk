@@ -84,14 +84,16 @@ public final class DragonProfile {
         .tail(new float[][]{{34.46F, 67.1F}, {34.46F, 100.1F}, {35.2F, 141.11F}, {34.15F, 178.91F}, {35.15F, 207.97F}}, 5.0F, 4.0F, 3.0F, 2.5F, 2.0F);
     public static final DragonProfile SUNFYRE = hotd("sunfyre", 1.04F, 2.6F)
         .wing(128.0F, 35.75F, -33.94F, 127.0F, 35.75F, -50.0F)
-        .legs(8.5F, -0.54F, 29.0F, 15.0F, 8.5F, 29.0F, 15.0F)
-        // a longer head and a neck ten units longer (tools/sunfyre): chin and mouth 14 units further forward
-        .head(29.78F, -90.6F, 35.12F, -96.35F)
-        .seat(43.4F, 1.06F)
+        // strong hind legs a unit and a half further out, beside his broad hips (tools/sunfyre)
+        .legs(10.0F, -0.54F, 29.0F, 15.0F, 10.0F, 29.0F, 15.0F)
+        // a big head on a neck ten units longer (tools/sunfyre): chin and mouth 18 and 23 units further forward
+        .head(28.32F, -94.1F, 35.26F, -101.57F)
+        // on his back, which is higher now that he is deeper
+        .seat(45.8F, 1.06F)
         // the wings' membranes meet his rounded flanks just inside them
-        .flank(7.9F, 39.0F, 15.6F)
-        // a whip of a tail, ending in the spade (on bone TailFin, past Tail5's end)
-        .tail(new float[][]{{35.4F, 67.1F}, {35.4F, 100.1F}, {35.4F, 141.11F}, {35.4F, 178.91F}, {35.4F, 231.0F}}, 3.9F, 3.05F, 2.15F, 1.4F, 1.0F)
+        .flank(10.3F, 39.0F, 15.6F)
+        // a shorter whip of a tail, thicker at the root, ending in the spade (on bone TailFin, past Tail5's end)
+        .tail(new float[][]{{35.4F, 54.05F}, {35.4F, 70.55F}, {35.4F, 91.06F}, {35.4F, 109.95F}, {35.4F, 160.0F}}, 4.7F, 3.4F, 2.25F, 1.4F, 1.0F)
         .sunShine(0.28F)
         // hind legs hang down in flight like Meleys', not tucked high and spread
         .flightLegs(HangingLegs.SUNFYRE)
