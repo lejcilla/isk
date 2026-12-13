@@ -112,6 +112,12 @@ public final class CombatGoal extends MindGoal {
         }
 
         boolean inReach = dist <= reach * 0.9 && heightOk;
+        if (this.d.isBreathingFire() && !this.d.isFlying()) {
+            // it stands and breathes; walking on would carry its head over the flames
+            this.d.stopTravel();
+            this.lastDist = dist;
+            return;
+        }
         if (this.d.isFlying()) {
             // come down near it rather than fight from the air
             if (--this.repath <= 0) {
@@ -320,12 +326,12 @@ public final class CombatGoal extends MindGoal {
         } else {
             want = (big || pack >= 3) && rnd < 0.25F + 0.3F * p.aggression();
         }
-        if (!want || !this.lineIsClear(t)) {
+        if (!want || !this.d.fireCanReach(t) || !this.lineIsClear(t)) {
             this.fireCooldown = 20;
             return;
         }
         this.d.getLookControl().setLookAt(t, 30.0F, 60.0F);
-        this.d.breatheFire(30 + (int)(25.0F * p.aggression()));
+        this.d.breatheFire(30 + (int)(25.0F * p.aggression()), t);
         this.fireCooldown = 110 + this.d.getRandom().nextInt(90) - (int)(40.0F * p.aggression());
     }
 

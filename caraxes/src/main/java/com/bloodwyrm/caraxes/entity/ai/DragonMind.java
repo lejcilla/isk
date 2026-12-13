@@ -866,8 +866,9 @@ public final class DragonMind {
                 return this.snaps < 1 && this.combatTicks < 160;
             case RIVAL:
                 if (target instanceof CaraxesEntity rival && rival.mind().isFleeing()) {
-                    // it won: the other one gives way
+                    // it won: the other one gives way, and both remember it
                     this.addRank(rival, 1.0F);
+                    rival.mind().addRank(this.d, -1.0F);
                     this.anger *= 0.4F;
                     return false;
                 }

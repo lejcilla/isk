@@ -195,6 +195,7 @@ public final class DevTests {
                 idle = 0;
                 String[] t = QUEUE.poll();
                 start(server.createCommandSourceStack(), t[0], Integer.parseInt(t[1]), t[2]);
+                running = RUNS.stream().filter(rx -> !rx.done).count() + AiScenarios.running();
             }
 
             if (QUEUE.isEmpty() && running == 0L && (!RUNS.isEmpty() || AiScenarios.any()) && !System.getProperty("caraxes.devtests.run", "").isBlank()) {

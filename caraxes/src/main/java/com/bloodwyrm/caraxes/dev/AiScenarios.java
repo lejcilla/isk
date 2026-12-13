@@ -201,8 +201,11 @@ final class AiScenarios {
         }
 
         String state(CaraxesEntity d) {
-            return String.format("pos=(%.1f,%.1f,%.1f) fly=%s %s act=%s", d.getX() - this.ox, d.getY() - this.base, d.getZ() - this.oz, d.isFlying(),
-                d.mind().debug(), d.getAction());
+            net.minecraft.world.level.pathfinder.Path path = d.getNavigation().getPath();
+            return String.format("pos=(%.1f,%.1f,%.1f) fly=%s %s act=%s nav=%s path=%s spd=%.3f zza=%.2f v=%.3f ground=%s", d.getX() - this.ox, d.getY() - this.base,
+                d.getZ() - this.oz, d.isFlying(), d.mind().debug(), d.getAction(), d.getNavigation().isInProgress(),
+                path == null ? "-" : path.getNextNodeIndex() + "/" + path.getNodeCount() + (path.canReach() ? "" : "!"), d.getSpeed(), d.zza,
+                d.getDeltaMovement().horizontalDistance(), d.onGround());
         }
 
         void log(String fmt, Object... args) {
@@ -348,10 +351,10 @@ final class AiScenarios {
                     this.spinTicks++;
                 }
             }
-            if (this.t % 20 == 0) {
-                this.log("%s yaw=%.1f", this.state(this.d), this.d.getYRot());
+            if (this.t % 5 == 0 && this.t < 120 || this.t % 20 == 0) {
+                this.log("%s yaw=%.1f body=%.1f", this.state(this.d), this.d.getYRot(), this.d.yBodyRot);
             }
-            if (this.flat(this.d, this.goal) < 5.0) {
+            if (this.flat(this.d, this.goal) < 4.0 + this.d.getBbWidth() * 0.5) {
                 boolean pass = this.spinTicks <= 6 && this.maxStep <= 6.0F;
                 this.finish(pass, String.format("turned for %d ticks, %d of them on the spot, fastest %.1f deg/tick, flew=%s", this.turnTicks, this.spinTicks,
                     this.maxStep, this.d.isFlying()));
@@ -744,12 +747,13 @@ final class AiScenarios {
     // ---- the world's reactions -------------------------------------------------------------------------------------
 
     /**
-     * A dragon breathes fire at a husk standing among animals: the husk turns on it, the iron golem steps in, goats ram
-     * it, cows and sheep run, the villager panics.
+     * A dragon goes for a cow in a herd and breathes fire on it: the husk standing by turns on it, the iron golem steps
+     * in, goats ram it, cows and sheep run, the villager panics.
      */
     static final class Fire extends Scenario {
         CaraxesEntity d;
         Mob husk;
+        Mob cow;
         Mob golem;
         final List<Mob> goats = new ArrayList<>();
         final List<Mob> grazers = new ArrayList<>();
@@ -760,13 +764,14 @@ final class AiScenarios {
         boolean goatRam;
         boolean goatHit;
         boolean villagerPanic;
+        final Set<Mob> fled = new java.util.HashSet<>();
 
         @Override
         void setup() {
             this.limit = 500;
-            this.d = this.dragon(0, -10, 0.0F, 17L, Trait.AGGRESSIVE, Trait.FEARLESS);
+            this.d = this.dragon(0, -18, 0.0F, 17L, Trait.AGGRESSIVE, Trait.FEARLESS);
             this.husk = this.mob(EntityType.HUSK, 0, 14);
-            this.mob(EntityType.COW, 2, 15);
+            this.cow = this.mob(EntityType.COW, 2, 15);
             this.goats.add(this.mob(EntityType.GOAT, -2, 14));
             this.goats.add(this.mob(EntityType.GOAT, -9, 14));
             this.goats.add(this.mob(EntityType.GOAT, -11, 10));
@@ -783,21 +788,33 @@ final class AiScenarios {
                 for (Mob m : this.grazers) {
                     this.startDist.put(m, this.flat(m, this.d));
                 }
-                this.d.mind().engage(this.husk, TargetReason.THREAT);
+                this.d.mind().engage(this.cow, TargetReason.THREAT);
             }
             if (this.t >= 20 && this.t <= 60) {
-                this.d.getLookControl().setLookAt(this.husk, 30.0F, 60.0F);
+                this.d.getLookControl().setLookAt(this.cow, 30.0F, 60.0F);
             }
-            if (this.t == 40) {
-                this.d.breatheFire(40);
+            if (this.t == 30) {
+                this.d.breatheFire(40, this.cow);
             }
-            this.huskTargets |= this.husk.isAlive() && this.husk.getTarget() == this.d;
+            this.huskTargets |= this.husk.getTarget() == this.d;
             this.golemTargets |= this.golem.getTarget() == this.d;
             for (Mob g : this.goats) {
                 this.goatRam |= g.isAlive() && g.getBrain().hasMemoryValue(MemoryModuleType.RAM_TARGET);
             }
             this.goatHit |= this.d.getLastHurtByMob() != null && this.d.getLastHurtByMob().getType() == EntityType.GOAT;
             this.villagerPanic |= this.villager.getBrain().isActive(net.minecraft.world.entity.schedule.Activity.PANIC);
+            for (Mob m : this.grazers) {
+                if (m.goalSelector.getRunningGoals().anyMatch(g -> g.getGoal() instanceof net.minecraft.world.entity.ai.goal.AvoidEntityGoal
+                    || g.getGoal() instanceof net.minecraft.world.entity.ai.goal.PanicGoal)) {
+                    this.fled.add(m);
+                }
+            }
+            if (this.t >= 35 && this.t <= 110 && this.t % 5 == 0) {
+                this.log("fire=%s fireTicks=%d aiFire=%d head=%.1f pitch=%.1f husk hp=%.1f burning=%s goat0 hp=%.1f cow? %s", this.d.isBreathingFire(), this.d.fireTicks,
+                    this.d.aiFireTicks, this.d.yHeadRot, this.d.getXRot(), this.husk.getHealth(), this.husk.isOnFire(), this.goats.get(0).getHealth(),
+                    this.level.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, this.d.getBoundingBox().inflate(40)).stream()
+                        .map(c -> String.format("%.0f%s", c.getHealth(), c.isOnFire() ? "F" : "")).toList());
+            }
             if (this.t % 50 == 0) {
                 this.log("%s husk=%s golem->%s goatRam=%s goatHit=%s villagerPanic=%s", this.state(this.d), this.huskTargets || !this.husk.isAlive(),
                     this.golemTargets, this.goatRam, this.goatHit, this.villagerPanic);
@@ -812,9 +829,9 @@ final class AiScenarios {
                     }
                 }
                 fled = n > 0 ? fled / n : 0.0;
-                boolean pass = this.golemTargets && (this.goatRam || this.goatHit) && fled > 3.0 && this.villagerPanic;
-                this.finish(pass, String.format("husk turned on dragon=%s, golem attacked dragon=%s, goats rammed=%s (hit=%s), grazers moved %.1f blocks away, villager panicked=%s",
-                    this.huskTargets, this.golemTargets, this.goatRam, this.goatHit, fled, this.villagerPanic));
+                boolean pass = this.huskTargets && this.golemTargets && (this.goatRam || this.goatHit) && this.fled.size() >= 2 && this.villagerPanic;
+                this.finish(pass, String.format("husk turned on dragon=%s, golem attacked dragon=%s, goats rammed=%s (hit=%s), %d of %d grazers ran (now %.1f blocks further from it), villager panicked=%s",
+                    this.huskTargets, this.golemTargets, this.goatRam, this.goatHit, this.fled.size(), this.grazers.size(), fled, this.villagerPanic));
             }
         }
     }

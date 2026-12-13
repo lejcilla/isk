@@ -77,12 +77,18 @@ public final class DragonReactions {
 
     private static void react(LivingEntity victim, CaraxesEntity dragon) {
         ServerLevel level = (ServerLevel)dragon.level();
-        // goats stand up for themselves and their herd: they ram it
+        // goats stand up for themselves and for the animals around them: they ram it
         if (victim instanceof Goat goat && !victim.isDeadOrDying()) {
             ram(goat, dragon);
-            for (Goat g : level.getEntitiesOfClass(Goat.class, victim.getBoundingBox().inflate(12.0, 4.0, 12.0), g -> g != goat)) {
+        }
+        if (victim instanceof Animal && !dragon.mind().spares(victim)) {
+            for (Goat g : level.getEntitiesOfClass(Goat.class, victim.getBoundingBox().inflate(16.0, 6.0, 16.0), g -> g != victim && g.isAlive())) {
                 ram(g, dragon);
             }
+        }
+        // a monster it hurt turns on it at once (its own AI would, a moment later, if it lives that long)
+        if (victim instanceof Enemy && victim instanceof Mob m && victim.isAlive() && m.getTarget() != dragon && m.canAttack(dragon)) {
+            m.setTarget(dragon);
         }
         // iron golems see a dragon attacking the creatures around them as a threat
         boolean guarded = !(victim instanceof Enemy) && !(victim instanceof CaraxesEntity) && !(victim instanceof IronGolem)
@@ -108,7 +114,7 @@ public final class DragonReactions {
 
     /** Sends a goat at the dragon the way goats ram anything: lower the head and charge. */
     private static void ram(Goat goat, CaraxesEntity dragon) {
-        if (goat.isBaby() || goat.isOnFire() || goat.distanceTo(dragon) > 24.0F) {
+        if (goat.isBaby() || goat.isOnFire() || goat.distanceTo(dragon) > 48.0F) {
             return;
         }
         // no panic: it charges instead

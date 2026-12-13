@@ -168,6 +168,9 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
     private DragonMind mind;
     /** Ticks of fire the dragon's own AI still wants to breathe. */
     public int aiFireTicks;
+    /** What the dragon's own fire is aimed at, if anything. */
+    @Nullable
+    private Entity aiFireAim;
     private int actionTicks;
     /** Client: tick the current {@link DragonAction} started, and the last behaviour event. */
     public int clientActionTick;
@@ -1197,16 +1200,58 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
         this.level().playSound(null, this.getX(), this.getY() + 3.0, this.getZ(), sound, this.getSoundSource(), volume, pitch);
     }
 
-    /** Breathe fire on its own for {@code ticks} ticks (aimed where its head looks). */
+    /** Breathe fire on its own for {@code ticks} ticks, aimed where its head looks. */
     public void breatheFire(int ticks) {
+        this.breatheFire(ticks, null);
+    }
+
+    /** Breathe fire on its own for {@code ticks} ticks at {@code at} (or where its head looks when null). */
+    public void breatheFire(int ticks, @Nullable Entity at) {
         if (!this.level().isClientSide && !this.isRidden() && !this.isAsleep()) {
             this.aiFireTicks = ticks + FireBreath.WINDUP;
+            this.aiFireAim = at;
             this.setBreathingFire(true);
         }
     }
 
+    /**
+     * Points the head at what it breathes fire on. The look control aims from the body's eyes, but the jet leaves the
+     * mouth at the end of a long neck, so seen from the mouth that aim passes over anything close by. Head yaw and
+     * pitch are synced, so the flames drawn on clients follow the same line.
+     */
+    private void aimFire(Entity at) {
+        Vec3 to = at.getBoundingBox().getCenter().subtract(this.fireOrigin());
+        double flat = Math.sqrt(to.x * to.x + to.z * to.z);
+        if (flat < 1.0E-3) {
+            return;
+        }
+        float headYaw = (float)(Mth.atan2(to.z, to.x) * (180.0 / Math.PI)) - 90.0F;
+        float max = this.getMaxHeadYRot();
+        float off = Mth.clamp(Mth.wrapDegrees(headYaw - this.yBodyRot), -max, max);
+        this.setYHeadRot(this.yBodyRot + off);
+        this.setXRot(Mth.clamp((float)(-Mth.atan2(to.y, flat) * (180.0 / Math.PI)), -40.0F, 75.0F));
+    }
+
+    /**
+     * Where the head swings from when it breathes fire: the jet leaves the mouth {@code 7 * mouthForward} further along
+     * the aim (see {@link FireBreath#approxMouth}), so aiming from here puts the target straight ahead of the mouth.
+     */
+    public Vec3 fireOrigin() {
+        float yaw = this.yBodyRot * (float) (Math.PI / 180.0);
+        Vec3 fwd = new Vec3(-Mth.sin(yaw), 0.0, Mth.cos(yaw));
+        return this.position().add(fwd.scale(8.0 * DragonSizes.mouthForward(this))).add(0.0, 4.3 * DragonSizes.mouthUp(this), 0.0);
+    }
+
+    /** Whether {@code e} is in front of its mouth and within the jet's range (not already under its jaws). */
+    public boolean fireCanReach(Entity e) {
+        double d = e.getBoundingBox().getCenter().distanceTo(this.fireOrigin());
+        double neck = 7.0 * DragonSizes.mouthForward(this);
+        return d > neck + 1.5 && d < neck + CaraxesConfig.fireRange() * FireBreath.style(this).range() * 0.8;
+    }
+
     public void stopFire() {
         this.aiFireTicks = 0;
+        this.aiFireAim = null;
         if (!this.isRidden() && this.isBreathingFire()) {
             this.setBreathingFire(false);
         }
@@ -1223,6 +1268,11 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
     private void tickMind() {
         if (this.aiFireTicks > 0 && --this.aiFireTicks == 0 && !this.isRidden()) {
             this.setBreathingFire(false);
+        }
+        if (this.aiFireTicks <= 0 || this.isRidden() || this.aiFireAim != null && !this.aiFireAim.isAlive()) {
+            this.aiFireAim = null;
+        } else if (this.aiFireAim != null) {
+            this.aimFire(this.aiFireAim);
         }
 
         if (this.actionTicks > 0 && --this.actionTicks == 0) {

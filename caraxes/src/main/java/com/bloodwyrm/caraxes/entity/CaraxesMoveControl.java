@@ -58,5 +58,9 @@ final class CaraxesMoveControl extends MoveControl {
 
         this.mob.setYRot(this.rotlerp(this.mob.getYRot(), targetYaw, turn));
         this.mob.setSpeed(full * frac);
+        // Mob.setSpeed also sets the forward input to the same small number, and ground acceleration is speed times
+        // input, so a dragon's walk ended up proportional to speed squared (a crawl). Full input: the speed alone sets
+        // the pace, about SPEED_TO_BLOCKS times the speed in blocks per tick.
+        this.mob.setZza(1.0F);
     }
 }
