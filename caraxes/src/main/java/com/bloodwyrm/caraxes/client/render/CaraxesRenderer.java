@@ -76,16 +76,25 @@ public class CaraxesRenderer extends EntityRenderer<CaraxesEntity> {
             pose.scale(2.0F, 2.0F, 2.0F);
             VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(this.getTextureLocation(entity)));
             int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0.0F);
-            BedrockModelRenderer.render(model, pose, consumer, packedLight, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+            // a dragon that shines in the sun (Sunfyre) is lit by its own light by day, its shine added on top
+            float shine = this.profile.sunShine > 0.0F ? SunShine.level(entity, partialTick, packedLight) : 0.0F;
+            int light = SunShine.light(packedLight, shine);
+            float age = (float)entity.tickCount + partialTick;
+            BedrockModelRenderer.render(model, pose, consumer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+            if (shine > 0.0F) {
+                SunShine.renderBody(model, pose, buffers, overlay, shine, this.profile.sunShine, age);
+            }
             if (this.profile.glowTexture != null) {
                 // emissive pass (additive, full-bright): only the bones that carry glowing texels
                 VertexConsumer glow = buffers.getBuffer(RenderType.eyes(this.profile.glowTexture));
                 BedrockModelRenderer.render(model, pose, glow, 15728880, overlay, 1.0F, 1.0F, 1.0F, 1.0F, this.profile.glowBones);
             }
             MouthLocator.update(entity, model, partialTick);
-            WingMembrane.render(
-                model, pose, buffers, packedLight, overlay, (float)entity.tickCount + partialTick, entity.isFlying() || entity.isPreparingTakeoff()
-            );
+            WingMembrane.render(model, pose, buffers, light, overlay, age, entity.isFlying() || entity.isPreparingTakeoff());
+            if (shine > 0.0F) {
+                SunShine.renderWings(model, pose, buffers, overlay, shine, this.profile.sunShine, age);
+                SunShine.glints(entity, model, partialTick, shine);
+            }
             pose.popPose();
             super.render(entity, entityYaw, partialTick, pose, buffers, packedLight);
         }

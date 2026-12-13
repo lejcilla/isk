@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Sunfyre's head: the original model and skin, with a smooth, slim head of half-size blocks, a crown of curved
-horns, needle teeth, a pink crest, blinking blue eyes and a slimmer neck.
+"""Sunfyre's head and colours: the original model, recoloured after the fan art (sunfyre_colours.py), with a
+smooth, slim head of half-size blocks, a crown of curved horns, needle teeth, a pink crest, blinking blue eyes
+and a slimmer neck.
 
-usage: sunfyre_head.py <original.geo.json> <original.png> <out_dir>
+usage: sunfyre_head.py <original.geo.json> <original.png> <original_wing_membrane.png> <out_dir>
 
-Everything else stays exactly as in the original. Only the head and neck change, in the same Minecraft style as
-the rest of the dragon: plain boxes and pixel textures, colours from the original texture.
+Everything else keeps the original's shape. Only the head and neck change, in the same Minecraft style as the rest
+of the dragon: plain boxes and pixel textures.
 
 - Shape (after the fan art's sleek, fishy head): the original's two wide boxes go. The new head is a sculpt of
   half-size blocks (voxels half a unit across), so its curves are smooth while it stays blocky: rounded
@@ -38,6 +39,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cannibal'))
 import cannibal_build as cb  # noqa: E402  (box and texel helpers)
+import sunfyre_colours as sc  # noqa: E402  (the fan art's colours)
 
 gr = cb.gr
 cb.RES = 1
@@ -110,14 +112,14 @@ NECK_FINS = [('Neck2', 1, 0, 'top'), ('Neck', 2, 1, 'top'), ('Neck4', 0, 1, 'bot
 # main horn sweeps back, rises, and curves its tip in toward the other's; a smaller crescent stands outside it;
 # two spikes fan back from the cheek.
 HORNS = [
-    dict(root=(2.2, 39.0, -72.5), length=12.5, n=10, w=(1.5, 0.4), h=(1.7, 0.45),
+    dict(root=(2.2, 39.0, -72.5), length=14.5, n=11, w=(2.1, 0.55), h=(2.3, 0.6),
          dirs=[(0.45, 0.6, 0.85), (0.32, 0.85, 0.6), (0.15, 1.0, 0.35), (0.0, 1.0, 0.12), (-0.2, 1.0, -0.05),
                (-0.42, 0.9, -0.15)]),
-    dict(root=(3.0, 37.8, -72.0), length=6.5, n=6, w=(1.1, 0.4), h=(1.25, 0.45),
+    dict(root=(3.0, 37.8, -72.0), length=7.8, n=7, w=(1.5, 0.5), h=(1.7, 0.55),
          dirs=[(0.7, 0.35, 0.7), (0.5, 0.7, 0.55), (0.25, 1.0, 0.3), (0.0, 1.0, 0.0)]),
-    dict(root=(3.0, 36.2, -71.0), length=4.0, n=3, w=(0.85, 0.4), h=(0.85, 0.4),
+    dict(root=(3.0, 36.2, -71.0), length=4.6, n=4, w=(1.1, 0.45), h=(1.1, 0.45),
          dirs=[(0.55, 0.0, 0.85), (0.5, 0.3, 0.8)]),
-    dict(root=(3.0, 35.1, -71.0), length=3.2, n=3, w=(0.85, 0.4), h=(0.85, 0.4),
+    dict(root=(3.0, 35.1, -71.0), length=3.8, n=3, w=(1.05, 0.45), h=(1.05, 0.45),
          dirs=[(0.5, -0.3, 0.85), (0.45, -0.1, 0.9)]),
 ]
 OVERLAP = 0.3       # each segment starts this far back inside the one before (no gaps at the bends)
@@ -166,12 +168,11 @@ CREST_RHO = 2               # the webbing's texture pixels per model unit (twice
 EYE_IRIS = (74, 150, 228)
 EYE_PUPIL = (22, 30, 52)
 TOOTH_RAMP = [(0.0, (206, 192, 152)), (0.45, (234, 228, 204)), (1.0, (252, 250, 242))]
-CREAM = np.array((238, 228, 190.0))
-# the crest, from the original fin's own colours
-SPINE_RAMP = [(0.0, (185, 128, 80)), (0.35, (194, 151, 98)), (0.75, (204, 170, 103)), (1.0, (232, 206, 146))]
-WEB_RAMP = [(0.0, (216, 166, 114)), (0.22, (220, 149, 121)), (0.5, (225, 135, 130)), (0.78, (220, 124, 133)),
-            (1.0, (209, 93, 106))]
-WEB_RAY = np.array((209, 93, 106.0))
+# the crest: gold spines, the webbing peach gold at its root and rose pink above (sunfyre_colours)
+SPINE_RAMP = sc.SPINE
+WEB_RAMP = [(0.0, (240, 184, 114)), (0.22, (238, 162, 128)), (0.5, (232, 144, 130)), (0.78, (228, 134, 128)),
+            (1.0, (220, 120, 118))]
+WEB_RAY = np.array((212, 112, 112.0))
 
 
 FACE_AXES = {'north': (0, 1), 'south': (0, 1), 'east': (2, 1), 'west': (2, 1), 'up': (0, 2), 'down': (0, 2)}
@@ -384,15 +385,6 @@ def free_areas(used, cell=16):
             merged.append(r)
     merged.sort(key=lambda r: -(r[2] - r[0]) * (r[3] - r[1]))
     return [tuple(r) for r in merged]
-
-
-def horn_palette(img):
-    """The original horns' pale pixels (the beige of the old horn boxes)."""
-    reg = img[675:712, 565:655].reshape(-1, 4).astype(float)
-    reg = reg[reg[:, 3] > 0][:, :3]
-    r, g, b = reg.T
-    keep = (abs(r - g) < 30) & (b > 90) & (b < g) & (r < 245)
-    return reg[keep]
 
 
 # ======================================================================== the head's voxels
@@ -794,7 +786,7 @@ def crest_base(z):
 
 # ======================================================================== painting
 
-def paint_box(img, c, rng, pal, skin):
+def paint_box(img, c, rng, skin):
     p = c['_paint']
     for X, Y, pos, n in cb.box_texels(c, 1024, 1):
         if p['kind'] == 'head':
@@ -802,12 +794,10 @@ def paint_box(img, c, rng, pal, skin):
         elif p['kind'] == 'eye':
             col = np.tile(np.array(p['col'], float), (len(X), 1))
         elif p['kind'] == 'horn':
-            # along the horn: darker, warmer at the root, paler cream at the tip, ringed
+            # along the horn: ivory, warmer at the root, paler at the tip, ringed
             a = np.clip((pos - p['p0']) @ np.array(p['d']) / p['L'], 0, 1)
             t = p['t0'] + (p['t1'] - p['t0']) * a
-            pick = pal[rng.integers(0, len(pal), len(t))]
-            col = pick * (0.92 + 0.1 * t)[:, None]
-            col = col + (CREAM - col) * (0.42 + 0.45 * t)[:, None]
+            col = cb.ramp(sc.IVORY, 0.2 + 0.75 * t) * (1 + rng.normal(0, 0.025, len(t)))[:, None]
             ring = ((t * p['total']) % HORN_RING) < 1.0 / HORN_RHO
             col[ring] *= 0.88
         elif p['kind'] == 'spine':
@@ -828,13 +818,16 @@ def paint_box(img, c, rng, pal, skin):
 
 
 def main():
-    src_geo, src_png, out = sys.argv[1:4]
+    src_geo, src_png, src_mem, out = sys.argv[1:5]
     os.makedirs(out, exist_ok=True)
     g = json.load(open(src_geo))
     geo = g['minecraft:geometry'][0]
     by = {b['name']: b for b in geo['bones']}
     img = np.asarray(Image.open(src_png).convert('RGBA')).copy()
-    pal = horn_palette(img)
+    # the fan art's colours first, so the new head's skin (sampled from the old head) is in them too
+    n = sc.recolour(img, geo)
+    mem = np.asarray(Image.open(src_mem).convert('RGBA')).copy()
+    sc.recolour_membrane(mem)
     skin = OldSkin(img, by['drogon2']['cubes'], by['jaw']['cubes'])
 
     # free texture space: before the old cubes go (their pixels stay, unused)
@@ -862,7 +855,7 @@ def main():
     cb.assign_face_uvs(new, Packer(rects))
     rng = np.random.default_rng(7)
     for c in new:
-        paint_box(img, c, rng, pal, skin)
+        paint_box(img, c, rng, skin)
 
     for c in new:
         bone = c.pop('_bone')
@@ -870,7 +863,11 @@ def main():
         by[bone]['cubes'].append(c)
 
     json.dump(g, open(os.path.join(out, 'sunfyre.geo.json'), 'w'), indent=1)
+    # see-through pixels black: the game adds the skin on top of itself in the sun (its shine), and would add theirs
+    img[img[..., 3] == 0] = 0
     Image.fromarray(img).save(os.path.join(out, 'sunfyre.png'))
+    Image.fromarray(mem).save(os.path.join(out, 'sunfyre_wing_membrane.png'))
+    print(f"recoloured {n['gold']} gold, {n['belly']} belly and {n['pink']} pink texels")
     print(f'removed {sum(len(v) for v in DROP.values())} old cubes, added {n_head} head boxes and '
           f'{len(new) - n_head} eye, horn, tooth and crest boxes')
 

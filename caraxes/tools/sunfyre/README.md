@@ -1,8 +1,19 @@
 # Sunfyre (caraxes:sunfyre)
 
-`sunfyre_head.py` changes only Sunfyre's head and neck. The rest of the model and the whole skin stay exactly
-as in the original (`original/`). The new pieces are plain boxes with pixel textures, painted with colours from
-the original texture, in the same Minecraft style as the rest of the dragon.
+`sunfyre_head.py` changes Sunfyre's head and neck, and his colours. The rest of the model stays exactly as in
+the original (`original/`). The new pieces are plain boxes with pixel textures, in the same Minecraft style as the
+rest of the dragon.
+
+- **Colours** (after the fan art; `sunfyre_colours.py`): only the colours change. Every pixel keeps its place and
+  its share of the original's light and dark, only much calmer (`CALM`): the original mixed tan, brown, olive and
+  grey from pixel to pixel and streaked the wings pink and yellow.
+  - The hide is one honey gold (`GOLD`), and pale cream gold underneath (`BELLY`: every face turned down).
+  - The fins, the crest's webbing and the mouth are one rose pink (`PINK`).
+  - The horns are golden ivory (`IVORY`), and the crest's spines gold (`SPINE`).
+  - The wings blend smoothly from peach gold along the arm and the body to rose pink toward the trailing edge
+    (`WING_GOLD`, `WING_PINK`), following where the original was mostly gold or mostly pink, without its streaks.
+  - The eyes, the teeth and the tongue keep their colours.
+  - See-through pixels are made black, since the game adds the skin on top of itself in the sun (below).
 
 - **Shape** (after the fan art's sleek, fishy head): the original skull, snout and jaw boxes go (`drogon2`
   21-22, `jaw` 0 and 3).
@@ -52,12 +63,25 @@ the original texture, in the same Minecraft style as the rest of the dragon.
   - The colours are the original fin's own. The webbing has two texture pixels per unit, for its scallops.
   - All of it is on `Neck4`, so it bends with the neck.
 
+## Shining in the sun
+
+The mod's `SunShine` (client, `src/main/java/.../client/render/SunShine.java`) makes Sunfyre shine by day. His
+profile sets `sunShine(0.28F)` in `DragonProfile`. Under an open sky in daylight:
+
+- he is drawn as if lit by his own light (full-bright);
+- 28% of his own colours are added on top, unshaded, so even his sides turned from the light glow;
+- now and then a wave of brighter light runs down him from the nose to the tail;
+- golden glints spark off his hide.
+
+It fades with dusk, rain and storms. At night, under a roof, and in the Nether and the End he looks as any other
+dragon does.
+
 ## Rebuild
 
 From this folder:
 
 ```bash
-python3 sunfyre_head.py original/sunfyre.geo.json original/sunfyre.png out
+python3 sunfyre_head.py original/sunfyre.geo.json original/sunfyre.png original/sunfyre_wing_membrane.png out
 ```
 
 Then copy the output into the mod's resources:
@@ -67,10 +91,11 @@ cp out/sunfyre.geo.json ../../src/main/resources/assets/caraxes/geo/
 ```
 
 ```bash
-cp out/sunfyre.png ../../src/main/resources/assets/caraxes/textures/entity/
+cp out/sunfyre.png out/sunfyre_wing_membrane.png ../../src/main/resources/assets/caraxes/textures/entity/
 ```
 
 ## Preview
 
 `../cannibal/preview.py` renders the rest pose. For the game's own poses, dump one with
-`../preview/PoseDump.java` (`-Djaw=-38` opens the mouth) and render it with `../preview/render.py`.
+`../preview/PoseDump.java` (`-Djaw=-38` opens the mouth) and render it with `../preview/render.py`
+(`SHINE=0.28` before it shows him shining in the sun).

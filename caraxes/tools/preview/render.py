@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Rasterise a PoseDump JSON with the dragon's textures (software renderer, no GPU).
 
-usage: render.py <dump.json> <body.png> <membrane.png> <out.png> [yaw pitch dist tx ty tz] [WxH] [bg]
+usage: [SHINE=k] render.py <dump.json> <body.png> <membrane.png> <out.png> [yaw pitch dist tx ty tz] [WxH] [bg]
+
+SHINE=k adds k times the skin on top, unshaded, as the game does for a dragon shining in the sun.
 """
 import json
 import math
+import os
 import sys
 
 import numpy as np
@@ -49,6 +52,8 @@ def main():
         img[:] = np.array([0.35, 0.36, 0.38])
     zb = np.full((H, W), np.inf, np.float32)
     light = np.array([0.35, 0.85, 0.4]); light /= np.linalg.norm(light)
+    # SHINE=k: the game's sun shine (SunShine): k times the skin added on top, unshaded
+    shine = float(os.environ.get('SHINE', '0'))
     for qi in range(len(quads)):
         if np.any(cz_[qi] < 0.1):
             continue
@@ -69,7 +74,7 @@ def main():
             if np.dot(n, view) < 0:
                 n = -n
             shade = 0.45 + 0.55 * max(0.0, np.dot(n, light))
-        shade *= SH[qi, 0]
+        shade = (shade + shine) * SH[qi, 0]
         for tri in ((0, 1, 2), (0, 2, 3)):
             px = sx[qi, list(tri)]; py = syy[qi, list(tri)]; pz = cz_[qi, list(tri)]
             x0, x1 = int(max(0, math.floor(px.min()))), int(min(W - 1, math.ceil(px.max())))

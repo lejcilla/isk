@@ -81,7 +81,15 @@ public final class WingMembrane {
     public static void emit(BedrockModel model, PoseStack pose, VertexConsumer vc, int light, int overlay, float ageInTicks, boolean flying) {
         for (WingMembrane.Wing w : wings(model)) {
             w.update(false, ageInTicks, flying);
-            w.emit(pose, vc, light, overlay);
+            w.emit(pose, vc, light, overlay, 1.0F);
+        }
+    }
+
+    /** Draws the membranes again as they were last shaped (by {@link #render} or {@link #emit}), their colour times
+     * {@code tint}: for a pass over them, such as a glow. */
+    public static void emitAgain(BedrockModel model, PoseStack pose, VertexConsumer vc, int light, int overlay, float tint) {
+        for (WingMembrane.Wing w : wings(model)) {
+            w.emit(pose, vc, light, overlay, tint);
         }
     }
 
@@ -966,7 +974,7 @@ public final class WingMembrane {
             }
         }
 
-        void emit(PoseStack pose, VertexConsumer vc, int light, int overlay) {
+        void emit(PoseStack pose, VertexConsumer vc, int light, int overlay, float tint) {
             Matrix4f m = pose.last().pose();
             Matrix3f nm = pose.last().normal();
             if (this.wx == null || this.wx.length != this.count) {
@@ -1017,8 +1025,8 @@ public final class WingMembrane {
                                 top[3] = a;
                             }
 
-                            float tr = WingMembrane.DEBUG_COLORS ? 0.1F * (float)(k + 1) : WingMembrane.TOP_R;
-                            float br = WingMembrane.DEBUG_COLORS ? 0.1F * (float)(k + 1) + 0.05F : WingMembrane.BOTTOM_R;
+                            float tr = (WingMembrane.DEBUG_COLORS ? 0.1F * (float)(k + 1) : WingMembrane.TOP_R) * tint;
+                            float br = (WingMembrane.DEBUG_COLORS ? 0.1F * (float)(k + 1) + 0.05F : WingMembrane.BOTTOM_R) * tint;
 
                             for (int i : top) {
                                 vc.vertex(
@@ -1026,8 +1034,8 @@ public final class WingMembrane {
                                     this.wy[i],
                                     this.wz[i],
                                     tr,
-                                    WingMembrane.TOP_G,
-                                    WingMembrane.TOP_B,
+                                    WingMembrane.TOP_G * tint,
+                                    WingMembrane.TOP_B * tint,
                                     1.0F,
                                     this.tu[i],
                                     this.tv[i],
@@ -1046,8 +1054,8 @@ public final class WingMembrane {
                                     this.wy[i],
                                     this.wz[i],
                                     br,
-                                    WingMembrane.BOTTOM_G,
-                                    WingMembrane.BOTTOM_B,
+                                    WingMembrane.BOTTOM_G * tint,
+                                    WingMembrane.BOTTOM_B * tint,
                                     1.0F,
                                     this.tu[i],
                                     this.tv[i],
