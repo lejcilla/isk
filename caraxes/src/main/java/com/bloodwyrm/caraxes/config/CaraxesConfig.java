@@ -19,6 +19,9 @@ public final class CaraxesConfig {
     private static final DoubleValue FIRE_DAMAGE;
     private static final DoubleValue FIRE_BURN_AMOUNT;
     private static final BooleanValue FIRE_BURNS_BLOCKS;
+    private static final BooleanValue AI_FIRE;
+    private static final BooleanValue AI_FIRE_BURNS_BLOCKS;
+    private static final BooleanValue AI_GRAB_PREY;
 
     public static double fireBurnAmount() {
         return get(FIRE_BURN_AMOUNT);
@@ -38,6 +41,25 @@ public final class CaraxesConfig {
 
     public static boolean fireBurnsBlocks() {
         return SPEC.isLoaded() ? (Boolean)FIRE_BURNS_BLOCKS.get() : (Boolean)FIRE_BURNS_BLOCKS.getDefault();
+    }
+
+    /** Whether dragons nobody rides may breathe fire in a fight. */
+    public static boolean aiFire() {
+        return bool(AI_FIRE);
+    }
+
+    /** Whether that fire may set blocks alight (also needs fireBurnsBlocks and mobGriefing). */
+    public static boolean aiFireBurnsBlocks() {
+        return bool(AI_FIRE_BURNS_BLOCKS);
+    }
+
+    /** Whether dragons may seize smaller creatures in their jaws, shake them and throw them. */
+    public static boolean aiGrabPrey() {
+        return bool(AI_GRAB_PREY);
+    }
+
+    private static boolean bool(BooleanValue value) {
+        return SPEC.isLoaded() ? (Boolean)value.get() : (Boolean)value.getDefault();
     }
 
     private CaraxesConfig() {
@@ -110,6 +132,12 @@ public final class CaraxesConfig {
             )
             .defineInRange("fireBurnAmount", 1.0, 0.0, 4.0);
         FIRE_BURNS_BLOCKS = b.comment("Whether the fire sets blocks on fire (also respects the mobGriefing gamerule).").define("fireBurnsBlocks", true);
+        b.pop();
+        b.comment("How dragons behave on their own (when nobody rides them).").push("behaviour");
+        AI_FIRE = b.comment("Whether dragons may breathe fire on their own in a fight.").define("aiFire", true);
+        AI_FIRE_BURNS_BLOCKS = b.comment("Whether fire a dragon breathes on its own sets blocks alight (also needs fireBurnsBlocks and mobGriefing).")
+            .define("aiFireBurnsBlocks", false);
+        AI_GRAB_PREY = b.comment("Whether dragons may seize smaller creatures in their jaws, shake them and throw them.").define("aiGrabPrey", true);
         b.pop();
         SPEC = b.build();
     }

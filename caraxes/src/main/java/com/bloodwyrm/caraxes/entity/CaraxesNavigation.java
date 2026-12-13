@@ -7,6 +7,7 @@ import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathFinder;
+import net.minecraft.world.phys.Vec3;
 
 final class CaraxesNavigation extends GroundPathNavigation {
     private final CaraxesEntity dragon;
@@ -33,5 +34,24 @@ final class CaraxesNavigation extends GroundPathNavigation {
         }
 
         return var6;
+    }
+
+    /**
+     * Counts a waypoint as passed once it is within reach of the body, not only when its centre is right over it, so a
+     * dragon several blocks wide does not keep turning back for nodes under its own belly.
+     */
+    @Override
+    protected void followThePath() {
+        if (this.path != null && !this.path.isDone() && this.path.getNextNodeIndex() < this.path.getNodeCount() - 1) {
+            Vec3 next = this.path.getNextEntityPos(this.mob);
+            double accept = Math.max(this.mob.getBbWidth() * 0.5, 1.5) + 0.75;
+            double dx = next.x - this.mob.getX();
+            double dz = next.z - this.mob.getZ();
+            if (dx * dx + dz * dz < accept * accept && Math.abs(next.y - this.mob.getY()) < 1.5) {
+                this.path.advance();
+            }
+        }
+
+        super.followThePath();
     }
 }

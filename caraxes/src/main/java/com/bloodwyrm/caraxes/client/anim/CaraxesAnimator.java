@@ -52,7 +52,29 @@ public final class CaraxesAnimator {
     public void animate(CaraxesEntity entity, BedrockModel model, float partialTicks) {
         CaraxesAnimator.State state = entity.clientAnimationState instanceof CaraxesAnimator.State s ? s : new CaraxesAnimator.State(entity.getId());
         entity.clientAnimationState = state;
+        behaviourCues(entity, state, partialTicks);
         this.animate(this.input.fill(entity, partialTicks), state, model);
+    }
+
+    /** Turns what the dragon's mind does (a stretch, a sniff) and how it feels into the idle-life gestures. */
+    private static void behaviourCues(CaraxesEntity entity, CaraxesAnimator.State st, float partialTicks) {
+        double now = (double)((float)entity.tickCount + partialTicks) / 20.0;
+        if (entity.clientEventTick != st.seenEventTick) {
+            st.seenEventTick = entity.clientEventTick;
+            if (entity.tickCount - entity.clientEventTick < 20) {
+                String b = entity.clientEvent == CaraxesEntity.EVENT_STRETCH ? "rouse" : entity.clientEvent == CaraxesEntity.EVENT_SNIFF ? "sniff" : "look";
+                st.requestBehaviour(b, now);
+            }
+        } else if (now >= st.nextMoodCue && !entity.isAsleep()) {
+            st.nextMoodCue = now + 3.0 + st.rng.nextFloat() * 4.0;
+            switch (entity.getMood()) {
+                case IRRITATED, ANGRY -> st.requestBehaviour("tail", now);
+                case CURIOUS -> st.requestBehaviour("sniff", now);
+                case ALERT, FRIGHTENED, DEFENSIVE -> st.requestBehaviour("look", now);
+                default -> {
+                }
+            }
+        }
     }
 
     public Map<String, BedrockAnimation> animations() {
@@ -175,6 +197,7 @@ public final class CaraxesAnimator {
         }
 
         FireBreathPose.apply(model, in, st, now, dt);
+        BitePose.apply(model, in, st, now, dt);
         LandingRig.applyTouchdown(model, st.landing);
         applyLegMembranes(model, st, air, now);
         if (!airborne && st.tired > 0.01F) {
@@ -772,6 +795,11 @@ public final class CaraxesAnimator {
 
     public static final class State {
         public float fireW;
+        int seenEventTick = -1000;
+        double nextMoodCue;
+        float biteW;
+        int biteAction;
+        float biteAge;
         public boolean fireActive;
         public double fireStart = -1.0;
         public double fireEnd = -1.0;

@@ -72,7 +72,7 @@ public final class FireBreath {
 
     public static void tick(CaraxesEntity d) {
         Level level = d.level();
-        if (!level.isClientSide && d.isBreathingFire() && (d.getControllingPassenger() == null || !d.isAlive())) {
+        if (!level.isClientSide && d.isBreathingFire() && (d.getControllingPassenger() == null && d.aiFireTicks <= 0 || !d.isAlive())) {
             d.setBreathingFire(false);
         }
 
@@ -130,7 +130,10 @@ public final class FireBreath {
                 level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.IN_FIRE), d, (Entity)(rider != null ? rider : d)
             );
 
-            for (Entity e : level.getEntities(d, box, ex -> ex instanceof LivingEntity && ex.isAlive() && ex != rider && !d.hasPassenger(ex))) {
+            // a dragon breathing on its own spares its owner and companions
+            for (Entity e : level.getEntities(
+                d, box, ex -> ex instanceof LivingEntity && ex.isAlive() && ex != rider && !d.hasPassenger(ex) && (rider != null || !d.mind().spares(ex))
+            )) {
                 Vec3 c = e.getBoundingBox().getCenter();
                 Vec3 to = c.subtract(mouth);
                 double along = to.dot(dir);
@@ -146,7 +149,7 @@ public final class FireBreath {
                 }
             }
 
-            if (CaraxesConfig.fireBurnsBlocks() && ForgeEventFactory.getMobGriefingEvent(level, d)) {
+            if (CaraxesConfig.fireBurnsBlocks() && (rider != null || CaraxesConfig.aiFireBurnsBlocks()) && ForgeEventFactory.getMobGriefingEvent(level, d)) {
                 double amount = CaraxesConfig.fireBurnAmount();
                 int rays = (int)Math.round(14.0 * amount * st.rays());
 

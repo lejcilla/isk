@@ -62,5 +62,21 @@
   "entity.caraxes.balerion": "Balerion",
   "item.caraxes.balerion_spawn_egg": "Balerion Spawn Egg",
   "entity.caraxes.meraxes": "Meraxes",
-  "item.caraxes.meraxes_spawn_egg": "Meraxes Spawn Egg"
+  "item.caraxes.meraxes_spawn_egg": "Meraxes Spawn Egg",
+  "message.caraxes.command": "%s: %s",
+  "message.caraxes.refuses": "%s snorts and ignores you",
+  "message.caraxes.info.traits": "%s - %s",
+  "message.caraxes.info.tame": "Mood: %s | Command: %s | Bond: %s%%",
+  "message.caraxes.info.wild": "Mood: %s | Wild (knows you: %s%%)",
+  "command.caraxes.free_roam": "Free roam",
+  "command.caraxes.follow": "Follow",
+  "command.caraxes.stay": "Stay",
+  "mood.caraxes.relaxed": "Relaxed",
+  "mood.caraxes.alert": "Alert",
+  "mood.caraxes.irritated": "Irritated",
+  "mood.caraxes.angry": "Angry",
+  "mood.caraxes.frightened": "Frightened",
+  "mood.caraxes.curious": "Curious",
+  "mood.caraxes.defensive": "Defensive",
+  "mood.caraxes.exhausted": "Exhausted"
 }

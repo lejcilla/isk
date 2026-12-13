@@ -3,6 +3,7 @@ package com.bloodwyrm.caraxes;
 import com.bloodwyrm.caraxes.config.CaraxesConfig;
 import com.bloodwyrm.caraxes.dev.DevTests;
 import com.bloodwyrm.caraxes.entity.CaraxesEntity;
+import com.bloodwyrm.caraxes.entity.ai.DragonReactions;
 import com.bloodwyrm.caraxes.network.CaraxesNetwork;
 import com.bloodwyrm.caraxes.registry.ModEntities;
 import com.bloodwyrm.caraxes.registry.ModItems;
@@ -33,6 +34,7 @@ public final class CaraxesMod {
         modBus.addListener(this::onCreativeTabs);
         CaraxesNetwork.register();
         ModLoadingContext.get().registerConfig(Type.COMMON, CaraxesConfig.SPEC);
+        DragonReactions.init();
         DevTests.init();
     }
 

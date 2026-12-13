@@ -1,5 +1,7 @@
 package com.bloodwyrm.caraxes.entity;
 
+import com.bloodwyrm.caraxes.entity.ai.Activity;
+import com.bloodwyrm.caraxes.entity.ai.Personality;
 import java.util.EnumSet;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -7,14 +9,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.Goal.Flag;
+import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.ai.util.LandRandomPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap.Types;
 import net.minecraft.world.phys.Vec3;
 
+/**
+ * Roams when the mind chose to: walks to a spot nearby, further for a dragon with wanderlust, closer to home for a
+ * homebody or a tamed one. Only wild dragons with a taste for exploring sometimes fly off somewhere far.
+ */
 final class DragonWanderGoal extends Goal {
-    private static final double WALK_SPEED = 1.1;
-    private static final float FLIGHT_CHANCE = 0.12F;
+    private static final double WALK_SPEED = 1.0;
     private final CaraxesEntity dragon;
     private Vec3 target;
     private Vec3 lastPos;
@@ -28,35 +32,54 @@ final class DragonWanderGoal extends Goal {
     }
 
     private boolean free() {
-        return !this.dragon.isVehicle()
+        return !this.dragon.isRidden()
             && !this.dragon.debugNoWander
             && !this.dragon.isAsleep()
-            && !this.dragon.isFlying()
-            && !this.dragon.isPreparingTakeoff()
-            && this.dragon.onGround()
-            && this.dragon.getTarget() == null;
+            && this.dragon.getTarget() == null
+            && this.dragon.mind().activity() == Activity.WANDER;
     }
 
     public boolean canUse() {
-        if (this.free() && this.dragon.getRandom().nextInt(reducedTickDelay(90)) == 0) {
-            if (!this.dragon.isTame() && this.dragon.wantsToFly() && this.dragon.getRandom().nextFloat() < 0.12F) {
-                Vec3 far = this.farLandingSpot(40, 90);
-                if (far != null) {
-                    this.dragon.startAiFlight(far);
-                    return false;
-                }
-            }
-
-            Vec3 pos = LandRandomPos.getPos(this.dragon, 28, 8);
-            if (pos != null && this.dragon.goTo(pos, 1.1, true) && !this.dragon.isPreparingTakeoff()) {
-                this.target = pos;
-                return true;
-            } else {
-                return false;
-            }
-        } else {
+        if (!this.free() || this.dragon.isFlying() || this.dragon.isPreparingTakeoff() || !this.dragon.onGround()
+            || this.dragon.getRandom().nextInt(reducedTickDelay(15)) != 0) {
             return false;
         }
+
+        Personality p = this.dragon.mind().personality();
+        if (!this.dragon.isTame() && this.dragon.wantsToFly() && !this.dragon.landedRecently() && p.wanderlust() > 0.5F
+            && this.dragon.getRandom().nextFloat() < 0.18F * p.wanderlust()) {
+            // an explorer sets off for somewhere far away
+            Vec3 far = this.farLandingSpot(40, 90);
+            if (far != null) {
+                this.dragon.startAiFlight(far);
+                if (this.dragon.isPreparingTakeoff()) {
+                    this.target = far;
+                    return true;
+                }
+            }
+        }
+
+        Vec3 pos = this.pickSpot(p);
+        if (pos != null && this.dragon.travelTo(pos, WALK_SPEED, CaraxesEntity.Urgency.CASUAL)) {
+            this.target = pos;
+            return true;
+        }
+
+        this.dragon.mind().finish(Activity.WANDER);
+        return false;
+    }
+
+    @Nullable
+    private Vec3 pickSpot(Personality p) {
+        int range = 14 + (int)(30.0F * p.wanderlust());
+        Vec3 home = Vec3.atBottomCenterOf(this.dragon.mind().home());
+        double leash = this.dragon.isTame() ? 32.0 + 32.0 * p.wanderlust() : 40.0 + 120.0 * p.wanderlust();
+        if (this.dragon.position().distanceTo(home) > leash) {
+            // strayed far enough: heads back towards familiar ground
+            return DefaultRandomPos.getPosTowards(this.dragon, range, 7, home, Math.PI / 2.0);
+        }
+
+        return LandRandomPos.getPos(this.dragon, range, 8);
     }
 
     public void start() {
@@ -67,22 +90,23 @@ final class DragonWanderGoal extends Goal {
     }
 
     public boolean canContinueToUse() {
-        return this.target != null && this.free() && !this.dragon.getNavigation().isDone() && this.ticks < 1200;
+        return this.target != null && this.free() && this.dragon.isTravelling() && this.ticks < 1600;
     }
 
     public void tick() {
         this.ticks++;
+        if (this.dragon.isFlying() || this.dragon.isPreparingTakeoff()) {
+            return;
+        }
+
         if (++this.checkTimer >= 20) {
             this.checkTimer = 0;
             double moved = this.dragon.position().distanceTo(this.lastPos);
             this.lastPos = this.dragon.position();
             this.noProgress = moved < 1.0 && !this.dragon.isClimbing() ? this.noProgress + 20 : 0;
-            if (this.noProgress >= 60) {
-                if (this.target.distanceTo(this.dragon.position()) > 8.0 && this.dragon.canTakeOff()) {
-                    this.dragon.startAiFlight(this.target);
-                }
-
-                this.dragon.getNavigation().stop();
+            if (this.noProgress >= 80) {
+                // cannot get there: gives up on that spot rather than taking off for it
+                this.dragon.stopTravel();
                 this.target = null;
             }
         }
@@ -90,7 +114,13 @@ final class DragonWanderGoal extends Goal {
 
     public void stop() {
         this.target = null;
-        this.dragon.getNavigation().stop();
+        if (!this.dragon.isFlying()) {
+            this.dragon.stopTravel();
+        }
+
+        if (this.dragon.mind().activity() == Activity.WANDER && !this.dragon.isFlying()) {
+            this.dragon.mind().finish(Activity.WANDER);
+        }
     }
 
     @Nullable
@@ -100,16 +130,10 @@ final class DragonWanderGoal extends Goal {
             double dist = (double)min + this.dragon.getRandom().nextDouble() * (double)(max - min);
             int x = Mth.floor(this.dragon.getX() + Math.cos(angle) * dist);
             int z = Mth.floor(this.dragon.getZ() + Math.sin(angle) * dist);
-            BlockPos column = new BlockPos(x, this.dragon.getBlockY(), z);
-            Level y = this.dragon.level();
-            if (y instanceof ServerLevel) {
-                ServerLevel server = (ServerLevel)y;
-                if (server.isPositionEntityTicking(column)) {
-                    int yx = this.dragon.level().getHeight(Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                    BlockPos ground = new BlockPos(x, yx - 1, z);
-                    if (this.dragon.level().getFluidState(ground).isEmpty() && this.dragon.level().getFluidState(ground.above()).isEmpty()) {
-                        return new Vec3((double)x + 0.5, (double)yx, (double)z + 0.5);
-                    }
+            if (this.dragon.level() instanceof ServerLevel server && server.isPositionEntityTicking(new BlockPos(x, this.dragon.getBlockY(), z))) {
+                Vec3 spot = this.dragon.findLandingSpot(new Vec3(x + 0.5, this.dragon.getY(), z + 0.5), 12);
+                if (spot != null) {
+                    return spot;
                 }
             }
         }

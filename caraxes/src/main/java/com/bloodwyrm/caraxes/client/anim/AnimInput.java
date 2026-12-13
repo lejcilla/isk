@@ -36,6 +36,9 @@ public final class AnimInput {
     public int fireTicks;
     public float aimPitch;
     public float aimYaw;
+    /** The head/jaw action (see DragonAction) and how long ago it started, in seconds. */
+    public int action;
+    public float actionAge;
 
     public AnimInput fill(CaraxesEntity e, float partialTicks) {
         this.entityId = e.getId();
@@ -67,10 +70,17 @@ public final class AnimInput {
         if (rider != null) {
             this.aimPitch = rider.getViewXRot(partialTicks) - e.getFlightPitch(partialTicks);
             this.aimYaw = Mth.wrapDegrees(rider.getViewYRot(partialTicks) - Mth.rotLerp(partialTicks, e.yBodyRotO, e.yBodyRot));
+        } else if (e.fireTicks > 0) {
+            // breathing fire on its own: the flame follows where its head looks
+            this.aimPitch = e.getViewXRot(partialTicks) - e.getFlightPitch(partialTicks);
+            this.aimYaw = Mth.wrapDegrees(e.getViewYRot(partialTicks) - Mth.rotLerp(partialTicks, e.yBodyRotO, e.yBodyRot));
         } else {
             this.aimPitch = 0.0F;
             this.aimYaw = 0.0F;
         }
+
+        this.action = e.getAction().ordinal();
+        this.actionAge = Math.max(0.0F, (e.tickCount - e.clientActionTick + partialTicks) / 20.0F);
 
         this.groundDistance = this.onGround ? 0.0F : scanGround(e.level(), e.getX(), e.getY(), e.getZ());
         return this;

@@ -81,8 +81,16 @@ public final class DevTests {
         );
     }
 
+    private static int scenarios;
+
     private static int start(CommandSourceStack src, String course, int h, String mode) {
         ServerLevel level = src.getLevel();
+        if (course.startsWith("ai_")) {
+            // behaviour scenarios: ai_<name>:0:ai
+            AiScenarios.start(level, RUNS.size() + scenarios++, course.substring(3));
+            return 1;
+        }
+
         BlockPos spawn = level.getSharedSpawnPos();
         int ox = spawn.getX() + 400 * (RUNS.size() + 1);
         int oz = spawn.getZ();
@@ -164,7 +172,7 @@ public final class DevTests {
         dragon.moveTo((double)ox + 0.5, (double)level.getHeight(Types.MOTION_BLOCKING, ox, oz), (double)oz + 0.5, 0.0F, 0.0F);
         dragon.setYBodyRot(0.0F);
         dragon.setYHeadRot(0.0F);
-        dragon.debugNoWander = !mode.equals("wander") && !mode.equals("goal");
+        dragon.debugNoWander = !mode.equals("wander");
         level.addFreshEntity(dragon);
         DevTests.Run r = new DevTests.Run();
         r.name = course + " h=" + h + " " + mode;
@@ -182,14 +190,14 @@ public final class DevTests {
 
     private static void onTick(ServerTickEvent event) {
         if (event.phase == Phase.END && server != null) {
-            long running = RUNS.stream().filter(rx -> !rx.done).count();
+            long running = RUNS.stream().filter(rx -> !rx.done).count() + AiScenarios.running();
             if (running < 4L && !QUEUE.isEmpty() && ++idle > 20) {
                 idle = 0;
                 String[] t = QUEUE.poll();
                 start(server.createCommandSourceStack(), t[0], Integer.parseInt(t[1]), t[2]);
             }
 
-            if (QUEUE.isEmpty() && running == 0L && !RUNS.isEmpty() && !System.getProperty("caraxes.devtests.run", "").isBlank()) {
+            if (QUEUE.isEmpty() && running == 0L && (!RUNS.isEmpty() || AiScenarios.any()) && !System.getProperty("caraxes.devtests.run", "").isBlank()) {
                 CaraxesMod.LOGGER.info("CXTEST ALL DONE");
                 server.halt(false);
                 server = null;
@@ -201,6 +209,8 @@ public final class DevTests {
                     tick(r);
                 }
             }
+
+            AiScenarios.tickAll();
         }
     }
 
@@ -217,7 +227,7 @@ public final class DevTests {
             } else if (r.mode.equals("ai") && r.ticks % 40 == 1) {
                 d.getNavigation().moveTo(r.goal.x, r.goal.y, r.goal.z, 1.1);
             } else if (r.mode.equals("goal") && r.ticks % 40 == 1 && !d.isFlying() && !d.isPreparingTakeoff() && d.getNavigation().isDone()) {
-                d.goTo(r.goal, 1.1, true);
+                d.travelTo(r.goal, 1.1, CaraxesEntity.Urgency.NORMAL);
             }
 
             if (d.getY() > r.prevY + 0.5) {

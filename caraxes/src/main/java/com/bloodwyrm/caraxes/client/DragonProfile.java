@@ -289,12 +289,14 @@ public final class DragonProfile {
             .flank(9.8F, 63.44F, -32.9F)
             .tail(new float[][]{{56.0F, 43.0F}, {56.0F, 121.0F}, {56.0F, 207.0F}, {56.0F, 234.5F}, {56.0F, 262.0F}}, 11.6F, 8.6F, 5.1F, 2.6F, 16.0F)
             .eyes(DragonProfile.Eyes.OPEN_CLOSED)
-            .tuckLegs();
+            // hind legs hang down in flight, as Meleys' do (same skeleton)
+            .flightLegs(HangingLegs.MELEYS);
     }
 
-    /** A Fire & Steel dragon on the shared Caraxes skeleton (0.19.0). */
+    /** A Fire & Steel dragon on the shared Caraxes skeleton (0.19.0); legs hang down in flight like Sunfyre's. */
     private static DragonProfile hotd(String name, float scale, float shadow) {
-        return new DragonProfile(name, name, name, name + "_wing_membrane").scale(scale, scale).shadow(shadow).eyes(DragonProfile.Eyes.LIDS).tuckLegs();
+        return new DragonProfile(name, name, name, name + "_wing_membrane").scale(scale, scale).shadow(shadow).eyes(DragonProfile.Eyes.LIDS)
+            .flightLegs(HangingLegs.SUNFYRE);
     }
 
     public static DragonProfile byName(String name) {
@@ -404,6 +406,7 @@ public final class DragonProfile {
     /** Legs hang down in flight (the dragon's own rig poses them) instead of tucking up. */
     private DragonProfile hangLegs() {
         this.tuckLegsInFlight = false;
+        this.flightLegs = null;
         return this;
     }
 
