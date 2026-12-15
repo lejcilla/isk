@@ -118,12 +118,12 @@ public final class WaterParticles {
             float spread = 1.0F - (float)Math.pow(1.0F - t, 2.2F);
             float radius = Mth.lerp(spread, this.startRadius, this.endRadius);
             float fadeIn = Mth.clamp(((float)this.age + partialTicks) / 3.0F, 0.0F, 1.0F);
-            float a = this.strength * fadeIn * (float)Math.pow(1.0F - t, 1.3F) / (1.0F + radius * 0.035F);
+            float a = this.strength * fadeIn * (1.0F - t) / (1.0F + radius * 0.012F);
             if (a < 0.01F) {
                 return;
             }
 
-            float width = Mth.clamp((0.28F + 0.09F * radius) * this.widthScale, 0.25F, 2.4F);
+            float width = Mth.clamp((0.35F + 0.08F * radius) * this.widthScale, 0.3F, 2.6F);
             Vec3 cam = camera.getPosition();
             float cx = (float)(Mth.lerp((double)partialTicks, this.xo, this.x) - cam.x());
             float cy = (float)(Mth.lerp((double)partialTicks, this.yo, this.y) - cam.y());
@@ -325,7 +325,7 @@ public final class WaterParticles {
             float t = Mth.clamp((float)this.age / (float)this.lifetime, 0.0F, 1.0F);
             this.quadSize = Mth.lerp(1.0F - (1.0F - t) * (1.0F - t), this.startSize, this.endSize);
             float fadeIn = Mth.clamp((float)this.age / 3.0F, 0.0F, 1.0F);
-            this.alpha = 0.6F * this.strength * fadeIn * (1.0F - t) * (1.0F - t);
+            this.alpha = 0.5F * this.strength * fadeIn * (1.0F - t) * (1.0F - t);
             // the spray settles a little once its push is spent
             this.yd -= 0.002;
         }

@@ -38,7 +38,7 @@ import net.minecraftforge.registries.ForgeRegistries;
  * The wind of a dragon's wings on water. A dragon flying low over a lake, river or sea stirs the surface under it:
  * rings of ripples spread out from under its body all the time, every downstroke of the wings slaps the water with a
  * gust (a wide ring, rings under both wings, a burst of spray blown outwards), and flying fast and low it leaves a
- * wake of rings, foam and spray. The lower it flies the stronger all of it; from about four body widths up the water
+ * wake of rings, foam and spray. The lower it flies the stronger all of it; from about a body length up the water
  * no longer feels it. Bigger dragons stir a wider patch from higher up.
  *
  * <p>Purely client side: it reads where the dragons are and spawns particles, nothing is sent to the server.
@@ -134,8 +134,9 @@ public final class DragonWaterFx {
     private static void tickDragon(ClientLevel level, Entity e, DragonWaterFx.Track tr, double phase, float flap, float down, double amount, RandomSource rnd) {
         float width = Mth.clamp(e.getBbWidth(), 1.0F, MAX_WIDTH);
         float scale = width / 4.2F;
-        double reach = (double)width * 2.6;
-        double maxH = 5.0 + (double)width * 2.6;
+        // the wings reach far beyond the hitbox: the stirred patch is about as wide as the spread wings
+        double reach = Math.min(45.0, (double)width * 5.5);
+        double maxH = Math.min(40.0, 8.0 + (double)width * 4.0);
         double surf = surfaceBelow(level, e.getX(), e.getY(), e.getZ(), (double)e.getBbHeight(), maxH);
         long beat = (long)Math.floor(phase - (double)down * 0.55);
         boolean newBeat = tr.lastBeat != Long.MIN_VALUE && beat > tr.lastBeat && beat <= tr.lastBeat + 3L;
@@ -179,21 +180,21 @@ public final class DragonWaterFx {
 
         // the steady downwash: small rings popping up all over the patch under the body
         float steady = 0.45F + 0.55F * beating;
-        int rings = count(rnd, ringAmount * (double)power * 0.6 * (double)steady);
-        double spread = reach * (0.12 + 0.3 * (1.0 - (double)near));
+        int rings = count(rnd, ringAmount * (double)power * 1.1 * (double)steady);
+        double spread = reach * (0.12 + 0.22 * (1.0 - (double)near));
 
         for (int i = 0; i < rings; i++) {
             double x = cx + rnd.nextGaussian() * spread;
             double z = cz + rnd.nextGaussian() * spread;
             ring(
-                level, x, z, surf, 0.3F + 0.5F * rnd.nextFloat(), (1.2F + 2.6F * rnd.nextFloat()) * (0.5F + 0.5F * power) * scale,
-                22 + rnd.nextInt(16), 0.35F + 0.45F * power
+                level, x, z, surf, 0.3F + 0.5F * rnd.nextFloat(), (2.5F + 5.0F * rnd.nextFloat()) * (0.5F + 0.5F * power) * scale,
+                26 + rnd.nextInt(18), 0.5F + 0.45F * power
             );
         }
 
         // spray blown off the water close under the dragon
         if (power > 0.3F) {
-            int puffs = count(rnd, amount * (double)(power - 0.3F) * 3.5 * (double)steady);
+            int puffs = count(rnd, amount * (double)(power - 0.3F) * 5.0 * (double)steady);
 
             for (int i = 0; i < puffs; i++) {
                 double ang = rnd.nextDouble() * Math.PI * 2.0;
@@ -201,7 +202,7 @@ public final class DragonWaterFx {
                 double out = (0.12 + 0.25 * (double)power) * (0.6 + 0.8 * rnd.nextDouble());
                 mist(
                     level, cx + Math.cos(ang) * dist, cz + Math.sin(ang) * dist, surf, Math.cos(ang) * out + vx * 0.3,
-                    0.01 + 0.04 * rnd.nextDouble(), Math.sin(ang) * out + vz * 0.3, (0.6F + 0.5F * rnd.nextFloat()) * scale, 25 + rnd.nextInt(20),
+                    0.01 + 0.04 * rnd.nextDouble(), Math.sin(ang) * out + vz * 0.3, (1.0F + 0.8F * rnd.nextFloat()) * scale, 25 + rnd.nextInt(20),
                     0.5F + 0.5F * power
                 );
             }
@@ -301,31 +302,34 @@ public final class DragonWaterFx {
         float reach = (float)p.reach;
         double ringAmount = Math.max(0.5, Math.min(amount, 1.5));
         // the wide ring the gust pushes out, with a second one close behind it
-        ring(level, p.x, p.z, p.y, 0.6F * scale, reach * (0.45F + 0.5F * s), 34 + Math.round(14.0F * s), 0.55F + 0.45F * s);
+        ring(level, p.x, p.z, p.y, 0.6F * scale, reach * (0.55F + 0.45F * s), 40 + Math.round(16.0F * s), 0.65F + 0.35F * s);
         if (rnd.nextDouble() < ringAmount) {
-            ring(level, p.x, p.z, p.y, 0.3F * scale, reach * (0.25F + 0.25F * s), 26 + rnd.nextInt(8), 0.4F + 0.4F * s);
+            ring(level, p.x, p.z, p.y, 0.3F * scale, reach * (0.3F + 0.25F * s), 30 + rnd.nextInt(8), 0.5F + 0.4F * s);
         }
 
-        // and a ring under each wing
+        // and rings under each wing, where the wind off the membranes hits
         double sideX = (double)Mth.cos(p.yaw);
         double sideZ = (double)Mth.sin(p.yaw);
 
         for (int side = -1; side <= 1; side += 2) {
-            double wx = p.x + sideX * (double)side * (double)reach * 0.42;
-            double wz = p.z + sideZ * (double)side * (double)reach * 0.42;
-            ring(level, wx, wz, p.y, 0.4F * scale, reach * (0.2F + 0.2F * s), 26 + rnd.nextInt(8), 0.45F + 0.4F * s);
+            for (int k = 0; k < 2; k++) {
+                double along = k == 0 ? 0.4 : 0.75;
+                double wx = p.x + sideX * (double)side * (double)reach * along + rnd.nextGaussian() * (double)scale;
+                double wz = p.z + sideZ * (double)side * (double)reach * along + rnd.nextGaussian() * (double)scale;
+                ring(level, wx, wz, p.y, 0.4F * scale, reach * (k == 0 ? 0.25F + 0.2F * s : 0.15F + 0.15F * s), 30 + rnd.nextInt(10), (0.55F + 0.4F * s) * (k == 0 ? 1.0F : 0.8F));
+            }
         }
 
         // spray blown outwards from under the body
-        int puffs = count(rnd, amount * 16.0 * (double)s);
+        int puffs = count(rnd, amount * 22.0 * (double)s);
 
         for (int i = 0; i < puffs; i++) {
             double ang = rnd.nextDouble() * Math.PI * 2.0;
             double dist = (double)reach * (0.05 + 0.25 * rnd.nextDouble());
-            double out = (0.18 + 0.4 * (double)s) * (0.7 + 0.6 * rnd.nextDouble());
+            double out = (0.25 + 0.5 * (double)s) * (0.7 + 0.6 * rnd.nextDouble());
             mist(
                 level, p.x + Math.cos(ang) * dist, p.z + Math.sin(ang) * dist, p.y, Math.cos(ang) * out, 0.02 + 0.05 * rnd.nextDouble(),
-                Math.sin(ang) * out, (0.7F + 0.6F * rnd.nextFloat()) * scale, 28 + rnd.nextInt(22), 0.45F + 0.5F * s
+                Math.sin(ang) * out, (1.1F + 0.9F * rnd.nextFloat()) * scale, 28 + rnd.nextInt(22), 0.45F + 0.5F * s
             );
         }
 
