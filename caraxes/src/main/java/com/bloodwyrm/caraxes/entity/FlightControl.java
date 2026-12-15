@@ -59,10 +59,13 @@ public final class FlightControl {
         float vigor = exhausted ? 0.0F : Mth.clamp(stamina / 0.25F, 0.0F, 1.0F);
         double strength = exhausted ? 0.6 : 0.8 + 0.2 * (double)vigor;
         boolean sprinting = boost && !exhausted;
-        double base = (sprinting ? Mth.lerp((double)vigor, cruise + (sprint - cruise) * 0.35, sprint) : cruise) * strength;
-        double climbCap = CaraxesConfig.climbSpeed() * speedScale * (sprinting ? 1.25 : 1.0) * strength;
         boolean up = ascend && !exhausted;
         boolean hasForward = forward > 0.01;
+        // holding Jump while flying forward: hard wingbeats, the fastest level flight (Sprint on top adds 20%)
+        boolean power = up && hasForward;
+        double top = power ? Math.max(sprint, CaraxesConfig.powerSpeed() * speedScale) * (sprinting ? 1.2 : 1.0) : sprint;
+        double base = (sprinting || power ? Mth.lerp((double)vigor, cruise + (top - cruise) * 0.35, top) : cruise) * strength;
+        double climbCap = CaraxesConfig.climbSpeed() * speedScale * (sprinting || power ? 1.25 : 1.0) * strength;
         float yawRad = yawDeg * (float) (Math.PI / 180.0);
         Vec3 left = new Vec3((double)Mth.cos(yawRad), 0.0, (double)Mth.sin(yawRad));
         Vec3 dir;
@@ -74,7 +77,8 @@ public final class FlightControl {
             }
 
             if (up) {
-                dir = dir.add(0.0, 0.8, 0.0);
+                // a gentle climb: speed goes into flying forward, look up to climb steeply
+                dir = dir.add(0.0, 0.25, 0.0);
             }
 
             if (descend) {

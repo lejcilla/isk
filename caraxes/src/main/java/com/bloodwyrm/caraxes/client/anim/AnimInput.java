@@ -34,6 +34,8 @@ public final class AnimInput {
     public boolean exhausted;
     public boolean asleep;
     public boolean takeoffPrep;
+    /** The rider holds Jump in flight: hard, continuous wingbeats unless it heads down. */
+    public boolean powerFlight;
     public int fireTicks;
     public float aimPitch;
     public float aimYaw;
@@ -66,6 +68,7 @@ public final class AnimInput {
         this.exhausted = e.isExhausted();
         this.asleep = e.isAsleep();
         this.takeoffPrep = e.isPreparingTakeoff();
+        this.powerFlight = e.isPowerFlying();
         this.fireTicks = e.fireTicks;
         LivingEntity rider = e.getControllingPassenger();
         if (e.fireTicks > 0 && e.clientFireDir != null) {

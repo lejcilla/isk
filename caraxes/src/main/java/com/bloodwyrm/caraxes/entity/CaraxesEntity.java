@@ -96,6 +96,8 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
     private static final EntityDataAccessor<Byte> COMMAND = SynchedEntityData.defineId(CaraxesEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> MOOD = SynchedEntityData.defineId(CaraxesEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> ACTION = SynchedEntityData.defineId(CaraxesEntity.class, EntityDataSerializers.BYTE);
+    /** The rider holds Jump in flight: it beats its wings hard and flies fast, gliding only when it heads down. */
+    private static final EntityDataAccessor<Boolean> POWER_FLIGHT = SynchedEntityData.defineId(CaraxesEntity.class, EntityDataSerializers.BOOLEAN);
     /** Entity events for the client: wings stretched after a rest, a sniff, an annoyed snort. */
     public static final byte EVENT_STRETCH = 60;
     public static final byte EVENT_SNIFF = 61;
@@ -246,6 +248,17 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
         this.entityData.define(COMMAND, (byte)0);
         this.entityData.define(MOOD, (byte)0);
         this.entityData.define(ACTION, (byte)0);
+        this.entityData.define(POWER_FLIGHT, false);
+    }
+
+    public boolean isPowerFlying() {
+        return this.entityData.get(POWER_FLIGHT);
+    }
+
+    public void setPowerFlight(boolean value) {
+        if (this.isPowerFlying() != value) {
+            this.entityData.set(POWER_FLIGHT, value);
+        }
     }
 
     @Override
@@ -385,6 +398,10 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
 
             if (this.aiFlightTarget != null && !this.isFlying() && !this.isPreparingTakeoff()) {
                 this.aiFlightTarget = null;
+            }
+
+            if (this.isPowerFlying() && (!this.isFlying() || !this.isRidden() || this.isExhausted())) {
+                this.setPowerFlight(false);
             }
 
             this.checkStuck();
@@ -1186,6 +1203,13 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
         this.gameEvent(net.minecraft.world.level.gameevent.GameEvent.ENTITY_ROAR);
     }
 
+    /** Its rider asks for a roar (a tap of the fire key): not while it breathes fire or is already roaring. */
+    public void riderRoar() {
+        if (!this.level().isClientSide && !this.isBreathingFire() && this.getAction() != DragonAction.ROAR) {
+            this.roar();
+        }
+    }
+
     /** A full roar, heard far away. */
     public void roar() {
         if (this.level().isClientSide) {
@@ -1570,6 +1594,13 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
         if (this.isControlledByLocalInstance() && this.level().isClientSide) {
             if (this.takeoffCooldown > 0) {
                 this.takeoffCooldown--;
+            }
+
+            // holding Jump in the air: hard wingbeats and a fast flight (told to the server so everyone sees it)
+            boolean power = this.isFlying() && RiderInput.ascend && !this.isExhausted();
+            if (power != this.isPowerFlying()) {
+                this.setPowerFlight(power);
+                CaraxesNetwork.sendPowerFlight(this, power);
             }
 
             if (this.isPreparingTakeoff()) {

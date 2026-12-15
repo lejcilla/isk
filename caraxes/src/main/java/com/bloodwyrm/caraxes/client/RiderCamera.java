@@ -32,6 +32,9 @@ public final class RiderCamera {
     private static boolean wasRiding;
     private static CameraType before;
     private static boolean wasFiring;
+    /** Ticks the fire key has been held: a short tap roars, holding it past this many ticks breathes fire. */
+    private static final int HOLD_FOR_FIRE = 5;
+    private static int fireHeld;
     private static final double FIRST_PERSON_LIFT_FLYING = 0.3;
     private static final double FIRST_PERSON_LIFT_GROUND = 1.1;
     private static double firstPersonLift = 1.1;
@@ -50,7 +53,26 @@ public final class RiderCamera {
             RiderInput.ascend = keys && mc.options.keyJump.isDown();
             RiderInput.descend = keys && CaraxesKeys.DESCEND.isDown();
             RiderInput.boost = keys && mc.options.keySprint.isDown();
-            boolean fire = keys && CaraxesKeys.FIRE.isDown();
+            // R: a tap roars, holding it breathes fire
+            int taps = 0;
+            while (CaraxesKeys.FIRE.consumeClick()) {
+                taps++;
+            }
+
+            boolean fireKey = keys && CaraxesKeys.FIRE.isDown();
+            boolean fire = false;
+            if (fireKey) {
+                fireHeld++;
+                fire = fireHeld >= HOLD_FOR_FIRE;
+            } else {
+                boolean tapped = fireHeld > 0 && fireHeld < HOLD_FOR_FIRE || fireHeld == 0 && taps > 0;
+                if (keys && tapped && player.getVehicle() instanceof CaraxesEntity dragon) {
+                    CaraxesNetwork.sendRoar(dragon);
+                }
+
+                fireHeld = 0;
+            }
+
             if (fire != wasFiring && player != null && (riding || !fire)) {
                 if (player.getVehicle() instanceof CaraxesEntity dragon) {
                     CaraxesNetwork.sendFire(dragon, fire);

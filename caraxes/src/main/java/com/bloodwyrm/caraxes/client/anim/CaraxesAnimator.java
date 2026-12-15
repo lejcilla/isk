@@ -385,13 +385,20 @@ public final class CaraxesAnimator {
         float diveT = Mth.clamp((-vy - 0.5F) / 0.6F, 0.0F, 1.0F) * Mth.clamp((h - 0.8F) / 0.6F, 0.0F, 1.0F);
         float flareT = st.airborne && launch < 0.2F ? st.ground : 0.0F;
         boolean cruising = h > 0.45F && Math.abs(vy) < 0.14F && hoverT < 0.3F;
+        // the rider holds Jump: it keeps beating its wings, hard and fast, and glides only when it heads down
+        float power = in.powerFlight && !exhausted ? 1.0F : 0.0F;
         float glideT;
         if (launch > 0.05F || climb > 0.3F || hoverT > 0.3F || sinkT > 0.3F || flareT > 0.3F) {
             glideT = 0.0F;
             st.gliding = false;
             st.burstEnd = Math.max(st.burstEnd, st.flapPhase + 1.0);
-        } else if (vy < -0.12F && h > 0.3F) {
+        } else if (vy < -0.12F && h > 0.3F && (power <= 0.0F || -vy > 0.15F * h)) {
+            // heading down (with Jump held: clearly down, steeper than about 8 degrees)
             glideT = 1.0F;
+        } else if (power > 0.0F) {
+            glideT = 0.0F;
+            st.gliding = false;
+            st.burstEnd = Math.max(st.burstEnd, st.flapPhase + 1.0);
         } else if (cruising) {
             if (st.gliding) {
                 if (now >= st.glideUntil) {
@@ -424,6 +431,11 @@ public final class CaraxesAnimator {
 
         float amp = 0.95F + 0.25F * climb + 0.15F * fast + 0.15F * hoverT + 0.3F * launch + 0.15F * flareT;
         float freq = 0.66F + 0.2F * climb + 0.14F * hoverT + 0.12F * fast + 0.3F * launch + 0.2F * flareT - 0.1F * sinkT;
+        if (power > 0.0F && glideT <= 0.0F) {
+            amp += 0.12F;
+            freq += 0.2F;
+        }
+
         amp *= 1.0F - 0.3F * tired;
         freq *= 1.0F - 0.3F * tired;
         amp += 0.3F * landing;

@@ -25,6 +25,8 @@ minecraft {
             property 'caraxes.gallery.far', System.getenv('CXGALLERY_FAR') ?: '0'
             property 'caraxes.watershots', System.getenv('CXWATER') ?: 'false'
             property 'caraxes.watershots.only', System.getenv('CXWATER_ONLY') ?: ''
+            property 'caraxes.rideshots', System.getenv('CXRIDE') ?: 'false'
+            property 'caraxes.rideshots.dragon', System.getenv('CXRIDE_DRAGON') ?: 'caraxes'
         }
         server {
             args '--nogui'

@@ -93,11 +93,15 @@ public final class BitePose {
                 chest = 3.0F * k;
             }
             case ROAR -> {
-                // rears up, jaws wide, the whole neck shuddering
+                // rears up, jaws wide, the whole neck shuddering; the head sweeps slowly a little to one side and the
+                // other as it roars
                 float k = smooth(0.0F, 0.45F, t) * (1.0F - smooth(2.0F, 2.5F, t));
                 float tremble = Mth.sin(time * 27.0F) * 0.7F + Mth.sin(time * 17.0F) * 0.3F;
+                float sweep = Mth.sin(t * 2.7F);
                 pitch = -24.0F * k + tremble * 1.5F * k;
                 headPitch = 16.0F * k;
+                yaw = 5.0F * sweep * k;
+                roll = -2.0F * sweep * k;
                 jaw = (48.0F + tremble * 4.0F) * k;
                 chest = 6.0F * k;
             }

@@ -9,6 +9,7 @@ public final class CaraxesConfig {
     public static final ForgeConfigSpec SPEC;
     private static final DoubleValue CRUISE_SPEED;
     private static final DoubleValue SPRINT_SPEED;
+    private static final DoubleValue POWER_SPEED;
     private static final DoubleValue CLIMB_SPEED;
     private static final DoubleValue MAX_DIVE_SPEED;
     private static final DoubleValue DIVE_ACCELERATION;
@@ -89,6 +90,11 @@ public final class CaraxesConfig {
         return Math.max(get(SPRINT_SPEED), get(CRUISE_SPEED)) / 20.0;
     }
 
+    /** Flying speed while the rider holds Jump (and W): hard, fast wingbeats. */
+    public static double powerSpeed() {
+        return Math.max(get(POWER_SPEED), get(SPRINT_SPEED)) / 20.0;
+    }
+
     public static double climbSpeed() {
         return get(CLIMB_SPEED) / 20.0;
     }
@@ -114,6 +120,13 @@ public final class CaraxesConfig {
         b.comment("How Caraxes flies while you ride him.").push("flight");
         CRUISE_SPEED = b.comment("Normal flying speed (holding W), in blocks per second.").defineInRange("cruiseSpeed", 34.0, 5.0, 120.0);
         SPRINT_SPEED = b.comment("Flying speed while holding Sprint (Ctrl), in blocks per second.").defineInRange("sprintSpeed", 52.0, 5.0, 150.0);
+        POWER_SPEED = b.comment(
+                new String[]{
+                    "Flying speed while holding Jump (Space) with W, in blocks per second: the dragon beats its wings hard",
+                    "the whole time and only glides when it heads down. Holding Sprint (Ctrl) too adds 20%."
+                }
+            )
+            .defineInRange("powerSpeed", 78.0, 5.0, 150.0);
         CLIMB_SPEED = b.comment(
                 new String[]{
                     "Top speed when flying straight up, in blocks per second (Sprint adds 25%).",
