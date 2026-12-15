@@ -2,6 +2,7 @@ package com.bloodwyrm.caraxes.client;
 
 import com.bloodwyrm.caraxes.client.render.CaraxesRenderer;
 import com.bloodwyrm.caraxes.client.render.DragonFlameParticle;
+import com.bloodwyrm.caraxes.client.render.WaterParticles;
 import com.bloodwyrm.caraxes.registry.ModEntities;
 import com.bloodwyrm.caraxes.registry.ModParticles;
 import net.minecraft.core.particles.ParticleType;
@@ -39,6 +40,10 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void registerParticles(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet((ParticleType)ModParticles.DRAGON_FLAME.get(), DragonFlameParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.WATER_RIPPLE.get(), WaterParticles.Ripple.Provider::new);
+        event.registerSpriteSet(ModParticles.WATER_FOAM.get(), WaterParticles.Foam.Provider::new);
+        event.registerSpriteSet(ModParticles.WATER_MIST.get(), WaterParticles.Mist.Provider::new);
+        event.registerSpriteSet(ModParticles.WATER_DROPLET.get(), WaterParticles.Droplet.Provider::new);
     }
 
     @SubscribeEvent

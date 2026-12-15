@@ -23,6 +23,8 @@ minecraft {
             property 'caraxes.gallery', System.getenv('CXGALLERY') ?: 'false'
             property 'caraxes.gallery.only', System.getenv('CXGALLERY_ONLY') ?: ''
             property 'caraxes.gallery.far', System.getenv('CXGALLERY_FAR') ?: '0'
+            property 'caraxes.watershots', System.getenv('CXWATER') ?: 'false'
+            property 'caraxes.watershots.only', System.getenv('CXWATER_ONLY') ?: ''
         }
         server {
             args '--nogui'

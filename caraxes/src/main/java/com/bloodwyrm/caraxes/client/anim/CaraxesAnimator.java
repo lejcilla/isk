@@ -795,6 +795,21 @@ public final class CaraxesAnimator {
     }
 
     public static final class State {
+        /** Wing-beat clock in beats (the fraction is how far into the current beat), for effects timed to the wings. */
+        public double wingPhase() {
+            return this.air.phase;
+        }
+
+        /** How hard the wings beat: about 1 in flapping flight, near 0 while gliding. */
+        public float wingFlap() {
+            return this.air.flap;
+        }
+
+        /** Share of each beat taken by the downstroke. */
+        public float wingDownFraction() {
+            return this.air.downFrac;
+        }
+
         public float fireW;
         int seenEventTick = -1000;
         double nextMoodCue;

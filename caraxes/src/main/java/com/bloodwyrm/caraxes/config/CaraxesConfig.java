@@ -22,6 +22,8 @@ public final class CaraxesConfig {
     private static final BooleanValue AI_FIRE;
     private static final BooleanValue AI_FIRE_BURNS_BLOCKS;
     private static final BooleanValue AI_GRAB_PREY;
+    private static final BooleanValue WATER_EFFECTS;
+    private static final DoubleValue WATER_EFFECT_AMOUNT;
 
     public static double fireBurnAmount() {
         return get(FIRE_BURN_AMOUNT);
@@ -56,6 +58,16 @@ public final class CaraxesConfig {
     /** Whether dragons may seize smaller creatures in their jaws, shake them and throw them. */
     public static boolean aiGrabPrey() {
         return bool(AI_GRAB_PREY);
+    }
+
+    /** Whether dragons flying low over water stir it up: ripples, foam and spray under the wings (client side). */
+    public static boolean waterEffects() {
+        return bool(WATER_EFFECTS);
+    }
+
+    /** Multiplier on how many water particles the downwash makes. */
+    public static double waterEffectAmount() {
+        return get(WATER_EFFECT_AMOUNT);
     }
 
     private static boolean bool(BooleanValue value) {
@@ -138,6 +150,12 @@ public final class CaraxesConfig {
         AI_FIRE_BURNS_BLOCKS = b.comment("Whether fire a dragon breathes on its own sets blocks alight (also needs fireBurnsBlocks and mobGriefing).")
             .define("aiFireBurnsBlocks", false);
         AI_GRAB_PREY = b.comment("Whether dragons may seize smaller creatures in their jaws, shake them and throw them.").define("aiGrabPrey", true);
+        b.pop();
+        b.comment("Effects you see (read by each player's own game).").push("effects");
+        WATER_EFFECTS = b.comment("Whether a dragon flying low over water stirs it up: ripples spreading under its wings, foam and spray.")
+            .define("waterEffects", true);
+        WATER_EFFECT_AMOUNT = b.comment("How much spray, foam and ripples the wing wind makes on water. 1 = normal, 0.3 = light, 2 = a storm (heavier on FPS).")
+            .defineInRange("waterEffectAmount", 1.0, 0.1, 3.0);
         b.pop();
         SPEC = b.build();
     }
