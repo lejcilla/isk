@@ -77,6 +77,7 @@ final class AiScenarios {
             case "friends" -> new Friends();
             case "fire" -> new Fire();
             case "sound" -> new Sound();
+            case "jet" -> new JetAim();
             default -> null;
         };
         if (s == null) {
@@ -764,6 +765,7 @@ final class AiScenarios {
         boolean goatRam;
         boolean goatHit;
         boolean villagerPanic;
+        boolean cowBurnt;
         final Set<Mob> fled = new java.util.HashSet<>();
 
         @Override
@@ -796,6 +798,7 @@ final class AiScenarios {
             if (this.t == 30) {
                 this.d.breatheFire(40, this.cow);
             }
+            this.cowBurnt |= this.cow.isOnFire() || !this.cow.isAlive() || this.cow.getHealth() < this.cow.getMaxHealth();
             this.huskTargets |= this.husk.getTarget() == this.d;
             this.golemTargets |= this.golem.getTarget() == this.d;
             for (Mob g : this.goats) {
@@ -829,9 +832,151 @@ final class AiScenarios {
                     }
                 }
                 fled = n > 0 ? fled / n : 0.0;
-                boolean pass = this.huskTargets && this.golemTargets && (this.goatRam || this.goatHit) && this.fled.size() >= 2 && this.villagerPanic;
-                this.finish(pass, String.format("husk turned on dragon=%s, golem attacked dragon=%s, goats rammed=%s (hit=%s), %d of %d grazers ran (now %.1f blocks further from it), villager panicked=%s",
-                    this.huskTargets, this.golemTargets, this.goatRam, this.goatHit, this.fled.size(), this.grazers.size(), fled, this.villagerPanic));
+                boolean pass = this.cowBurnt && this.huskTargets && this.golemTargets && (this.goatRam || this.goatHit) && this.fled.size() >= 2 && this.villagerPanic;
+                this.finish(pass, String.format("cow burnt by the jet=%s, husk turned on dragon=%s, golem attacked dragon=%s, goats rammed=%s (hit=%s), %d of %d grazers ran (now %.1f blocks further from it), villager panicked=%s",
+                    this.cowBurnt, this.huskTargets, this.golemTargets, this.goatRam, this.goatHit, this.fled.size(), this.grazers.size(), fled, this.villagerPanic));
+            }
+        }
+    }
+
+    /**
+     * A rider aims at a spot on the ground and breathes fire: the jet converges on the point under the crosshair (not
+     * parallel to the view, which would land several blocks off), sets the cow there alight and burns a patch around
+     * it, while a cow a few blocks aside is left alone.
+     */
+    static final class JetAim extends Scenario {
+        CaraxesEntity d;
+        TestPlayer rider;
+        Mob target;
+        Mob aside;
+        Vec3 aim;
+        boolean asideHurt;
+        double endMiss = -1.0;
+        double parallelMiss = -1.0;
+        final Set<BlockPos> fires = new java.util.HashSet<>();
+        int phase;
+        String first = "";
+        boolean firstPass;
+
+        @Override
+        void setup() {
+            this.limit = 400;
+            this.d = this.dragon(0, -10, 0.0F, 5L, Trait.CALM, Trait.PATIENT);
+            this.rider = this.player("Rider", 0, -14);
+            this.tame(this.d, this.rider);
+            this.rider.startRiding(this.d, true);
+            this.aim = this.at(-4, 13).add(0.0, 0.05, 0.0);
+            this.target = this.mob(EntityType.COW, -4, 13);
+            this.target.setNoAi(true);
+            this.aside = this.mob(EntityType.COW, -4 + 9, 13);
+            this.aside.setNoAi(true);
+        }
+
+        private void lookAtAim() {
+            Vec3 eye = this.rider.getEyePosition();
+            Vec3 to = this.aim.subtract(eye);
+            float yaw = (float)Math.toDegrees(Math.atan2(-to.x, to.z));
+            float pitch = (float)Math.toDegrees(-Math.atan2(to.y, to.horizontalDistance()));
+            this.rider.setYRot(yaw);
+            this.rider.setXRot(pitch);
+            this.rider.setYHeadRot(yaw);
+            this.rider.yRotO = yaw;
+            this.rider.xRotO = pitch;
+            this.rider.yHeadRotO = yaw;
+        }
+
+        @Override
+        void tick() {
+            if (this.t >= 20) {
+                this.lookAtAim();
+            }
+            int s = this.phase * 150;
+            if (this.phase == 1 && this.t == s + 10) {
+                // up in the air, aiming far ahead and down: where a jet parallel to the view lands furthest off
+                this.d.setFlying(true);
+                this.d.setNoGravity(true);
+                this.d.moveTo(this.d.getX(), this.base + 22.0, this.d.getZ(), 0.0F, 0.0F);
+                this.aim = this.at(7, 25).add(0.0, 0.05, 0.0);
+                this.target.moveTo(this.aim.x, this.base, this.aim.z);
+                this.target.setHealth(this.target.getMaxHealth());
+                this.target.clearFire();
+                this.aside.moveTo(this.aim.x - 9.0, this.base, this.aim.z);
+                this.aside.setHealth(this.aside.getMaxHealth());
+                this.aside.clearFire();
+            }
+            if (this.t == s + 40) {
+                if (this.d.getControllingPassenger() != this.rider) {
+                    this.finish(false, "the rider does not control the dragon");
+                    return;
+                }
+                this.d.setBreathingFire(true);
+            }
+            if (this.t > s + 40 && this.t <= s + 100) {
+                this.d.setBreathingFire(true);
+                for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(this.aim).offset(-16, -2, -16), BlockPos.containing(this.aim).offset(16, 4, 16))) {
+                    if (this.level.getBlockState(p).is(Blocks.FIRE)) {
+                        this.fires.add(p.immutable());
+                    }
+                }
+            }
+            if (this.t > s + 40 && this.t <= s + 70) {
+                this.asideHurt |= this.aside.isOnFire() || this.aside.getHealth() < this.aside.getMaxHealth();
+            }
+            if (this.t == s + 60) {
+                com.bloodwyrm.caraxes.entity.FireBreath.Jet j = com.bloodwyrm.caraxes.entity.FireBreath.jet(this.d, 1.0F, null);
+                Vec3 look = this.rider.getViewVector(1.0F);
+                Vec3 m = com.bloodwyrm.caraxes.entity.FireBreath.approxMouth(this.d, look);
+                // where a jet parallel to the view would land (the old way)
+                double k = (this.base - m.y) / look.y;
+                Vec3 par = m.add(look.scale(k));
+                this.parallelMiss = this.flat(this.target, par);
+                Vec3 end = j.end();
+                this.endMiss = Math.sqrt((end.x - this.aim.x) * (end.x - this.aim.x) + (end.z - this.aim.z) * (end.z - this.aim.z));
+                this.log("jet from (%.1f,%.1f,%.1f) to (%.1f,%.1f,%.1f) len=%.1f on=%s; aim (%.1f,%.1f); parallel jet would land (%.1f,%.1f)",
+                    j.mouth().x - this.ox, j.mouth().y - this.base, j.mouth().z - this.oz, end.x - this.ox, end.y - this.base, end.z - this.oz, j.length(),
+                    j.entity() != null ? j.entity().getType().toShortString() : j.block() != null ? "block" : "air",
+                    this.aim.x - this.ox, this.aim.z - this.oz, par.x - this.ox, par.z - this.oz);
+            }
+            if (this.t == s + 100) {
+                this.d.setBreathingFire(false);
+            }
+            if (this.t == s + 110) {
+                double cx = 0.0;
+                double cz = 0.0;
+                int near = 0;
+                double far = 0.0;
+                for (BlockPos p : this.fires) {
+                    cx += p.getX() + 0.5;
+                    cz += p.getZ() + 0.5;
+                    double dd = Math.sqrt(Math.pow(p.getX() + 0.5 - this.aim.x, 2) + Math.pow(p.getZ() + 0.5 - this.aim.z, 2));
+                    far = Math.max(far, dd);
+                    if (dd <= 6.0) {
+                        near++;
+                    }
+                }
+                int n = this.fires.size();
+                double miss = n == 0 ? 99.0 : Math.sqrt(Math.pow(cx / n - this.aim.x, 2) + Math.pow(cz / n - this.aim.z, 2));
+                boolean burnt = this.target.isOnFire() || !this.target.isAlive() || this.target.getHealth() < this.target.getMaxHealth();
+                boolean pass = this.endMiss >= 0.0 && this.endMiss < 2.5 && n >= 5 && miss < 3.0 && near >= n * 0.85 && burnt && !this.asideHurt;
+                String what = String.format(
+                    "%s: jet landed %.1f blocks from the crosshair (a jet parallel to the view: %.1f); %d fires, centred %.1f blocks from it, %d within 6 (furthest %.1f); cow aimed at burnt=%s, cow 9 blocks aside hurt=%s",
+                    this.phase == 0 ? "standing" : "hovering 22 up", this.endMiss, this.parallelMiss, n, miss, near, far, burnt, this.asideHurt);
+                this.log("%s", what);
+                if (this.phase == 0) {
+                    for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(this.aim).offset(-16, -2, -16), BlockPos.containing(this.aim).offset(16, 4, 16))) {
+                        if (this.level.getBlockState(p).is(Blocks.FIRE)) {
+                            this.level.removeBlock(p, false);
+                        }
+                    }
+                    this.first = what;
+                    this.firstPass = pass;
+                    this.phase = 1;
+                    this.fires.clear();
+                    this.asideHurt = false;
+                    this.endMiss = -1.0;
+                } else {
+                    this.finish(pass && this.firstPass, this.first + " | " + what);
+                }
             }
         }
     }

@@ -396,12 +396,13 @@ public final class CaraxesAnimator {
             if (st.gliding) {
                 if (now >= st.glideUntil) {
                     st.gliding = false;
-                    int beats = 2 + st.rng.nextInt(3) + (fast > 0.5F ? 2 : 0) - (tired > 0.6F ? 1 : 0);
+                    // mostly it beats its wings: runs of several strokes, then a short glide
+                    int beats = 4 + st.rng.nextInt(4) + (fast > 0.5F ? 2 : 0) - (tired > 0.6F ? 1 : 0);
                     st.burstEnd = Math.floor(st.flapPhase) + (double)beats + 0.35;
                 }
             } else if (st.flapPhase >= st.burstEnd) {
                 st.gliding = true;
-                double glideFor = (fast > 0.5F ? 1.2 : 2.4) + (double)st.rng.nextFloat() * 2.6 + (double)tired * 2.0;
+                double glideFor = (fast > 0.5F ? 0.8 : 1.2) + (double)st.rng.nextFloat() * 1.4 + (double)tired * 1.5;
                 st.glideUntil = now + glideFor;
             }
 

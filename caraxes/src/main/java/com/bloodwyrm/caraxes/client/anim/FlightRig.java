@@ -23,6 +23,42 @@ public final class FlightRig {
     private FlightRig() {
     }
 
+    /** Body heave per beat, in model pixels (scaled by the profile's heave). */
+    static float HEAVE = 9.0F;
+    /** How much of the head's rise and fall with the beat the neck cancels. */
+    static float NECK_KEEP = 0.8F;
+
+    /**
+     * Degrees the neck base bends down (negative: up) to keep the head steady: the body's heave ({@code heave}, model
+     * pixels, up), its rock and the chest's rock ({@code rock}, {@code chestRock}, degrees, nose down) would lift the
+     * head; the neck, as long as it is in this model, takes most of that out.
+     */
+    static float neckGive(BedrockModel m, float heave, float rock, float chestRock) {
+        ModelBone neck = m.bone("Neck");
+        ModelBone head = m.bone("drogon2");
+        ModelBone body = m.bone("Body3");
+        ModelBone chest = m.bone("drogon3");
+        if (neck == null || head == null || body == null) {
+            return 0.0F;
+        }
+        double dx = head.pivotX - neck.pivotX;
+        double dy = head.pivotY - neck.pivotY;
+        double dz = head.pivotZ - neck.pivotZ;
+        double len = Math.max(8.0, Math.sqrt(dx * dx + dy * dy + dz * dz));
+        double reach = Math.abs(head.pivotZ - body.pivotZ);
+        double chestReach = chest == null ? 0.0 : Math.abs(head.pivotZ - chest.pivotZ);
+        double rise = heave - reach * Math.sin(Math.toRadians(rock)) - chestReach * Math.sin(Math.toRadians(chestRock));
+        return (float)Math.toDegrees(Math.asin(Math.max(-0.6, Math.min(0.6, NECK_KEEP * rise / len))));
+    }
+
+    /**
+     * Height of the body over one beat, -1 (lowest) to 1 (highest): it rises through the downstroke as the wings press
+     * on the air and sinks back during the upstroke; a smooth curve with the downstroke's share {@code d} of the beat.
+     */
+    static float lifted(double phase, float d) {
+        return -stroke(phase, d);
+    }
+
     static float stroke(double phase, float d) {
         double f = phase - Math.floor(phase);
         return (float)(f < (double)d ? Math.cos(Math.PI * f / (double)d) : -Math.cos(Math.PI * (f - (double)d) / (1.0 - (double)d)));
@@ -57,7 +93,7 @@ public final class FlightRig {
         float wz = 0.0F;
         float close = 0.0F;
         float lift = Math.max(p.flare, p.nearGround);
-        sz += F * (14.0F + 22.0F * lift + (42.0F - 14.0F * lift) * s0);
+        sz += F * (16.0F + 22.0F * lift + (50.0F - 16.0F * lift) * s0);
         sy += F * (-9.0F * dn + 15.0F * up);
         sx += F * (7.0F * dn - 6.0F * up);
         ez += F * (48.0F * s1 - 42.0F * s0);
@@ -96,14 +132,22 @@ public final class FlightRig {
         wing(m, "right", 1.0F, sx, sy, sz, ey, ez, wy, wz, close, p.bank);
         wing(m, "left", -1.0F, sx, sy, sz, ey, ez, wy, wz, close, -p.bank);
         float rock = 1.0F + 0.35F * (p.heave - 1.0F);
-        float bodyPitch = -26.0F * p.hover - 22.0F * p.flare - 16.0F * p.launch - 6.0F * p.sink + 2.5F * rock * F * stroke(ph - 0.2, d);
-        float heave = -(4.0F + 3.0F * p.hover + 2.0F * p.launch) * F * stroke(ph - 0.1, d) * p.heave;
+        // each downstroke lifts the whole body and pitches the nose up; it sinks back while the wings recover
+        float lift1 = lifted(ph - 0.1, d);
+        float rockDyn = 6.0F * rock * F * stroke(ph - 0.2, d);
+        float bodyPitch = -26.0F * p.hover - 22.0F * p.flare - 16.0F * p.launch - 6.0F * p.sink + rockDyn;
+        float heave = (HEAVE + 4.0F * p.hover + 3.0F * p.launch) * F * lift1 * p.heave;
+        // gliding, it still rides the air a little
+        heave += p.glide * 1.2F * (float)Math.sin(t * 2.0 * Math.PI * 0.23);
         float sway = (float)Math.sin(t * 2.0 * Math.PI * 0.21);
         rot(m, "Body3", bodyPitch, 1.2F * sway * (1.0F - p.dive), -8.0F * p.bank * (1.0F - 0.5F * p.hover));
         pos(m, "Body3", 0.0F, heave, 0.0F);
-        rot(m, "drogon3", 2.0F * F * stroke(ph - 0.05, d), 0.0F, 0.0F);
-        float headComp = -bodyPitch;
-        float bob = 2.3F * F * stroke(ph - 0.1, d);
+        float chestRock = 4.0F * F * stroke(ph - 0.05, d);
+        rot(m, "drogon3", chestRock, 0.0F, 0.0F);
+        float headComp = -(bodyPitch - rockDyn);
+        // the neck gives against the beat so the head stays steady while the body rises, falls and rocks under it:
+        // it bends at its base by as much as it takes to cancel most of the head's rise, and the head keeps level
+        float bob = -neckGive(m, heave, rockDyn, chestRock);
         float straight = 1.0F - p.dive;
         double w = t * 2.0 * Math.PI * 0.21;
         float sag = p.neckSag;
@@ -116,7 +160,7 @@ public final class FlightRig {
             2.5F * (float)Math.sin(w - 0.9) * straight + 7.0F * p.bank, 0.0F);
         rot(m, "Neck4", 3.0F * straight + 0.1F * headComp + 2.0F * p.tired + sag * (-1.5F + 2.5F * lag3),
             2.0F * (float)Math.sin(w - 1.8) * straight + 5.0F * p.bank, 0.0F);
-        rot(m, "drogon2", 4.0F * straight + 0.2F * headComp + bob + 4.0F * p.tired - sag * (6.0F + 6.0F * lag3),
+        rot(m, "drogon2", 4.0F * straight + 0.2F * headComp + 0.85F * (bob - rockDyn - chestRock) + 4.0F * p.tired - sag * (6.0F + 6.0F * lag3),
             -3.5F * (float)Math.sin(w - 1.8) * straight + 4.0F * p.bank, 14.0F * p.bank);
         float pant = 0.5F + 0.5F * (float)Math.sin(t * 2.0 * Math.PI * 1.4);
         rot(m, "jaw", p.tired * (5.0F + 7.0F * pant), 0.0F, 0.0F);
@@ -124,7 +168,7 @@ public final class FlightRig {
         float tailCalm = 1.0F - 0.6F * p.dive;
 
         for (int i = 0; i < TAIL.length; i++) {
-            float x = F * (0.3F + 1.0F * (float)i) * stroke(ph - 0.18 - 0.08 * (double)i, d)
+            float x = F * (0.6F + 1.3F * (float)i) * stroke(ph - 0.2 - 0.1 * (double)i, d)
                 + 5.0F * (p.pitch - p.pitchTail)
                 + p.hover * (i == 0 ? -6.0F : 3.0F)
                 - 2.0F * p.tired;

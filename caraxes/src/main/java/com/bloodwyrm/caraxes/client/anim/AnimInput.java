@@ -3,6 +3,7 @@ package com.bloodwyrm.caraxes.client.anim;
 import com.bloodwyrm.caraxes.entity.CaraxesEntity;
 import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
@@ -67,7 +68,14 @@ public final class AnimInput {
         this.takeoffPrep = e.isPreparingTakeoff();
         this.fireTicks = e.fireTicks;
         LivingEntity rider = e.getControllingPassenger();
-        if (rider != null) {
+        if (e.fireTicks > 0 && e.clientFireDir != null) {
+            // breathing fire: the head points along the jet, which converges on the point under the crosshair
+            Vec3 dir = e.clientFireDir;
+            float pitch = (float)Math.toDegrees(-Math.asin(Mth.clamp(dir.y, -1.0, 1.0)));
+            float yaw = (float)Math.toDegrees(Mth.atan2(-dir.x, dir.z));
+            this.aimPitch = pitch - e.getFlightPitch(partialTicks);
+            this.aimYaw = Mth.wrapDegrees(yaw - Mth.rotLerp(partialTicks, e.yBodyRotO, e.yBodyRot));
+        } else if (rider != null) {
             this.aimPitch = rider.getViewXRot(partialTicks) - e.getFlightPitch(partialTicks);
             this.aimYaw = Mth.wrapDegrees(rider.getViewYRot(partialTicks) - Mth.rotLerp(partialTicks, e.yBodyRotO, e.yBodyRot));
         } else if (e.fireTicks > 0) {

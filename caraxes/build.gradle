@@ -18,7 +18,9 @@ minecraft {
             workingDirectory project.file('run')
             mods { "${mod_id}" { source sourceSets.main } }
         }
-        client {}
+        client {
+            property 'caraxes.shots', System.getenv('CXSHOTS') ?: 'false'
+        }
         server {
             args '--nogui'
             property 'caraxes.devtests', 'true'

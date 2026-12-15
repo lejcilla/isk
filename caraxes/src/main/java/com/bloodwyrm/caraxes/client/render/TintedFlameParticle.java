@@ -81,7 +81,7 @@ public class TintedFlameParticle extends DragonFlameParticle {
     public void tick() {
         super.tick();
         if (!this.removed) {
-            this.tint(this.lifetime > 0 ? (float)this.age / (float)this.lifetime : 1.0F);
+            this.tint(this.lifetime > 0 ? this.colorAge() : 1.0F);
         }
     }
 

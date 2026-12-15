@@ -85,6 +85,9 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
     private static final EntityDataAccessor<Float> STAMINA = SynchedEntityData.defineId(CaraxesEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> FIRE_BREATH = SynchedEntityData.defineId(CaraxesEntity.class, EntityDataSerializers.BOOLEAN);
     public int fireTicks;
+    /** Client: where the fire jet points this tick (the head turns to it), set while breathing fire. */
+    @Nullable
+    public Vec3 clientFireDir;
     public Vec3 clientMouth;
     public int clientMouthTick;
     private static final EntityDataAccessor<Boolean> EXHAUSTED = SynchedEntityData.defineId(CaraxesEntity.class, EntityDataSerializers.BOOLEAN);
