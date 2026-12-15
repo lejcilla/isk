@@ -180,9 +180,9 @@ public final class ClientShots {
                     dragon.setYHeadRot(0.0F);
                 }
             });
-            camPos = origin.add(30.0, 22.0, z - 2.0);
+            camPos = origin.add(58.0, 30.0, z - 4.0);
             camYaw = 90.0F;
-            camPitch = 4.0F;
+            camPitch = 9.0F;
         }
         if (t >= 640 && t <= 680 && t % 2 == 0) {
             Screenshot.grab(mc.gameDirectory, "cx_cruise_" + (t - 640) + ".png", mc.getMainRenderTarget(), msg -> {});
