@@ -335,7 +335,7 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
 
    @Override
    public boolean isPushable() {
-      return !this.isEgg() && super.isPushable();
+      return false; // big heavy animals: nothing pushes them around (eggs stay put too)
    }
 
    /** Dragons are solid to each other: one cannot walk or fly through another. */

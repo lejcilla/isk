@@ -1,17 +1,16 @@
 package patchtest;
 
 import com.bloodwyrm.caraxes.entity.CaraxesEntity;
+import com.bloodwyrm.caraxes.entity.DragonClash;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.MoverType;
-import net.minecraft.world.entity.animal.Pig;
-import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
@@ -26,14 +25,18 @@ import net.minecraftforge.registries.ForgeRegistries;
 public class PatchTest {
     private ServerLevel level;
     private int t = -1;
-    private CaraxesEntity a1, a2, w1, w2, c, d, e, f;
-    private Pig pig;
-    private Entity fsDragon;
-    private CaraxesEntity fsMate;
-    private FakePlayer fake;
-    private float eHealth;
-    private boolean overlapSeen;
-    private double w2StartX;
+    private CaraxesEntity side1, side2, w1, w2, c, fly, block;
+    private FakePlayer fake, walker;
+    private boolean walkOverlap;
+    private int walkOverlapTicks;
+    private boolean chaseFlew;
+    private int chaseFireTicks;
+    private double chaseMin = 1e9;
+    private int chaseBites, snaps, snapAt = -100;
+    private boolean wasSnap;
+    private float lastHp = 1000;
+    private int takeoffAt = -1;
+    private double flyY0;
     private final List<String> results = new ArrayList<>();
 
     public PatchTest() {
@@ -43,14 +46,17 @@ public class PatchTest {
 
     private void started(ServerStartedEvent ev) {
         level = ev.getServer().overworld();
+        level.setDayTime(1000);
         t = 0;
     }
 
-    private CaraxesEntity spawn(double x, double z) {
-        EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("caraxes:caraxes"));
+    private CaraxesEntity spawn(String id, double x, double z, float yaw) {
+        EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(id));
         Entity en = type.create(level);
-        en.moveTo(x, -60, z, 0, 0);
+        en.moveTo(x, -60, z, yaw, 0);
         ((CaraxesEntity)en).finalizeSpawn(level, level.getCurrentDifficultyAt(en.blockPosition()), MobSpawnType.COMMAND, null, null);
+        ((CaraxesEntity)en).setYBodyRot(yaw);
+        ((CaraxesEntity)en).setYHeadRot(yaw);
         level.addFreshEntity(en);
         return (CaraxesEntity)en;
     }
@@ -60,94 +66,114 @@ public class PatchTest {
         System.out.println("[PATCHTEST] " + s);
     }
 
+    private static String f(double d) {
+        return String.format("%.2f", d);
+    }
+
     private void tick(TickEvent.ServerTickEvent ev) {
         if (ev.phase != TickEvent.Phase.END || t < 0) {
             return;
         }
         t++;
         if (t == 40) {
-            a1 = spawn(0.5, 0.5);
-            a2 = spawn(1.5, 0.5);
-            w1 = spawn(40.5, 0.5);
-            w2 = spawn(50.5, 0.5);
-            w2StartX = w2.getX();
-            c = spawn(0.5, 40.5);
-            d = spawn(-40.5, 0.5);
-            e = spawn(-40.5, 18.5);
-            f = spawn(0.5, -40.5);
-            pig = EntityType.PIG.create(level);
-            pig.moveTo(0.5, -60, -60.5, 0, 0);
-            pig.setNoAi(true);
-            level.addFreshEntity(pig);
-            log("spawned, width=" + a1.getBbWidth() + " overlap at start=" + a1.getBoundingBox().intersects(a2.getBoundingBox()));
+            // two dragons side by side, facing the same way, wings overlapping
+            side1 = spawn("caraxes:caraxes", 0.5, 0.5, 0);
+            side2 = spawn("caraxes:caraxes", 5.0, 0.5, 0);
+            // head-on walk
+            w1 = spawn("caraxes:caraxes", 60.5, 0.5, -90);   // facing +x
+            w2 = spawn("caraxes:caraxes", 100.5, 0.5, 0);
+            for (int cz = 2; cz < 20; cz++) for (int cx = -2; cx <= 1; cx++) level.setChunkForced(cx, cz, true);
+            c = spawn("caraxes:caraxes", 0.5, 80.5, 0);
+            fly = spawn("caraxes:caraxes", -80.5, 0.5, 0);
+            block = spawn("caraxes:caraxes", 0.5, -80.5, 0);
+            block.setNoAi(true);
+            AABB[] b = side1.partBoxes();
+            log("parts=" + side1.getParts().length + " first part id=" + side1.getParts()[0].getId() + " dragon id=" + side1.getId()
+                + " lookup=" + (level.getEntityOrPart(side1.getParts()[3].getId()) == side1.getParts()[3]));
+            AABB u = b[0];
+            for (AABB x : b) {
+                u = u.minmax(x);
+            }
+            log("caraxes ground body size: " + f(u.getXsize()) + " x " + f(u.getYsize()) + " x " + f(u.getZsize()) + " (hitbox " + f(side1.getBbWidth()) + ")");
+            log("side by side at start: parts overlap=" + DragonClash.overlapsOthers(side1, DragonClash.boxesOf(side1)));
             fake = FakePlayerFactory.getMinecraft(level);
-            fake.moveTo(0.5, -60, 34.5, 0, 0);
+            fake.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            fake.moveTo(0.5, -60, 60.5, 0, 0);
+            fake.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+            fake.setHealth(1000);
+            walker = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "walker"));
+            walker.moveTo(-6.5, -60, -80.5, 0, 0);
         }
-        if (t == 41) {
-            Entity fs = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("titans_fs:vhagar_hotd")).create(level);
-            fs.moveTo(80.5, -60, 80.5, 0, 0);
-            level.addFreshEntity(fs);
-            fsDragon = fs;
-            fsMate = spawn(82.5, 80.5);
-            log("fs dragon spawned stage=" + ((com.titans_fs.dragons.DragonEntity)fs).getStage() + " width=" + fs.getBbWidth() + " overlap=" + fs.getBoundingBox().intersects(fsMate.getBoundingBox()));
-        }
-        if (t == 45 || t == 50 || t == 60 || t == 80 || t == 120) {
-            log("t=" + t + " pair dist=" + String.format("%.2f", a1.distanceTo(a2)) + " y1=" + String.format("%.2f", a1.getY()) + " y2=" + String.format("%.2f", a2.getY())
-                + " overlap=" + a1.getBoundingBox().deflate(0.05).intersects(a2.getBoundingBox().deflate(0.05))
-                + " | fs pair dist=" + String.format("%.2f", fsDragon.distanceTo(fsMate)) + " overlap=" + fsDragon.getBoundingBox().deflate(0.05).intersects(fsMate.getBoundingBox().deflate(0.05)));
-        }
-        if (t > 40 && t < 400 && w1.isAlive()) {
+        if (t > 40 && t < 400) {
             // walk w1 into w2 by hand
             w1.getNavigation().stop();
             w1.move(MoverType.SELF, new Vec3(0.3, 0, 0));
-            if (w1.getBoundingBox().deflate(0.05).intersects(w2.getBoundingBox().deflate(0.05))) {
-                overlapSeen = true;
+            if (DragonClash.overlapsOthers(w1, DragonClash.boxesOf(w1))) {
+                walkOverlap = true;
+                walkOverlapTicks++;
             }
+        }
+        if (t > 40 && t < 100) {
+            // a player walks at the side of a dragon standing still: stops at its body, cannot push it
+            walker.move(MoverType.SELF, new Vec3(0.2, 0, 0));
+        }
+        if (t == 100) {
+            AABB[] bb = block.partBoxes();
+            StringBuilder sb = new StringBuilder("block onGround=" + block.onGround() + " flying=" + block.isFlying() + " spread=" + block.spreadWings() + " y=" + f(block.getY()) + " parts:");
+            for (int i = 0; i < bb.length; i++) {
+                sb.append(" ").append(i).append("[x ").append(f(bb[i].minX)).append("..").append(f(bb[i].maxX)).append(" y ").append(f(bb[i].minY + 60)).append("..").append(f(bb[i].maxY + 60)).append(" z ").append(f(bb[i].minZ + 80.5)).append("..").append(f(bb[i].maxZ + 80.5)).append("]");
+            }
+            log(sb.toString());
+            log("walker y=" + f(walker.getY()) + " z=" + f(walker.getZ()) + " hcoll=" + walker.horizontalCollision);
+            log("player walking into a dragon's side stopped at x=" + f(walker.getX()) + " (dragon x=" + f(block.getX()) + ", torso edge " + f(block.partBoxes()[0].minX)
+                + "), dragon moved " + f(block.position().distanceTo(new Vec3(0.5, -60, -80.5))));
         }
         if (t == 60) {
             c.hurt(level.damageSources().playerAttack(fake), 4.0F);
-            eHealth = e.getHealth();
-            d.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, e.position());
-            d.setYBodyRot(d.getYHeadRot());
-            d.breatheFire(100, e);
-            f.breatheFire(100, pig);
+            fly.startAiFlight(new Vec3(-80.5, -60, 120.5));
         }
-        if (t >= 60 && t <= 160 && t % 10 == 0) {
-            com.bloodwyrm.caraxes.entity.FireBreath.Jet j = com.bloodwyrm.caraxes.entity.FireBreath.jet(d, 1.0F, null);
-            log("t=" + t + " d asleep=" + d.isAsleep() + " breathing=" + d.isBreathingFire() + " fireTicks=" + d.fireTicks + " aiFireTicks=" + d.aiFireTicks
-                + " d-e dist=" + String.format("%.1f", d.distanceTo(e)) + " jet hits=" + (j.entity() == null ? "-" : j.entity().getType().toShortString()) + " len=" + String.format("%.1f", j.length())
-                + " e hp=" + e.getHealth() + " d act=" + d.mind().activity());
+        if (fly != null && takeoffAt < 0 && t > 60 && fly.isFlying()) {
+            takeoffAt = t - 60;
+            flyY0 = fly.getY();
         }
-        if (t == 62) {
-            log("wild dragon hit by player -> target=" + (c.getTarget() == fake) + " activity=" + c.mind().activity());
+        if (takeoffAt > 0 && t == 60 + takeoffAt + 40) {
+            log("takeoff: in the air after " + takeoffAt + " ticks, climbed " + f(fly.getY() - flyY0) + " blocks in the next 2 s");
         }
-        if (t == 200) {
-            log("wild dragon 140 ticks later -> target=" + (c.getTarget() == fake) + " activity=" + c.mind().activity());
-            log("dragon fire on dragon -> e health " + eHealth + " -> " + e.getHealth() + ", e targets d=" + (e.getTarget() == d)
-                + " e activity=" + e.mind().activity() + " d breathing=" + d.isBreathingFire());
+        if (t > 62 && t < 460) {
+            // the player runs away (sprint speed)
+            fake.setPos(fake.getX(), fake.getY(), fake.getZ() + 0.28);
+            fake.xo = fake.getX();
+            fake.zo = fake.getZ() - 0.28;
+            if (c.isFlying()) {
+                chaseFlew = true;
+            }
+            if (c.isBreathingFire()) {
+                chaseFireTicks++;
+            }
+            if (c.getAction() == com.bloodwyrm.caraxes.entity.ai.DragonAction.SNAP && !wasSnap) { snapAt = t; snaps++; }
+            wasSnap = c.getAction() == com.bloodwyrm.caraxes.entity.ai.DragonAction.SNAP;
+            if (t == snapAt + 8) {
+                double fd = Math.hypot(fake.getX() - c.getX(), fake.getZ() - c.getZ());
+                if (fd <= c.biteReach(fake) * 1.1) chaseBites++;
+            }
+            if (t > 200) {
+                chaseMin = Math.min(chaseMin, c.distanceTo(fake));
+            }
+        }
+        if (t >= 70 && t <= 460 && t % 20 == 0) {
+            log("  c t=" + t + " dist=" + f(c.distanceTo(fake)) + " v=" + f(Math.sqrt((c.getX() - c.xo) * (c.getX() - c.xo) + (c.getZ() - c.zo) * (c.getZ() - c.zo)))
+                + " nav=" + c.getNavigation().isInProgress() + " fire=" + c.isBreathingFire() + " act=" + c.mind().activity() + " action=" + c.getAction()
+                + " zza=" + f(c.zza) + " speed=" + f(c.getSpeed()) + " yaw=" + f(c.getYRot()) + " ground=" + c.onGround() + " asleep=" + c.isAsleep());
+        }
+        if (t == 140 || t == 260 || t == 380) {
+            log("chase t=" + t + " dist=" + f(c.distanceTo(fake)) + " flying=" + c.isFlying() + " target=" + (c.getTarget() == fake));
         }
         if (t == 300) {
-            log("overlapping pair after 260 ticks: still overlapping=" + a1.getBoundingBox().deflate(0.05).intersects(a2.getBoundingBox().deflate(0.05))
-                + " dist=" + String.format("%.2f", a1.distanceTo(a2)));
-            int fire = 0;
-            BlockPos center = pig.blockPosition();
-            for (BlockPos p : BlockPos.betweenClosed(center.offset(-40, -3, -40), center.offset(40, 6, 40))) {
-                if (level.getBlockState(p).getBlock() instanceof BaseFireBlock) {
-                    fire++;
-                }
-            }
-            int fire2 = 0;
-            BlockPos c2 = e.blockPosition();
-            for (BlockPos p : BlockPos.betweenClosed(c2.offset(-40, -3, -40), c2.offset(40, 6, 40))) {
-                if (level.getBlockState(p).getBlock() instanceof BaseFireBlock) {
-                    fire2++;
-                }
-            }
-            log("fire blocks near the pig target=" + fire + ", near the dragon target=" + fire2 + ", pig alive=" + pig.isAlive());
+            log("side by side after 260 ticks: parts overlap=" + DragonClash.overlapsOthers(side1, DragonClash.boxesOf(side1)) + " dist=" + f(side1.distanceTo(side2)));
         }
-        if (t == 400) {
-            log("walk-into test: w1 overlapped w2 at any time=" + overlapSeen + ", w2 pushed by " + String.format("%.2f", w2.getX() - w2StartX)
-                + " blocks, w1 x=" + String.format("%.2f", w1.getX()));
+        if (t == 460) {
+            log("chase: ever flew=" + chaseFlew + ", ticks breathing fire=" + chaseFireTicks + ", closest after 7 s=" + f(chaseMin) + " snaps=" + snaps + " in reach when the jaws close=" + chaseBites);
+            log("walk-into: parts overlapped=" + walkOverlap + " (" + walkOverlapTicks + " ticks), w2 moved " + f(w2.position().distanceTo(new Vec3(100.5, -60, 0.5))) + ", w1 x=" + f(w1.getX()));
             log("DONE");
             level.getServer().halt(false);
         }

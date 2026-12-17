@@ -185,8 +185,19 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
    private boolean refusedLast;
    private int sleptTicks;
 
+   private final DragonPart[] parts;
+   @Nullable
+   private AABB[] partBoxes;
+   /** Set by DragonClash when one of the parts was stopped by another dragon this move. */
+   public boolean partBlocked;
+
    public CaraxesEntity(EntityType<? extends PathfinderMob> type, Level level) {
       super(type, level);
+      this.parts = new DragonPart[DragonBody.COUNT];
+      for (int i = 0; i < DragonBody.COUNT; i++) {
+         this.parts[i] = new DragonPart(this, DragonBody.NAMES[i]);
+      }
+      this.setId(ENTITY_COUNTER.getAndAdd(this.parts.length + 1) + 1);
       this.setMaxUpStep(2.1F);
       this.xpReward = 50;
       this.moveControl = new CaraxesMoveControl(this);
@@ -359,13 +370,78 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
    }
 
    @Override
+   public boolean isMultipartEntity() {
+      return true;
+   }
+
+   @Override
+   public net.minecraftforge.entity.PartEntity<?>[] getParts() {
+      return this.parts;
+   }
+
+   @Override
+   public void setId(int id) {
+      super.setId(id);
+      if (this.parts != null) {
+         for (int i = 0; i < this.parts.length; i++) {
+            this.parts[i].setId(id + i + 1);
+         }
+      }
+   }
+
+   /** The boxes of the wings, neck, head, tail and torso where they are now (null before the first update). */
+   @Nullable
+   public AABB[] partBoxes() {
+      return this.partBoxes;
+   }
+
+   public boolean spreadWings() {
+      return this.isFlying() || this.isPreparingTakeoff() || this.airTicks > 10 && !this.isInWater() && !this.isPassenger();
+   }
+
+   /** Ticks off the ground (a step down or a hop does not spread the wings). */
+   private int airTicks;
+
+   public void updateParts() {
+      if (this.parts == null) {
+         return;
+      }
+      AABB[] boxes = DragonBody.boxes(this, this.getX(), this.getY(), this.getZ(), this.yBodyRot, this.spreadWings());
+      this.partBoxes = boxes;
+      for (int i = 0; i < this.parts.length; i++) {
+         this.parts[i].place(boxes[i]);
+      }
+   }
+
+   @Override
+   public void setPos(double x, double y, double z) {
+      super.setPos(x, y, z);
+      if (this.parts != null) {
+         this.updateParts();
+      }
+   }
+
+   /** A big heavy animal: players and other creatures cannot push it around. */
+   @Override
+   public boolean isPushable() {
+      return false;
+   }
+
+   @Override
    public void tick() {
+      float yawBefore = this.getYRot();
+      float bodyBefore = this.yBodyRot;
+      float headBefore = this.yHeadRot;
       super.tick();
       if (this.tiredMessageCooldown > 0) {
          this.tiredMessageCooldown--;
       }
 
       this.updateAttitude();
+      if (this.chaseTicks > 0) {
+         this.chaseTicks--;
+      }
+      this.airTicks = this.onGround() ? 0 : this.airTicks + 1;
       if (!this.level().isClientSide) {
          this.tickStamina();
          if (this.sleepCooldown > 0) {
@@ -379,11 +455,11 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
                if (this.isVehicle() || this.isFlying()) {
                   this.aiTakeoff = false;
                   this.setPreparingTakeoff(false);
-               } else if (this.serverPrepTicks >= 32) {
+               } else if (this.serverPrepTicks >= TAKEOFF_TICKS) {
                   this.aiTakeoff = false;
                   this.setPreparingTakeoff(false);
                   this.setFlying(true);
-                  this.setDeltaMovement(this.getDeltaMovement().add(0.0, 0.85, 0.0));
+                  this.setDeltaMovement(this.getDeltaMovement().add(0.0, TAKEOFF_LIFT, 0.0));
                }
             } else if (this.serverPrepTicks > 88 || !this.isVehicle() || this.isFlying()) {
                this.setPreparingTakeoff(false);
@@ -409,6 +485,19 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
       }
 
       FireBreath.tick(this);
+      // a dragon cannot swing its wings, neck or tail into another dragon by turning either
+      if (this.isControlledByLocalInstance() && CaraxesConfig.solidDragons() && Math.abs(Mth.wrapDegrees(this.yBodyRot - bodyBefore)) > 0.01F) {
+         boolean spread = this.spreadWings();
+         if (DragonClash.overlapsOthers(this, DragonBody.boxes(this, this.getX(), this.getY(), this.getZ(), this.yBodyRot, spread))
+            && !DragonClash.overlapsOthers(this, DragonBody.boxes(this, this.getX(), this.getY(), this.getZ(), bodyBefore, spread))) {
+            this.setYRot(yawBefore);
+            this.yBodyRot = bodyBefore;
+            if (this.isVehicle()) {
+               this.yHeadRot = headBefore;
+            }
+         }
+      }
+      this.updateParts();
       DragonClash.separate(this);
       DragonClash.riderShove(this);
    }
@@ -421,9 +510,16 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
 
    @Override
    public void move(MoverType type, Vec3 movement) {
+      Vec3 wanted = movement;
+      if (type == MoverType.SELF || type == MoverType.PLAYER) {
+         if (this.partBoxes == null) {
+            this.updateParts();
+         }
+         movement = DragonClash.clipParts(this, movement);
+      }
       super.move(type, movement);
       if (type == MoverType.SELF || type == MoverType.PLAYER) {
-         DragonClash.afterMove(this, movement);
+         DragonClash.afterMove(this, wanted);
       }
    }
 
@@ -688,7 +784,7 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
          speed = Math.min(cruise * 1.3, 0.05 + hd * 0.05);
       }
 
-      double vy = Mth.clamp((wantY - this.getY()) * 0.06, arriving ? -0.45 : -0.3, 0.45);
+      double vy = Mth.clamp((wantY - this.getY()) * 0.09, arriving ? -0.45 : -0.3, gd < 8.0F && !arriving ? 0.75 : 0.5);
       if (this.horizontalCollision && this.aiAirBlocked <= 60) {
          vy = 0.35;
       }
@@ -963,7 +1059,7 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
    private void tickTakeoffDust() {
       if (!this.isPreparingTakeoff()) {
          this.clientPrepAge = 0;
-      } else if (++this.clientPrepAge > 8 && this.onGround()) {
+      } else if (++this.clientPrepAge > 2 && this.onGround()) {
          float yaw = this.yBodyRot * (float) (Math.PI / 180.0);
          double sx = (double)Mth.cos(yaw);
          double sz = (double)Mth.sin(yaw);
@@ -1393,7 +1489,8 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
 
          this.travelGoal = pos;
          this.travelTick = this.tickCount;
-         boolean mayFly = this.wantsToFly() && !this.isLeashed() && (this.aiLandCooldown <= 0 || urgency == CaraxesEntity.Urgency.URGENT || dist > 96.0);
+         boolean chase = urgency == CaraxesEntity.Urgency.CHASE;
+         boolean mayFly = this.wantsToFly() && !this.isLeashed() && (this.aiLandCooldown <= 0 || urgency == CaraxesEntity.Urgency.URGENT || chase || dist > 96.0);
          if (mayFly && dist > urgency.flyBeyond * 1.5) {
             this.startAiFlight(this.landingSpotNear(pos, 10));
             if (this.isPreparingTakeoff()) {
@@ -1408,7 +1505,7 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
             boolean reaches = path.canReach() || left < 3.0;
             boolean detour = (double)path.getNodeCount() > dist * 2.5 + 16.0;
             boolean cliff = !reaches && Math.abs(pos.y - this.getY()) > 5.0;
-            if (mayFly && dist > 12.0 && (!reaches && (left > 10.0 || cliff) || dist > urgency.flyBeyond || detour && dist > 24.0)) {
+            if (mayFly && dist > 12.0 && (!reaches && (left > 10.0 || cliff) || !chase && (dist > urgency.flyBeyond || detour && dist > 24.0))) {
                this.startAiFlight(this.landingSpotNear(pos, 10));
                if (this.isPreparingTakeoff()) {
                   return true;
@@ -1416,7 +1513,7 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
             }
 
             return nav.moveTo(path, speed);
-         } else if (mayFly && dist > 10.0) {
+         } else if (mayFly && dist > (chase ? 24.0 : 10.0)) {
             this.startAiFlight(this.landingSpotNear(pos, 10));
             return this.isPreparingTakeoff();
          } else {
@@ -1529,7 +1626,16 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
       double sx = (double)Mth.cos(yaw);
       double sz = (double)Mth.sin(yaw);
 
-      for (double dist : new double[]{4.5, 3.5, 2.5}) {
+      double reach = 2.5;
+      if (this.partBoxes != null) {
+         for (AABB b : this.partBoxes) {
+            reach = Math.max(reach, Math.max(Math.abs(b.maxX - this.getX()), Math.abs(b.minX - this.getX())));
+            reach = Math.max(reach, Math.max(Math.abs(b.maxZ - this.getZ()), Math.abs(b.minZ - this.getZ())));
+         }
+         reach = Math.min(reach, this.getBbWidth() * 0.5 + 12.0);
+      }
+      double torso = this.getBbWidth() * 0.5;
+      for (double dist : new double[]{torso + 1.2, torso + 2.5, torso + 4.0, reach + 1.0, 4.5, 3.5, 2.5}) {
          for (int side : new int[]{1, -1}) {
             double x = this.getX() + sx * dist * (double)side;
             double z = this.getZ() + sz * dist * (double)side;
@@ -1576,7 +1682,7 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
          if (this.isPreparingTakeoff()) {
             if (this.isFlying()) {
                this.setPreparingTakeoff(false);
-            } else if (++this.prepTicks >= 32 || !this.onGround()) {
+            } else if (++this.prepTicks >= TAKEOFF_TICKS || !this.onGround()) {
                this.launch();
             }
          } else if (!this.isFlying() && RiderInput.ascend && this.takeoffCooldown <= 0) {
@@ -1595,10 +1701,14 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
       }
    }
 
+   /** How long the dragon beats its wings on the ground before it lifts off, and how hard it jumps up. */
+   public static final int TAKEOFF_TICKS = 9;
+   public static final double TAKEOFF_LIFT = 1.15;
+
    private void launch() {
       this.setPreparingTakeoff(false);
       this.setFlying(true);
-      this.setDeltaMovement(this.getDeltaMovement().add(0.0, 0.85, 0.0));
+      this.setDeltaMovement(this.getDeltaMovement().add(0.0, TAKEOFF_LIFT, 0.0));
       CaraxesNetwork.sendFlight(this, true);
    }
 
@@ -1635,8 +1745,11 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
    }
 
    protected float turnRateScale() {
-      return 1.0F;
+      return this.chaseTicks > 0 ? 1.8F : 1.0F;
    }
+
+   /** Ticks left of running after something (turns faster meanwhile); set by the combat AI. */
+   public int chaseTicks;
 
    @Override
    public void travel(Vec3 input) {
@@ -1827,7 +1940,9 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
    public static enum Urgency {
       CASUAL(64.0),
       NORMAL(40.0),
-      URGENT(22.0);
+      URGENT(22.0),
+      /** Running after prey on the ground: only takes to the air if it cannot get there on foot. */
+      CHASE(1.0E9);
 
       final double flyBeyond;
 
