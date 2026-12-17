@@ -5,6 +5,7 @@ import com.bloodwyrm.caraxes.client.model.BedrockModel;
 import com.bloodwyrm.caraxes.client.model.ModelBone;
 import com.bloodwyrm.caraxes.client.model.ModelCube;
 import com.bloodwyrm.caraxes.entity.CaraxesEntity;
+import com.bloodwyrm.caraxes.entity.ai.DragonAction;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -146,6 +147,8 @@ public final class CaraxesAnimator {
       st.updateWeights(dt);
       this.updateAir(in, st, now, dt, model.profile);
       this.updateIdleLife(st, now, dt);
+      updateRoar(in, st, dt);
+      float calm = 1.0F - st.roarW;
       AnimContext ctx = new AnimContext();
       fillQueries(in, ctx);
       ctx.setVariable("variable.flap", st.flapPhase * 360.0);
@@ -157,10 +160,10 @@ public final class CaraxesAnimator {
       ctx.setVariable("variable.ground", (double)st.ground);
       ctx.setVariable("variable.speed", (double)st.speed);
       ctx.setVariable("variable.breath", now * 86.0 + st.seedOffset);
-      ctx.setVariable("variable.look_yaw", (double)st.lookYaw);
-      ctx.setVariable("variable.look_pitch", (double)st.lookPitch);
-      ctx.setVariable("variable.head_tilt", (double)st.headTilt);
-      ctx.setVariable("variable.sniff", (double)st.sniff);
+      ctx.setVariable("variable.look_yaw", (double)(st.lookYaw * calm));
+      ctx.setVariable("variable.look_pitch", (double)(st.lookPitch * calm));
+      ctx.setVariable("variable.head_tilt", (double)(st.headTilt * calm));
+      ctx.setVariable("variable.sniff", (double)(st.sniff * calm));
       ctx.setVariable("variable.tail_swish", (double)st.tailSwish);
       ctx.setVariable("variable.wing_rouse", (double)st.wingRouse);
       ctx.setVariable("variable.shift", (double)st.shift);
@@ -181,7 +184,7 @@ public final class CaraxesAnimator {
          }
       }
 
-      float noLook = 1.0F - st.fireW;
+      float noLook = (1.0F - st.fireW) * calm;
       this.overlay("look_at_player", now, model, ctx, air * 0.7F * noLook);
       this.overlay("look_at_playerground", now, model, ctx, ground * noLook);
       this.overlay("look_at_player_sit", now, model, ctx, sit * noLook);
@@ -196,6 +199,7 @@ public final class CaraxesAnimator {
       }
 
       GroundRig.idleLife(model, now + st.seedOffset, now * 86.0 + st.seedOffset, Math.min(1.0F, idleLife) * noLook);
+      this.applyRoar(model, ctx, st, Math.min(1.0F, ground + sit));
       LandingRig.applyApproach(model, st.landing.approach * air, now);
       if (st.prepW > 0.001F) {
          applyTakeoffPrep(model, st, now);
@@ -221,6 +225,43 @@ public final class CaraxesAnimator {
       }
 
       updateEyes(model, st, now);
+   }
+
+   /** Weight and clock of the roar clips: they follow the ROAR action and fade out if it is cut short. */
+   private static void updateRoar(AnimInput in, CaraxesAnimator.State st, float dt) {
+      boolean on = DragonAction.byId(in.action) == DragonAction.ROAR;
+      if (on) {
+         st.roarAge = in.actionAge;
+      } else {
+         st.roarAge += dt;
+      }
+
+      st.roarW = st.roarW + ((on ? 1.0F : 0.0F) - st.roarW) * Math.min(1.0F, (on ? 12.0F : 3.0F) * dt);
+      if (st.roarW < 0.003F) {
+         st.roarW = 0.0F;
+      }
+   }
+
+   /**
+    * The rider roar (tools/roar_anim.py): neck and head reach forward and sway a little while the jaw is wide open.
+    * On the ground the chest leans in and the wings mantle; the limb IK keeps the wing palms planted.
+    */
+   private void applyRoar(BedrockModel model, AnimContext ctx, CaraxesAnimator.State st, float grounded) {
+      if (st.roarW <= 0.0F) {
+         return;
+      }
+
+      BedrockAnimation head = this.animations.get("animation.adult_caraxes.roar");
+      BedrockAnimation body = this.animations.get("animation.adult_caraxes.roar_ground");
+      ctx.animTime = Math.min((double)st.roarAge, head != null ? head.length : 0.0);
+      if (head != null) {
+         head.applyAdditive(model, ctx, st.roarW);
+      }
+
+      if (body != null && grounded > 0.001F) {
+         ctx.animTime = Math.min((double)st.roarAge, body.length);
+         body.applyAdditive(model, ctx, st.roarW * grounded);
+      }
    }
 
    private static void scalePose(BedrockModel model) {
@@ -814,6 +855,8 @@ public final class CaraxesAnimator {
 
    public static final class State {
       public float fireW;
+      public float roarW;
+      float roarAge = 100.0F;
       int seenEventTick = -1000;
       double nextMoodCue;
       float biteW;

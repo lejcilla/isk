@@ -1326,7 +1326,7 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
 
    public void roar() {
       if (!this.level().isClientSide) {
-         this.setAction(DragonAction.ROAR, 50);
+         this.setAction(DragonAction.ROAR, 70);
          this.playSound(SoundEvents.ENDER_DRAGON_GROWL, 4.0F, 0.75F + this.random.nextFloat() * 0.15F);
 
          for (CaraxesEntity other : this.level().getEntitiesOfClass(CaraxesEntity.class, this.getBoundingBox().inflate(48.0), o -> o != this)) {
