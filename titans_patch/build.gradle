@@ -1,0 +1,34 @@
+// Builds only the patched classes of Titans of the Wild against the original jar,
+// then tools/patch_jar.py swaps them into a copy of that jar.
+plugins {
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+}
+
+version = '0.22.21'
+group = 'com.bloodwyrm.caraxes'
+base { archivesName = 'titans_patch' }
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+}
+
+repositories {
+    flatDir { dirs 'libs' }
+    maven {
+        url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+        content { includeGroup('software.bernie.geckolib'); includeGroup('com.eliotlash.mclib') }
+    }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.0'
+    compileOnly fg.deobf('local:titans_of_the_wild:0.22.20')
+    compileOnly fg.deobf('software.bernie.geckolib:geckolib-forge-1.20.1:4.4.9')
+    compileOnly 'com.eliotlash.mclib:mclib:20'
+}
+
+tasks.named('jar', Jar).configure { finalizedBy 'reobfJar' }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
