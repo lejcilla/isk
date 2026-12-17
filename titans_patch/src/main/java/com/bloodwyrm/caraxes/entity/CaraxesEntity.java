@@ -409,6 +409,22 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
       }
 
       FireBreath.tick(this);
+      DragonClash.separate(this);
+      DragonClash.riderShove(this);
+   }
+
+   /** Dragons are solid to each other: one cannot walk or fly through another. */
+   @Override
+   public boolean canCollideWith(Entity other) {
+      return DragonClash.collides(this, other) || super.canCollideWith(other);
+   }
+
+   @Override
+   public void move(MoverType type, Vec3 movement) {
+      super.move(type, movement);
+      if (type == MoverType.SELF || type == MoverType.PLAYER) {
+         DragonClash.afterMove(this, movement);
+      }
    }
 
    @Override
@@ -922,6 +938,23 @@ public class CaraxesEntity extends PathfinderMob implements OwnableEntity {
       if (hurt && !this.level().isClientSide) {
          this.wakeUp(1200);
          this.mind().onHurt(source.getEntity(), amount);
+         // a wild dragon a player hits turns on that player
+         if (source.getEntity() instanceof Player attacker
+            && attacker != this.getControllingPassenger()
+            && !this.isTame()
+            && !this.isRidden()
+            && this.isAlive()
+            && CaraxesConfig.wildDragonsFightBack()) {
+            this.mind().retaliate(attacker);
+         } else if (source.getEntity() instanceof LivingEntity dragon
+            && !(dragon instanceof CaraxesEntity)
+            && DragonClash.isDragon(dragon)
+            && !this.isRidden()
+            && this.isAlive()
+            && CaraxesConfig.dragonFireHurtsDragons()) {
+            // burnt or bitten by one of the Fire & Steel dragons
+            this.mind().retaliate(dragon);
+         }
       }
 
       return hurt;

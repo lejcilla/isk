@@ -26,6 +26,9 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ClipContext.Block;
 import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -260,6 +263,10 @@ public final class FireBreath {
          DamageSource var9 = new DamageSource(
             var1.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.IN_FIRE), var0, (Entity)(var8 != null ? var8 : var0)
          );
+         // dragons are fire-proof, so dragon fire hits other dragons as a plain attack instead of as flames
+         DamageSource dragonSrc = new DamageSource(
+            var1.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.MOB_ATTACK), var0, var0
+         );
          HashSet var10 = new HashSet();
          AABB var11 = new AABB(var6, var4.end()).inflate(1.5 + var3.width());
 
@@ -271,7 +278,7 @@ public final class FireBreath {
                double var18 = var15.subtract(var5.scale(var16)).length();
                double var20 = (0.7 + Math.max(0.0, var16) * 0.03) * var3.width() + (double)var13.getBbWidth() * 0.5;
                if (var18 <= var20 && var1.clip(new ClipContext(var6, var14, Block.COLLIDER, Fluid.NONE, var0)).getType() != Type.BLOCK) {
-                  burn(var13, var9, var22, var5.scale(0.15 * var3.push()), var3);
+                  burn(var0, var13, var9, dragonSrc, var22, var5.scale(0.15 * var3.push()), var3);
                   var10.add(var13);
                }
             }
@@ -286,19 +293,124 @@ public final class FireBreath {
             if (var27 <= var23 && var1.clip(new ClipContext(var24, var17, Block.COLLIDER, Fluid.NONE, var0)).getType() != Type.BLOCK) {
                Vec3 var28 = var17.subtract(var24);
                Vec3 var21 = var28.lengthSqr() < 1.0E-4 ? var5 : new Vec3(var28.x, 0.0, var28.z).normalize().add(0.0, 0.3, 0.0);
-               burn(var26, var9, var22 * (float)(1.0 - 0.4 * var27 / var23), var21.scale(0.12 * var3.push()), var3);
+               burn(var0, var26, var9, dragonSrc, var22 * (float)(1.0 - 0.4 * var27 / var23), var21.scale(0.12 * var3.push()), var3);
+            }
+         }
+
+         // real fire where the flames touch: on the block the jet hits and in a patch around where it lands
+         if (CaraxesConfig.fireBurnsBlocks()
+            && (var8 instanceof net.minecraft.world.entity.player.Player
+               || CaraxesConfig.aiFireBurnsBlocks() && ForgeEventFactory.getMobGriefingEvent(var1, var0))) {
+            burnBlocks(var0, var1, var2, var3, var4, var24, var23);
+         }
+      }
+   }
+
+   /** Sets blocks alight where the jet lands and in a patch around it (not through walls), and along the way where it skims the ground. */
+   private static void burnBlocks(CaraxesEntity d, Level level, RandomSource rnd, FireBreath.Style st, FireBreath.Jet j, Vec3 center, double radius) {
+      if (j.block() != null && j.normal() != null) {
+         Direction face = Direction.getNearest(j.normal().x, j.normal().y, j.normal().z);
+         ignite(level, j.block().relative(face));
+         ignite(level, j.block().above());
+      }
+
+      if (j.entity() != null) {
+         BlockPos under = j.entity().blockPosition();
+         for (int y = 0; y <= 3; y++) {
+            if (ignite(level, under.below(y))) {
+               break;
             }
          }
       }
+
+      // the jet skimming over grass, leaves or the ground sets it alight too
+      if (d.fireTicks % 2 == 0) {
+         int steps = (int)Math.min(48.0, j.length() / 1.5);
+         for (int i = 2; i <= steps; i++) {
+            if (rnd.nextFloat() < 0.35F) {
+               Vec3 at = j.mouth().add(j.dir().scale(j.length() * i / Math.max(1, steps)));
+               BlockPos q = BlockPos.containing(at);
+               BlockState s = level.getBlockState(q);
+               if (!s.isAir() && s.canBeReplaced() && s.getFluidState().isEmpty()) {
+                  ignite(level, q);
+               } else if (s.isAir() && !level.getBlockState(q.below()).isAir()) {
+                  ignite(level, q);
+               }
+            }
+         }
+      }
+
+      if (!j.landed()) {
+         return;
+      }
+
+      int tries = (int)Math.max(1L, Math.round(4.0 * CaraxesConfig.fireBurnAmount() * st.burnRadius()));
+      for (int i = 0; i < tries; i++) {
+         double a = rnd.nextDouble() * Math.PI * 2.0;
+         double r = radius * Math.sqrt(rnd.nextDouble());
+         int x = Mth.floor(center.x + Math.cos(a) * r);
+         int z = Mth.floor(center.z + Math.sin(a) * r);
+         int top = Mth.floor(center.y) + 3;
+         for (int y = top; y >= top - 8; y--) {
+            BlockPos q = new BlockPos(x, y, z);
+            if (open(level, q) && !open(level, q.below())) {
+               Vec3 qc = Vec3.atCenterOf(q);
+               if (level.clip(new ClipContext(center, qc, Block.COLLIDER, Fluid.NONE, d)).getType() != Type.BLOCK) {
+                  ignite(level, q);
+               }
+               break;
+            }
+         }
+      }
+   }
+
+   private static boolean open(Level level, BlockPos pos) {
+      BlockState s = level.getBlockState(pos);
+      return s.isAir() || s.canBeReplaced() && s.getFluidState().isEmpty();
+   }
+
+   /** Puts fire at pos if it is air or a plant (grass, flowers, snow layer) and fire can stay there. */
+   private static boolean ignite(Level level, BlockPos pos) {
+      if (!level.isLoaded(pos)) {
+         return false;
+      }
+      BlockState s = level.getBlockState(pos);
+      if (!s.isAir() && !(s.canBeReplaced() && s.getFluidState().isEmpty())) {
+         return false;
+      }
+      if (s.getBlock() instanceof BaseFireBlock) {
+         return true;
+      }
+      BlockState fire = BaseFireBlock.getState(level, pos);
+      if (!fire.canSurvive(level, pos)) {
+         return false;
+      }
+      level.setBlock(pos, fire, 11);
+      return true;
    }
 
    private static boolean burns(CaraxesEntity var0, @Nullable LivingEntity var1, Entity var2) {
       return var2 instanceof LivingEntity && var2.isAlive() && var2 != var1 && !var0.hasPassenger(var2) && (var1 != null || !var0.mind().spares(var2));
    }
 
-   private static void burn(Entity var0, DamageSource var1, float var2, Vec3 var3, FireBreath.Style var4) {
+   private static void burn(CaraxesEntity from, Entity var0, DamageSource var1, DamageSource dragonSrc, float var2, Vec3 var3, FireBreath.Style var4) {
       var0.setSecondsOnFire(var4.burnSeconds());
-      if (var0.hurt(var1, var2)) {
+      boolean hit;
+      if (DragonClash.isDragon(var0) && CaraxesConfig.dragonFireHurtsDragons()) {
+         // a dragon caught in another dragon's fire gets hurt (they are fire-proof otherwise) and fights back
+         DragonClash.burningFrom = from;
+         try {
+            hit = var0.hurt(dragonSrc, var2);
+         } finally {
+            DragonClash.burningFrom = null;
+         }
+         if (hit) {
+            DragonClash.onBurnedByDragon(var0, from);
+         }
+      } else {
+         hit = var0.hurt(var1, var2);
+      }
+      if (hit) {
          var0.setDeltaMovement(var0.getDeltaMovement().add(var3));
       }
    }

@@ -338,9 +338,27 @@ public class DragonEntity extends TamableAnimal implements GeoEntity {
       return !this.isEgg() && super.isPushable();
    }
 
+   /** Dragons are solid to each other: one cannot walk or fly through another. */
+   @Override
+   public boolean canCollideWith(Entity other) {
+      return !this.isEgg() && com.bloodwyrm.caraxes.entity.DragonClash.collides(this, other) || super.canCollideWith(other);
+   }
+
+   @Override
+   public void move(MoverType type, Vec3 movement) {
+      super.move(type, movement);
+      if (!this.isEgg() && (type == MoverType.SELF || type == MoverType.PLAYER)) {
+         com.bloodwyrm.caraxes.entity.DragonClash.afterMove(this, movement);
+      }
+   }
+
    @Override
    public void aiStep() {
       super.aiStep();
+      if (!this.isEgg()) {
+         com.bloodwyrm.caraxes.entity.DragonClash.separate(this);
+         com.bloodwyrm.caraxes.entity.DragonClash.riderShove(this);
+      }
       if (!this.level().isClientSide) {
          if (this.isVehicle()) {
             this.getNavigation().stop();

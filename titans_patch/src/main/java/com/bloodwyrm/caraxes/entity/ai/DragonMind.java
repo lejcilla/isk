@@ -987,6 +987,56 @@ public final class DragonMind {
       }
    }
 
+   /**
+    * Fights back against whoever just hurt the dragon (a player hitting a wild dragon, a dragon burning it), no matter
+    * the dragon's mood. Only its owner, creative/spectator players and its own rider's mount are left alone.
+    */
+   public boolean retaliate(LivingEntity attacker) {
+      if (attacker == this.d || !attacker.isAlive() || attacker.isRemoved() || this.d.isRidden() || this.isOwner(attacker)) {
+         return false;
+      }
+      if (attacker instanceof Player pl && (pl.isCreative() || pl.isSpectator())) {
+         this.lookAt(attacker, 80);
+         return false;
+      }
+      if (attacker.getVehicle() == this.d || this.d.getVehicle() == attacker) {
+         return false;
+      }
+      LivingEntity current = this.d.getTarget();
+      this.grudge.merge(attacker.getUUID(), 40.0F, Float::sum);
+      if (current == attacker) {
+         this.anger = Math.max(this.anger, 60.0F);
+         this.combatTicks = 0;
+         if (this.activity != Activity.COMBAT) {
+            this.set(Activity.COMBAT, 99999);
+         }
+         return true;
+      }
+      // already busy with someone who is fighting it too: finish that first
+      if (current != null && current.isAlive() && current.getLastHurtByMob() == this.d && this.d.getLastHurtByMob() == current
+         && this.d.tickCount - this.d.getLastHurtByMobTimestamp() < 60 && current != attacker && this.combatTicks < 100) {
+         return false;
+      }
+      this.reason = TargetReason.SELF_DEFENSE;
+      this.combatTicks = 0;
+      this.snaps = 0;
+      this.fleeFrom = null;
+      this.fleePos = null;
+      this.fleeTicks = 0;
+      this.fear = Math.min(this.fear, 30.0F);
+      this.d.setTarget(attacker);
+      this.d.wakeUp(600);
+      this.lookAt(attacker, 100);
+      this.set(Activity.COMBAT, 99999);
+      this.anger = Math.max(this.anger, 60.0F);
+      this.other = null;
+      this.encounter = null;
+      if (attacker instanceof CaraxesEntity rival) {
+         rival.mind().onChallenged(this.d);
+      }
+      return true;
+   }
+
    public void clearCombat() {
       if (this.d.getTarget() != null) {
          this.d.setTarget(null);

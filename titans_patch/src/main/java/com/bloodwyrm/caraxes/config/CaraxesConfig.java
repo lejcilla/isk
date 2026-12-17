@@ -23,6 +23,9 @@ public final class CaraxesConfig {
    private static final BooleanValue AI_FIRE;
    private static final BooleanValue AI_FIRE_BURNS_BLOCKS;
    private static final BooleanValue AI_GRAB_PREY;
+   private static final BooleanValue WILD_FIGHT_BACK;
+   private static final BooleanValue DRAGON_FIRE_HURTS_DRAGONS;
+   private static final BooleanValue SOLID_DRAGONS;
    private static final BooleanValue WATER_EFFECTS;
    private static final DoubleValue WATER_EFFECT_AMOUNT;
 
@@ -56,6 +59,18 @@ public final class CaraxesConfig {
 
    public static boolean aiGrabPrey() {
       return bool(AI_GRAB_PREY);
+   }
+
+   public static boolean wildDragonsFightBack() {
+      return bool(WILD_FIGHT_BACK);
+   }
+
+   public static boolean dragonFireHurtsDragons() {
+      return bool(DRAGON_FIRE_HURTS_DRAGONS);
+   }
+
+   public static boolean solidDragons() {
+      return bool(SOLID_DRAGONS);
    }
 
    public static boolean waterEffects() {
@@ -148,8 +163,17 @@ public final class CaraxesConfig {
       b.comment("How dragons behave on their own (when nobody rides them).").push("behaviour");
       AI_FIRE = b.comment("Whether dragons may breathe fire on their own in a fight.").define("aiFire", true);
       AI_FIRE_BURNS_BLOCKS = b.comment("Whether fire a dragon breathes on its own sets blocks alight (also needs fireBurnsBlocks and mobGriefing).")
-         .define("aiFireBurnsBlocks", false);
+         .define("aiFireSetsBlocksAlight", true);
       AI_GRAB_PREY = b.comment("Whether dragons may seize smaller creatures in their jaws, shake them and throw them.").define("aiGrabPrey", true);
+      WILD_FIGHT_BACK = b.comment("Whether a wild (untamed) dragon turns on a player who hits it and attacks them (not in creative mode).")
+         .define("wildDragonsFightBack", true);
+      DRAGON_FIRE_HURTS_DRAGONS = b.comment("Whether dragon fire hurts other dragons, and a burnt dragon fights the dragon that burnt it.")
+         .define("dragonFireHurtsDragons", true);
+      SOLID_DRAGONS = b.comment(
+            "Whether dragons are solid to each other like blocks: they cannot walk or fly through one another, a dragon walking",
+            "into another one shoves it out of the way (big ones shove small ones easily) or steps around it."
+         )
+         .define("solidDragons", true);
       b.pop();
       b.comment("Effects you see (read by each player's own game).").push("effects");
       WATER_EFFECTS = b.comment("Whether a dragon flying low over water stirs it up: ripples spreading under its wings, foam and spray.")
