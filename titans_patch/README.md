@@ -1,10 +1,10 @@
-# Titans of the Wild 0.22.23 patch
+# Titans of the Wild 0.22.24 patch
 
 Builds only the changed classes against the 0.22.22 jar and swaps them into a copy of it
 (the full source of the mod is not in this repository).
 
-* **New rider roar** (R): the dragon keeps its wings down on the ground, leans its chest in and reaches its neck
-  forward, then roars straight ahead with the jaw wide open while the neck sways slowly from side to side (3.5 s).
+* **New rider roar** (R): the dragon leaves its wings exactly as they are, lifts its neck slightly and tips
+  its head up, then roars straight ahead with the jaw wide open while the neck sways slowly from side to side (3.5 s).
   It no longer looks around or follows the rider's view while roaring. The keys are in `tools/roar_anim.py`
   (authored and previewed on Drogon in Blockbench); `python3 tools/roar_anim.py` regenerates
   `anim/roar.animation.json`, which `make_jar.sh` adds to the mod's animation file.
@@ -29,4 +29,4 @@ Builds only the changed classes against the 0.22.22 jar and swaps them into a co
 Config file: `config/caraxes-common.toml`.
 
 Build: put the 0.22.22 jar at `libs/titans_of_the_wild-0.22.22.jar`, then `tools/make_jar.sh` (JDK 17) writes
-`../dist/titans_of_the_wild-0.22.23.jar`. `testmod/PatchTest.java` is the throwaway in-game check used on a Forge server.
+`../dist/titans_of_the_wild-0.22.24.jar`. `testmod/PatchTest.java` is the throwaway in-game check used on a Forge server.

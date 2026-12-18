@@ -3,8 +3,8 @@
 Keys are additive on top of whatever the dragon is doing, in Bedrock convention (degrees; +x pitches
 down, jaw +x opens). `python3 tools/roar_anim.py` writes anim/roar.animation.json with two clips:
   animation.adult_caraxes.roar         neck, head, jaw: played in every state
-  animation.adult_caraxes.roar_ground  chest lean, tail and wings: weighted by how grounded the dragon is
-On the ground the game's limb IK keeps the wing palms planted, so the wings stay down on the ground.
+  animation.adult_caraxes.roar_ground  tail only: weighted by how grounded the dragon is
+The wings are never touched.
 """
 import json, math, os, re
 
@@ -14,33 +14,25 @@ def J(v):  # jaw tremble while the roar is held
     return f"{v}+1.2*math.sin(query.life_time*1300)"
 
 ROAR = {
-    # chest leans forward and down over the forelimbs (arching), the shoulders counter-rotate so the wings stay planted
-    "drogon3": {"rotation": [(0, [0, 0, 0]), (0.35, [-2.5, 0, 0]), (0.85, [7, 0, 0]), (2.9, [7, 0, 0]), (3.5, [0, 0, 0])]},
-    # neck reaches forward and down, then the head lifts back up so it roars straight ahead
-    "Neck":    {"rotation": [(0, [0, 0, 0]), (0.35, [-4, 0, 0]), (0.85, [9, 0, 0]), (1.45, [10, 6, 0]),
-                             (2.15, [9, -6, 0]), (2.75, [10, 2.5, 0]), (3.1, [6, 0, 0]), (3.5, [0, 0, 0])]},
-    "Neck2":   {"rotation": [(0, [0, 0, 0]), (0.35, [-2, 0, 0]), (0.85, [5, 0, 0]), (1.45, [5, 5, 0]),
-                             (2.15, [4.5, -5, 0]), (2.75, [5, 2, 0]), (3.1, [3, 0, 0]), (3.5, [0, 0, 0])]},
-    "Neck4":   {"rotation": [(0, [0, 0, 0]), (0.35, [-1, 0, 0]), (0.85, [-5, 0, 0]), (1.45, [-5, 3.5, 0]),
-                             (2.15, [-4.5, -3.5, 0]), (2.75, [-5, 1.5, 0]), (3.1, [-3, 0, 0]), (3.5, [0, 0, 0])]},
-    "drogon2": {"rotation": [(0, [0, 0, 0]), (0.35, [-4, 0, 0]), (0.85, [-15, 0, 0]), (1.45, [-16, -4, -3]),
-                             (2.15, [-15, 4, 3]), (2.75, [-16, -1.5, -1]), (3.1, [-9, 0, 0]), (3.5, [0, 0, 0])]},
-    "jaw":     {"rotation": [(0, [0, 0, 0]), (0.35, [7, 0, 0]), (0.8, [J(48), 0, 0]), (2.7, [J(45), 0, 0]),
-                             (3.05, [24, 0, 0]), (3.4, [0, 0, 0])]},
+    # the neck lifts a little and sways slowly from side to side; the head tips up so the open jaw stays off the ground
+    "Neck":    {"rotation": [(0, [0, 0, 0]), (0.35, [-2, 0, 0]), (0.85, [-4, 0, 0]), (1.45, [-4, 6, 0]),
+                             (2.15, [-4, -6, 0]), (2.75, [-4, 2.5, 0]), (3.1, [-2, 0, 0]), (3.5, [0, 0, 0])]},
+    "Neck2":   {"rotation": [(0, [0, 0, 0]), (0.35, [-1, 0, 0]), (0.85, [-1, 0, 0]), (1.45, [-1, 5, 0]),
+                             (2.15, [-1, -5, 0]), (2.75, [-1, 2, 0]), (3.1, [-0.5, 0, 0]), (3.5, [0, 0, 0])]},
+    "Neck4":   {"rotation": [(0, [0, 0, 0]), (0.35, [0, 0, 0]), (0.85, [2, 0, 0]), (1.45, [2, 3.5, 0]),
+                             (2.15, [2, -3.5, 0]), (2.75, [2, 1.5, 0]), (3.1, [1, 0, 0]), (3.5, [0, 0, 0])]},
+    "drogon2": {"rotation": [(0, [0, 0, 0]), (0.35, [-4, 0, 0]), (0.85, [-12, 0, 0]), (1.45, [-12, -4, -3]),
+                             (2.15, [-12, 4, 3]), (2.75, [-12, -1.5, -1]), (3.1, [-7, 0, 0]), (3.5, [0, 0, 0])]},
+    "jaw":     {"rotation": [(0, [0, 0, 0]), (0.35, [7, 0, 0]), (0.8, [J(42), 0, 0]), (2.7, [J(40), 0, 0]),
+                             (3.05, [22, 0, 0]), (3.4, [0, 0, 0])]},
     "tongue":  {"rotation": [(0, [0, 0, 0]), (0.8, [-6, 0, 0]), (2.7, [-6, 0, 0]), (3.3, [0, 0, 0])]},
     "tongue2": {"rotation": [(0, [0, 0, 0]), (0.8, [-8, 0, 0]), (2.7, [-8, 0, 0]), (3.3, [0, 0, 0])]},
     "Tail":    {"rotation": [(0, [0, 0, 0]), (0.85, [-2, 0, 0]), (2.9, [-2, 0, 0]), (3.5, [0, 0, 0])]},
     "Tail2":   {"rotation": [(0, [0, 0, 0]), (1.0, [3, 0, 0]), (2.9, [3, 0, 0]), (3.5, [0, 0, 0])]},
 }
 
-# wings stay down on the ground: shoulders counter the chest lean, elbows lift a little (mantling) and the fingers fan out
-WING_RIGHT = {
-    "rightwing2": [(0, [0, 0, 0]), (0.35, [2.5, 0, 1]), (0.85, [-7, 0, 6]), (2.9, [-7, 0, 6]), (3.5, [0, 0, 0])],
-    "rightwing4": [(0, [0, 0, 0]), (0.85, [0, 0, -4]), (2.9, [0, 0, -4]), (3.5, [0, 0, 0])],
-    "rightwing13": [(0, [0, 0, 0]), (0.9, [0, 7, 0]), (2.9, [0, 7, 0]), (3.5, [0, 0, 0])],
-    "rightwing5": [(0, [0, 0, 0]), (0.9, [0, 4.5, 0]), (2.9, [0, 4.5, 0]), (3.5, [0, 0, 0])],
-    "rightwing1": [(0, [0, 0, 0]), (0.9, [0, 2, 0]), (2.9, [0, 2, 0]), (3.5, [0, 0, 0])],
-}
+# no wing or chest keys: the wings are left exactly as the dragon holds them
+WING_RIGHT = {}
 ROAR_LENGTH = 3.5
 
 # ---------------------------------------------------------------- molang
