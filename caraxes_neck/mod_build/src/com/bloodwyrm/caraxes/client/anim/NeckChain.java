@@ -32,11 +32,11 @@ public final class NeckChain {
    static final float[] CA = new float[]{0.0F, 0.175F, 0.352F, 0.659F};
    static final float[] CB = new float[]{0.175F, 0.352F, 0.659F, 1.0F};
    private static final float D2R = (float)(Math.PI / 180.0);
-   static float BOW_RISE = Float.parseFloat(System.getProperty("bow.rise", "54"));
-   static float BOW_CURL = Float.parseFloat(System.getProperty("bow.curl", "135"));
-   static float CURL_A = Float.parseFloat(System.getProperty("bow.ca", "0.1"));
-   static float CURL_B = Float.parseFloat(System.getProperty("bow.cb", "0.55"));
-   static float BOW_HEAD = Float.parseFloat(System.getProperty("bow.head", "38"));
+   static final float BOW_RISE = 54F;
+   static final float BOW_CURL = 135F;
+   static final float CURL_A = 0.1F;
+   static final float CURL_B = 0.55F;
+   static final float BOW_HEAD = 38F;
    private static final Map<BedrockModel, NeckChain.Rig> RIGS = new WeakHashMap<>();
    private static final Map<Object, NeckChain.Live> LIVE = new WeakHashMap<>();
 

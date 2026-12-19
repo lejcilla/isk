@@ -37,7 +37,7 @@ lang.update({"subtitles.caraxes.idle": "Caraxes rumbles", "subtitles.caraxes.gro
   "subtitles.caraxes.death": "Caraxes dies", "subtitles.caraxes.breath": "Caraxes breathes fire",
   "subtitles.caraxes.wing": "Caraxes's wings beat"})
 rep['assets/caraxes/lang/en_us.json'] = json.dumps(lang, indent=2, ensure_ascii=False).encode()
-toml = zin.read('META-INF/mods.toml').decode().replace('version="0.22.24"', 'version="0.23.0"', 1)
+toml = zin.read('META-INF/mods.toml').decode().replace('version="0.22.24"', 'version="0.24.0"', 1)
 rep['META-INF/mods.toml'] = toml.encode()
 with zipfile.ZipFile(OUT, 'w', zipfile.ZIP_DEFLATED) as z:
     names = set()
