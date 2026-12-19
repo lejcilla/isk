@@ -32,6 +32,11 @@ public final class NeckChain {
    static final float[] CA = new float[]{0.0F, 0.175F, 0.352F, 0.659F};
    static final float[] CB = new float[]{0.175F, 0.352F, 0.659F, 1.0F};
    private static final float D2R = (float)(Math.PI / 180.0);
+   static float BOW_RISE = Float.parseFloat(System.getProperty("bow.rise", "54"));
+   static float BOW_CURL = Float.parseFloat(System.getProperty("bow.curl", "135"));
+   static float CURL_A = Float.parseFloat(System.getProperty("bow.ca", "0.1"));
+   static float CURL_B = Float.parseFloat(System.getProperty("bow.cb", "0.55"));
+   static float BOW_HEAD = Float.parseFloat(System.getProperty("bow.head", "38"));
    private static final Map<BedrockModel, NeckChain.Rig> RIGS = new WeakHashMap<>();
    private static final Map<Object, NeckChain.Live> LIVE = new WeakHashMap<>();
 
@@ -167,10 +172,19 @@ public final class NeckChain {
       float stabX = 0.0F;
       float stabY = 0.0F;
 
+      // bow: exploring or sizing up something dangerous, he lifts the neck into a high
+      // arch and peers down at it from above, cocking his head from side to side
+      float bowT = mood == Mood.CURIOUS || mood == Mood.ALERT ? 1.0F : 0.0F;
+      bowT *= ground * (1.0F - sleep) * (1.0F - 0.45F * walk);
+      float kb = dt <= 0.0F ? 1.0F : 1.0F - (float)Math.exp(-dt / 1.1F);
+      live.bow += (bowT - live.bow) * kb;
+      live.wary += ((mood == Mood.ALERT ? 1.0F : 0.0F) - live.wary) * kb;
+      float bow = live.bow * (1.0F - fire) * (1.0F - bite) * (1.0F - roar);
+
       // posture: swan arch (zero-sum along the chain, so the head keeps its aim)
-      float poseW = ground * (1.0F - sleep) * (1.0F - 0.8F * fire) * (1.0F - 0.7F * roar);
+      float poseW = ground * (1.0F - sleep) * (1.0F - 0.8F * fire) * (1.0F - 0.7F * roar) * (1.0F - bow);
       float arch = live.arch * poseW;
-      float coil = clamp01(live.coil * poseW + 0.9F * rCoil);
+      float coil = clamp01(live.coil * poseW + 0.9F * rCoil + 0.35F * live.wary * bow);
       for (int j = 0; j < n; j++) {
          float s = (float)j / (float)(n - 1);
          float a = (float)Math.cos(Math.PI * (double)s);
@@ -186,8 +200,28 @@ public final class NeckChain {
          addDeg(rig.head, 8.0F * dip, 0.0F, 0.0F);
       }
 
+      if (bow > 0.001F) {
+         float wary = live.wary;
+         double t = now + (double)live.side * 2.3;
+         // every few seconds he reaches in for a closer look, then draws back up
+         float reach = (float)Math.pow(Math.max(0.0, Math.sin(t * Math.PI * 2.0 * 0.16)), 2.0) * (1.0F - 0.6F * wary);
+         float rise = -(BOW_RISE + 10.0F * wary) * (1.0F + 0.06F * reach);
+         float curl = (BOW_CURL - 30.0F * wary) * (1.0F - 0.16F * reach);
+         float sway = (float)Math.sin(t * Math.PI * 2.0 * 0.085);
+         for (int j = 0; j < n; j++) {
+            px[j] += bow * (rise * rig.riseW[j] + curl * rig.curlW[j]);
+            // the head drifts sideways while the arch keeps it aimed at the target
+            py[j] += bow * 5.0F * sway * rig.shift[j];
+         }
+         if (rig.head != null) {
+            float cock = (float)Math.tanh(2.2 * Math.sin(t * Math.PI * 2.0 * 0.12 + 1.3));
+            float sniff = 1.4F * reach * (float)Math.sin(t * Math.PI * 2.0 * 2.6);
+            addDeg(rig.head, bow * (-(BOW_HEAD - 10.0F * wary) + 7.0F * reach + sniff), bow * 6.0F * cock, bow * (16.0F - 6.0F * wary) * cock);
+         }
+      }
+
       // serpentine travelling wave with a stabilised head
-      float amp = (ground * (1.0F - sleep) * live.amp * 1.5F + air * 1.1F + sleep * 0.2F)
+      float amp = (ground * (1.0F - sleep) * live.amp * 1.5F * (1.0F - 0.65F * bow) + air * 1.1F + sleep * 0.2F)
          * (1.0F - 0.85F * fire)
          * (1.0F - 0.7F * bite)
          * (1.0F - 0.6F * roar);
@@ -391,6 +425,9 @@ public final class NeckChain {
       float[][] w;
       float[] env;
       float[] coilProfile;
+      float[] riseW;
+      float[] curlW;
+      float[] shift;
 
       static NeckChain.Rig build(BedrockModel model) {
          if (model.bone("NeckSeg1") == null) {
@@ -459,6 +496,24 @@ public final class NeckChain {
             r.env[j] = 0.55F + 0.45F * (float)Math.sin(Math.PI * ((double)j + 0.5) / (double)n);
             r.coilProfile[j] = (float)Math.cos(Math.PI * 2.0 * ((double)j + 0.5) / (double)n);
          }
+         // bow: the shoulders lift the neck, the rest curls it forward and over
+         r.riseW = new float[n];
+         r.curlW = new float[n];
+         r.shift = new float[n];
+         float rs = 0.0F;
+         float cs = 0.0F;
+         for (int j = 0; j < n; j++) {
+            float sj = (float)j / (float)(n - 1);
+            r.riseW[j] = j < 5 ? (float)Math.exp(-(double)j / 1.4) : 0.0F;
+            r.curlW[j] = smooth(CURL_A, CURL_B, sj) * (0.5F + 0.5F * sj);
+            r.shift[j] = (float)Math.cos(Math.PI * ((double)j + 0.5) / (double)n);
+            rs += r.riseW[j];
+            cs += r.curlW[j];
+         }
+         for (int j = 0; j < n; j++) {
+            r.riseW[j] /= rs;
+            r.curlW[j] /= cs;
+         }
          return r;
       }
    }
@@ -472,6 +527,8 @@ public final class NeckChain {
       float amp = 1.0F;
       float freq = 0.15F;
       float dip;
+      float bow;
+      float wary;
       final float side;
 
       Live(int seed) {
