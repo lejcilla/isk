@@ -11,3 +11,7 @@ run-data/
 bin/
 eclipse/
 dist/
+# kept local: third-party mod jar and HOTD-sourced audio (repo is public)
+caraxes_neck/*.jar
+caraxes_neck/mod_build/sounds/
+caraxes_neck/renders/*.mp4
